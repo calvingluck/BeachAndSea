@@ -1,0 +1,75 @@
+import Foundation
+
+public enum TideKitError: Error, LocalizedError, Sendable {
+    case http(url: String, status: Int)
+    case api(String)
+    case parse(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case let .http(url, status): "HTTP \(status) from \(URL(string: url)?.host() ?? url)"
+        case let .api(message): message
+        case let .parse(message): "Couldn't read data: \(message)"
+        }
+    }
+}
+
+/// Thin async HTTP client. NWS requires a User-Agent; it's kept generic on purpose
+/// (no personal contact details are sent).
+public struct HTTPClient: Sendable {
+    public var session: URLSession
+    public var userAgent: String
+    public var timeout: TimeInterval
+
+    public init(session: URLSession = .shared, userAgent: String = "SeaTideWidget/1.0", timeout: TimeInterval = 20) {
+        self.session = session
+        self.userAgent = userAgent
+        self.timeout = timeout
+    }
+
+    public func data(_ urlString: String, accept: String? = nil) async throws -> Data {
+        guard let url = URL(string: urlString) else { throw TideKitError.api("Bad URL \(urlString)") }
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        req.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        if let accept { req.setValue(accept, forHTTPHeaderField: "Accept") }
+        let (data, response) = try await session.data(for: req)
+        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+            throw TideKitError.http(url: urlString, status: http.statusCode)
+        }
+        return data
+    }
+}
+
+enum DateParsing {
+    /// Parses "yyyy-MM-dd HH:mm" in the given time zone without a (non-Sendable) DateFormatter.
+    static func ymdhm(_ s: String, timeZone: TimeZone = .gmt) -> Date? {
+        let parts = s.split(whereSeparator: { $0 == "-" || $0 == " " || $0 == ":" }).compactMap { Int($0) }
+        guard parts.count >= 5 else { return nil }
+        return components(parts[0], parts[1], parts[2], parts[3], parts[4], 0, timeZone)
+    }
+
+    /// Parses "M/d/yyyy H:mm:ss" (USCG bar feed).
+    static func mdyhms(_ s: String, timeZone: TimeZone) -> Date? {
+        let parts = s.split(whereSeparator: { $0 == "/" || $0 == " " || $0 == ":" }).compactMap { Int($0) }
+        guard parts.count >= 5 else { return nil }
+        return components(parts[2], parts[0], parts[1], parts[3], parts[4], parts.count > 5 ? parts[5] : 0, timeZone)
+    }
+
+    static func components(_ y: Int, _ mo: Int, _ d: Int, _ h: Int, _ mi: Int, _ s: Int, _ tz: TimeZone) -> Date? {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = tz
+        return cal.date(from: DateComponents(year: y, month: mo, day: d, hour: h, minute: mi, second: s))
+    }
+
+    static func iso8601(_ s: String?) -> Date? {
+        guard let s else { return nil }
+        return try? Date(s, strategy: .iso8601)
+    }
+
+    static func yyyymmdd(_ date: Date) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = .gmt
+        let c = cal.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d%02d%02d", c.year!, c.month!, c.day!)
+    }
+}

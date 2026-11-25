@@ -1,0 +1,234 @@
+import SwiftUI
+import TideKit
+
+public typealias Display = StationSnapshot.Display
+
+// MARK: - Header bits
+
+struct TrendLabel: View {
+    let d: Display
+    var font: Font = .headline
+    var showWord = true
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: d.rising == true ? "arrow.up" : "arrow.down")
+                .font(font.weight(.bold))
+                .foregroundStyle(d.rising == true ? Color.teal : Color.blue)
+            Text(d.height.map { "\(Fmt.feet($0)) ft" } ?? "— ft")
+                .font(font.weight(.semibold))
+                .monospacedDigit()
+            if showWord {
+                Text(d.rising == true ? "rising" : "falling")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+    }
+}
+
+struct RoughBadge: View {
+    let sea: SeaState
+    var compact = false
+
+    var body: some View {
+        switch sea.condition {
+        case .rough:
+            Label("ROUGH", systemImage: "exclamationmark.triangle.fill")
+                .labelStyle(.titleAndIcon)
+                .font(compact ? .system(size: 9, weight: .heavy) : .caption2.weight(.heavy))
+                .padding(.horizontal, compact ? 4 : 5).padding(.vertical, 2)
+                .background(Color.red.opacity(0.9), in: Capsule())
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .fixedSize()
+        case .calm:
+            Text("CALM").font(.caption2.weight(.bold)).foregroundStyle(.green).fixedSize()
+        case .ok, .unknown:
+            EmptyView()
+        }
+    }
+}
+
+struct EventRow: View {
+    let e: TideEvent
+    let now: Date
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(e.kind == .high ? "H" : "L")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(e.kind == .high ? Color.teal : Color.blue)
+                .frame(width: 11, alignment: .leading)
+            Text(Fmt.dayTime(e.time, relativeTo: now))
+                .font(.caption)
+            Spacer(minLength: 2)
+            Text(Fmt.feet(e.height))
+                .font(.caption.weight(.medium))
+                .foregroundStyle(e.height < 0 ? Color.orange : Color.primary)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+}
+
+/// Small widget's two-column event cell: time only ("3:42p"), no H/L letter. The time is
+/// colored like the H/L letters elsewhere (teal = high, blue = low) to fit ~55 pt columns.
+struct CompactEventRow: View {
+    let e: TideEvent
+    var font: Font = .caption2
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text(Fmt.time(e.time))
+                .font(font.weight(.semibold))
+                .fixedSize()
+                .foregroundStyle(e.kind == .high ? Color.teal : Color.blue)
+            Spacer(minLength: 4)
+            Text(Fmt.feet(e.height))
+                .font(font.weight(.medium))
+                .fixedSize()
+                .foregroundStyle(e.height < 0 ? Color.orange : Color.primary)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+}
+
+// MARK: - Warnings & minus tide
+
+struct WarningLine: View {
+    let w: BeachWarning
+    let now: Date
+    var extra = 0
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon)
+                .foregroundStyle(color)
+            Text(w.title).fontWeight(.semibold)
+            if let detail = w.detail { Text(detail).foregroundStyle(.secondary) }
+            let span = w.kind == .bar ? "" : Fmt.span(w.start, w.end, now: now)
+            if !span.isEmpty { Text(span).foregroundStyle(.secondary) }
+            if extra > 0 { Spacer(minLength: 2); Text("+\(extra)").foregroundStyle(.secondary) }
+        }
+        .font(.caption)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+    }
+
+    var icon: String {
+        switch w.kind {
+        case .tsunamiWarning, .tsunamiAdvisory, .tsunamiWatch: "water.waves.and.arrow.trianglehead.up"
+        case .sneakerWave, .beachHazards, .highSurfWarning, .highSurfAdvisory, .ripCurrent: "water.waves"
+        case .bar: "sailboat"
+        case .hurricaneForceWind, .storm, .gale, .highWind: "wind"
+        default: "exclamationmark.triangle.fill"
+        }
+    }
+
+    var color: Color { w.kind <= .highSurfWarning || w.kind == .highSurfAdvisory ? .red : .orange }
+}
+
+struct WarningsBlock: View {
+    let d: Display
+    let maxLines: Int
+
+    var body: some View {
+        let shown = Array(d.warnings.prefix(maxLines))
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(shown.enumerated()), id: \.element.id) { i, w in
+                WarningLine(w: w, now: d.date, extra: i == shown.count - 1 ? d.warnings.count - shown.count : 0)
+            }
+        }
+    }
+}
+
+struct MinusTideLine: View {
+    let d: Display
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text("🦀")
+            if let m = d.minusTide {
+                Text(Fmt.day(m.lowTime)).fontWeight(.semibold)
+                Text("\(Fmt.feet(m.lowHeight)) ft \(Fmt.time(m.lowTime))")
+                    .foregroundStyle(.orange)
+                Text("☀︎≤−2 \(Fmt.time(m.daylightStart))–\(Fmt.time(m.daylightEnd))")
+                    .foregroundStyle(.secondary)
+            } else if let end = d.minusTideSearchEnd {
+                Text("No daylight low ≤ −2 ft before \(end.formatted(.dateTime.month(.abbreviated).day()))")
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Minus tides loading…").foregroundStyle(.secondary)
+            }
+        }
+        .font(.caption)
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+    }
+}
+
+/// Warnings when there are any (beach safety first); otherwise the next daylight minus tide.
+struct BottomSlot: View {
+    let d: Display
+    let maxWarningLines: Int
+
+    var body: some View {
+        if d.showMinusTide { MinusTideLine(d: d) } else { WarningsBlock(d: d, maxLines: maxWarningLines) }
+    }
+}
+
+// MARK: - Buoy
+
+struct Stat: View {
+    let label: String
+    let value: String
+    var unit: String = ""
+    var emphasize = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(value).font(.caption.weight(emphasize ? .bold : .medium))
+            if !unit.isEmpty { Text(unit).font(.caption2).foregroundStyle(.secondary) }
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+    }
+}
+
+struct BuoySourceLabel: View {
+    let station: BuoyStation?
+    let time: Date?
+    let now: Date
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "dot.radiowaves.up.forward")
+            Text(station?.id ?? "No buoy")
+            if let time { Text("· \(Fmt.age(time, now: now))") }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+    }
+}
+
+extension Display {
+    var waveTime: Date? { waves?.wavePair?.time ?? waves?.waveHeightFeet?.time }
+    var windTime: Date? { wind?.windSpeedKnots?.time ?? wind?.gustKnots?.time }
+    var wavesStale: Bool { isStale(waveTime) }
+    var windStale: Bool { isStale(windTime) }
+
+    var wavesSummary: String {
+        guard let h = seaState.waveHeightFeet ?? waves?.waveHeightFeet?.value else { return "—" }
+        let p = seaState.dominantPeriod.map { " @ \(Fmt.num($0))s" } ?? ""
+        return "\(Fmt.num(h, 1))ft\(p)"
+    }
+
+    var ratioText: String { seaState.ratio.map { Fmt.num($0, 2) } ?? "—" }
+}

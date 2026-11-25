@@ -1,0 +1,32 @@
+import Foundation
+
+/// Human-readable web pages for each data source (opened from the app).
+public enum Links {
+    /// NOAA tide predictions page for a CO-OPS station.
+    public static func tideStation(_ id: String) -> URL? {
+        URL(string: "https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=\(id)")
+    }
+
+    /// NDBC station page (latest observations, plots, history).
+    public static func buoy(_ id: String) -> URL? {
+        URL(string: "https://www.ndbc.noaa.gov/station_page.php?station=\(id.lowercased())")
+    }
+
+    /// NWS marine forecast for a marine zone (e.g. PZZ253), including the forecast text.
+    public static func marineForecast(_ zone: String) -> URL? {
+        URL(string: "https://forecast.weather.gov/shmrn.php?mz=\(zone.lowercased())")
+    }
+
+    /// Full text of every active alert for a zone, marine (PZZ252) or land (ORZ102).
+    public static func alerts(zone: String) -> URL? {
+        URL(string: "https://marine.weather.gov/showsigwx.php?warnzone=\(zone.uppercased())&warncounty=marine")
+    }
+
+    /// Same page for alerts issued by county, e.g. ORZ103 + ORC041.
+    public static func alerts(zone: String, county: String) -> URL? {
+        URL(string: "https://marine.weather.gov/showsigwx.php?warnzone=\(zone.uppercased())&warncounty=\(county.uppercased())")
+    }
+
+    /// NWS Portland's page of USCG bar observations (the source of `BarClient.feedURL`).
+    public static let bars = URL(string: "https://www.weather.gov/pqr/allbars")
+}

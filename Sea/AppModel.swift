@@ -1,0 +1,118 @@
+import Foundation
+import Observation
+import TideKit
+import WidgetKit
+
+@MainActor @Observable
+final class AppModel {
+    private(set) var favorites: [Favorite]
+    private(set) var snapshots: [String: StationSnapshot] = [:]
+    private(set) var allStations: [TideStation] = []
+    private(set) var refreshing: Set<String> = []
+    var stationListError: String?
+    var loadingStations = false
+
+    private let store = SharedStore.shared
+    private let loader = SnapshotLoader()
+    private static let stationListMaxAge: TimeInterval = 30 * 86400
+
+    init() {
+        favorites = store.favorites()
+        for f in favorites { snapshots[f.id] = store.snapshot(for: f.id) }
+    }
+
+    // MARK: Station list (CO-OPS tide prediction stations)
+
+    func loadStationsIfNeeded() async {
+        if let cached = store.stationList() {
+            allStations = cached.stations
+            if Date.now.timeIntervalSince(cached.fetchedAt) < Self.stationListMaxAge { return }
+        }
+        loadingStations = true
+        defer { loadingStations = false }
+        do {
+            let list = try await COOPSClient().stations()
+            allStations = list
+            store.saveStationList(list)
+            stationListError = nil
+        } catch {
+            if allStations.isEmpty { stationListError = error.localizedDescription }
+        }
+    }
+
+    // MARK: Favorites
+
+    /// An old station-only favorite for this tide station; adding a location upgrades it in place
+    /// so its widgets, overrides and run-up log carry over.
+    func upgradable(_ s: TideStation) -> Favorite? { favorites.first { $0.place == nil && $0.station.id == s.id } }
+
+    func addLocation(name: String, beach: Coast.Beach, station: TideStation) {
+        let old = upgradable(station)
+        let place = Place(id: old?.id ?? UUID().uuidString, name: name, latitude: beach.latitude, longitude: beach.longitude)
+        let fav = Favorite(station: station, overrides: old?.overrides ?? .init(), place: place)
+        if let i = favorites.firstIndex(where: { $0.id == fav.id }) { favorites[i] = fav } else { favorites.append(fav) }
+        saveFavorites()
+        Task { await refresh(fav, force: true) }
+    }
+
+    func setTideStation(_ id: String, _ station: TideStation) {
+        guard let i = favorites.firstIndex(where: { $0.id == id }), favorites[i].station.id != station.id else { return }
+        // Pin an old station-only favorite to where it was, so its ID and nearby sources don't change.
+        let f = favorites[i]
+        favorites[i].place = f.place ?? Place(id: f.id, name: f.displayName, latitude: f.latitude, longitude: f.longitude)
+        favorites[i].station = station
+        saveFavorites()
+        let fav = favorites[i]
+        Task { await refresh(fav, force: true) }
+    }
+
+    func removeFavorites(at offsets: IndexSet) {
+        for i in offsets { store.deleteSnapshot(for: favorites[i].id); snapshots[favorites[i].id] = nil }
+        favorites.remove(atOffsets: offsets)
+        saveFavorites()
+    }
+
+    func moveFavorites(from: IndexSet, to: Int) {
+        favorites.move(fromOffsets: from, toOffset: to)
+        saveFavorites()
+    }
+
+    func updateOverrides(_ id: String, _ overrides: SourceOverrides) {
+        guard let i = favorites.firstIndex(where: { $0.id == id }) else { return }
+        favorites[i].overrides = overrides
+        saveFavorites()
+        let fav = favorites[i]
+        // Force re-resolving sources so the overrides take effect now.
+        Task { await refresh(fav, force: true) }
+    }
+
+    private func saveFavorites() {
+        store.saveFavorites(favorites)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    // MARK: Refresh
+
+    func refresh(_ fav: Favorite, force: Bool = false) async {
+        guard !refreshing.contains(fav.id) else { return }
+        refreshing.insert(fav.id)
+        defer { refreshing.remove(fav.id) }
+        let snap = await loader.refresh(snapshots[fav.id], favorite: fav, force: force)
+        // The favorite may have been removed or changed while loading.
+        guard let current = favorites.first(where: { $0.id == fav.id }) else { return }
+        if current != fav {
+            refreshing.remove(fav.id)
+            return await refresh(current, force: true)
+        }
+        snapshots[fav.id] = snap
+        store.save(snap)
+        store.appendRunUpLog(snap)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func refreshAll() async {
+        await withTaskGroup(of: Void.self) { group in
+            for f in favorites { group.addTask { await self.refresh(f) } }
+        }
+    }
+}

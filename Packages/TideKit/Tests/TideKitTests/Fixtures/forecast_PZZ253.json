@@ -1,0 +1,63 @@
+{
+ "@context": {
+  "@version": "1.1"
+ },
+ "type": "Feature",
+ "geometry": null,
+ "properties": {
+  "zone": "https://api.weather.gov/zones/forecast/PZZ253",
+  "updated": "2026-11-23T12:42:00-08:00",
+  "periods": [
+   {
+    "number": 1,
+    "name": "Today",
+    "detailedForecast": "SE wind 15 to 20 kt, becoming S 20 to 25 kt late this morning and afternoon. Seas 8 to 11 ft, subsiding to 8 to 9 ft this afternoon. Wave Detail: S 7 ft at 7 seconds and W 7 ft at 12 seconds. A slight chance of rain late this morning. A chance of rain early this afternoon, then rain late."
+   },
+   {
+    "number": 2,
+    "name": "Tonight",
+    "detailedForecast": "SE wind 15 to 20 kt, becoming S 20 to 25 kt after midnight. Seas 9 to 12 ft, building to 12 to 14 ft after midnight. Wave Detail: S 10 ft at 8 seconds and SW 11 ft at 13 seconds. Rain, mainly in the evening."
+   },
+   {
+    "number": 3,
+    "name": "Tue",
+    "detailedForecast": "SE wind 20 to 25 kt, becoming S 25 to 30 kt in the afternoon. Seas 11 to 14 ft, building to 15 to 19 ft in the afternoon. Wave Detail: S 11 ft at 9 seconds and W 16 ft at 16 seconds. A chance of rain in the morning, then rain in the afternoon."
+   },
+   {
+    "number": 4,
+    "name": "Tue Night",
+    "detailedForecast": "S wind 25 to 30 kt. Seas 16 to 20 ft, building to 18 to 20 ft after midnight. Wave Detail: S 9 ft at 9 seconds and W 18 ft at 19 seconds. A chance of rain in the evening, then rain after midnight."
+   },
+   {
+    "number": 5,
+    "name": "Wed",
+    "detailedForecast": "S wind 20 to 25 kt with gusts up to 35 kt. Seas 18 to 20 ft, subsiding to 16 to 19 ft in the afternoon. Wave Detail: S 8 ft at 8 seconds and W 18 ft at 18 seconds. Rain."
+   },
+   {
+    "number": 6,
+    "name": "Wed Night",
+    "detailedForecast": "S wind 25 to 30 kt, rising to 30 to 35 kt after midnight. Seas 15 to 19 ft. Wave Detail: S 15 ft at 11 seconds and W 15 ft at 15 seconds. Rain."
+   },
+   {
+    "number": 7,
+    "name": "Thu",
+    "detailedForecast": "SW wind 25 to 35 kt, easing to 20 to 25 kt in the afternoon. Seas 16 to 19 ft, subsiding to 14 to 18 ft in the afternoon. Wave Detail: S 15 ft at 11 seconds and W 14 ft at 13 seconds. Rain."
+   },
+   {
+    "number": 8,
+    "name": "Thu Night",
+    "detailedForecast": "SW wind 5 to 10 kt, becoming S after midnight. Seas 12 to 15 ft. Wave Detail: SW 3 ft at 5 seconds and W 15 ft at 13 seconds. Rain."
+   },
+   {
+    "number": 9,
+    "name": "Fri",
+    "detailedForecast": "S wind around 5 kt. Seas 10 to 13 ft. Wave Detail: W 12 ft at 13 seconds. Rain."
+   },
+   {
+    "number": 10,
+    "name": "Fri Night",
+    "detailedForecast": "S wind around 5 kt. Seas 8 to 11 ft. Wave Detail: W 11 ft at 15 seconds. Rain likely, mainly in the evening."
+   }
+  ]
+ }
+}

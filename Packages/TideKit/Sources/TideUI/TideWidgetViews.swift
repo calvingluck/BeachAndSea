@@ -1,0 +1,357 @@
+import Charts
+import SwiftUI
+import TideKit
+
+// MARK: - Small
+
+public struct SmallTideView: View {
+    /// Replaces the system's 16 pt widget margins (see `SeaWidgetEntryView`).
+    public static let margin: CGFloat = 11
+
+    let d: Display
+    public init(_ d: Display) { self.d = d }
+
+    public var body: some View {
+        // As many warning lines as fit (up to 3); the last one shown carries the "+N" for the rest.
+        ViewThatFits(in: .vertical) {
+            content(warningLines: 3)
+            content(warningLines: 2)
+            content(warningLines: 1)
+        }
+    }
+
+    private func content(warningLines: Int) -> some View {
+        VStack(alignment: .leading, spacing: warningLines > 1 ? 1 : 2) {
+            HStack(spacing: 4) {
+                Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+                RoughBadge(sea: d.seaState, compact: true)
+            }
+            HStack(spacing: 4) {
+                TrendLabel(d: d, font: .subheadline, showWord: false)
+                Spacer(minLength: 0)
+                Text("r\(d.ratioText)")
+                    .font(.subheadline.weight(d.seaState.isRough ? .bold : .medium))
+                    .foregroundStyle(d.seaState.isRough ? .red : .secondary)
+                    .opacity(d.wavesStale ? 0.45 : 1)
+            }
+            .minimumScaleFactor(0.8)
+            // Next 4 events: 1–2 in the left column, 3–4 in the right.
+            let events = Array(d.nextEvents.prefix(4))
+            // Steps the font down until nothing is cut off. The last sizes ignore the system text size.
+            ViewThatFits(in: .horizontal) {
+                eventColumns(events, font: .caption2)
+                eventColumns(events, font: .system(size: 11))
+                eventColumns(events, font: .system(size: 10))
+                eventColumns(events, font: .system(size: 9))
+            }
+            let shown = Array(d.warnings.prefix(warningLines))
+            ForEach(Array(shown.enumerated()), id: \.element.id) { i, w in
+                HStack(spacing: 3) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(i == 0 ? .red : .orange)
+                    Text(w.kind.shortLabel).fontWeight(i == 0 ? .bold : .semibold)
+                    if i == shown.count - 1, d.warnings.count > shown.count {
+                        Text("+\(d.warnings.count - shown.count)").foregroundStyle(.secondary)
+                    }
+                }
+                .font(.caption2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 4) {
+                Image(systemName: "water.waves").font(.caption2)
+                Text(d.wavesSummary).font(.caption2.weight(.medium))
+            }
+            .opacity(d.wavesStale ? 0.45 : 1)
+            HStack(spacing: 4) {
+                Image(systemName: "wind").font(.caption2)
+                Text("G\(Fmt.num(d.wind?.gustKnots?.value)) \(Fmt.num(d.wind?.windSpeedKnots?.value))kt \(Fmt.compass(d.wind?.windDirection?.value))")
+                    .font(.caption2.weight(.medium))
+            }
+            .opacity(d.windStale ? 0.45 : 1)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+
+    private func eventColumns(_ events: [TideEvent], font: Font) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            ForEach([0, 2], id: \.self) { start in
+                VStack(alignment: .leading, spacing: 1) {
+                    ForEach(events.indices.filter { $0 >= start && $0 < start + 2 }, id: \.self) { i in
+                        CompactEventRow(e: events[i], font: font)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+}
+
+// MARK: - Medium
+
+public struct MediumTideView: View {
+    let d: Display
+    public init(_ d: Display) { self.d = d }
+
+    public var body: some View {
+        // Medium widgets range from 292×141 pt (iPhone SE/mini) to 364×170 pt. Use the full
+        // layout when it fits, with as many warning lines as fit (up to 3); otherwise drop the
+        // 4th tide event and the temperature row, preferring warning lines.
+        ViewThatFits(in: .vertical) {
+            layout(compact: false, warningLines: 3)
+            layout(compact: false, warningLines: 2)
+            // A second warning matters more than the 4th tide event and the temperatures.
+            layout(compact: true, warningLines: 3)
+            layout(compact: true, warningLines: 2)
+            layout(compact: false, warningLines: 1)
+            layout(compact: true, warningLines: 1)
+        }
+    }
+
+    private func layout(compact: Bool, warningLines: Int) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 2 : 4) {
+            HStack(spacing: 6) {
+                Text(d.stationName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+                RoughBadge(sea: d.seaState)
+            }
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: compact ? 1 : 2) {
+                    TrendLabel(d: d, font: .subheadline)
+                    ForEach(Array(d.nextEvents.prefix(compact ? 3 : 4).enumerated()), id: \.offset) { _, e in
+                        EventRow(e: e, now: d.date)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Divider()
+
+                VStack(alignment: .leading, spacing: compact ? 1 : 2) {
+                    BuoySourceLabel(station: d.waveStation, time: d.waveTime, now: d.date)
+                    Group {
+                        HStack(spacing: 6) {
+                            Stat(label: "WVHT", value: Fmt.num(d.seaState.waveHeightFeet ?? d.waves?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true)
+                            Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true)
+                        }
+                        HStack(spacing: 6) {
+                            Stat(label: "Ratio", value: d.ratioText, emphasize: d.seaState.isRough)
+                            Stat(label: "APD", value: Fmt.num(d.waves?.averagePeriod?.value, 1), unit: "s")
+                        }
+                    }
+                    .opacity(d.wavesStale ? 0.45 : 1)
+                    HStack(spacing: 6) {
+                        Stat(label: "GST", value: Fmt.num(d.wind?.gustKnots?.value), unit: "kt", emphasize: true)
+                        Stat(label: "WSPD", value: Fmt.num(d.wind?.windSpeedKnots?.value), unit: "kt \(Fmt.compass(d.wind?.windDirection?.value))")
+                    }
+                    .opacity(d.windStale ? 0.45 : 1)
+                    if !compact {
+                        HStack(spacing: 6) {
+                            Stat(label: "Water", value: Fmt.num(d.waves?.waterTempF?.value ?? d.wind?.waterTempF?.value), unit: "°")
+                            Stat(label: "Air", value: Fmt.num(d.wind?.airTempF?.value ?? d.waves?.airTempF?.value), unit: "°")
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Spacer(minLength: 0)
+            BottomSlot(d: d, maxWarningLines: warningLines)
+        }
+    }
+}
+
+// MARK: - Large
+
+public struct LargeTideView: View {
+    let d: Display
+    public init(_ d: Display) { self.d = d }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Text(d.stationName).font(.headline).lineLimit(1)
+                TrendLabel(d: d, font: .subheadline)
+                Spacer(minLength: 0)
+                RoughBadge(sea: d.seaState)
+            }
+
+            TideChart(d: d)
+                .frame(maxHeight: .infinity)
+
+            HStack(spacing: 8) {
+                ForEach(Array(d.nextEvents.prefix(4).enumerated()), id: \.offset) { _, e in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("\(e.kind == .high ? "H" : "L") \(Fmt.time(e.time))")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(e.kind == .high ? Color.teal : Color.blue)
+                        Text("\(Fmt.feet(e.height)) ft").font(.caption2).foregroundStyle(e.height < 0 ? .orange : .primary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .monospacedDigit()
+            .lineLimit(1)
+
+            Divider()
+            BuoyPanel(d: d)
+            Divider()
+            BottomSlot(d: d, maxWarningLines: 3)
+        }
+    }
+}
+
+struct BuoyPanel: View {
+    let d: Display
+
+    var body: some View {
+        let w = d.waves, m = d.wind
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                BuoySourceLabel(station: d.waveStation, time: d.waveTime, now: d.date)
+                if let ws = d.windStation, ws.id != d.waveStation?.id {
+                    BuoySourceLabel(station: ws, time: d.windTime, now: d.date)
+                }
+                if let steep = w?.steepness, steep != "N/A" {
+                    Text(steep.replacingOccurrences(of: "_", with: " ").lowercased())
+                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Text("DPD÷WVHT \(d.ratioText)")
+                    .font(.caption2.weight(d.seaState.isRough ? .bold : .regular))
+                    .foregroundStyle(d.seaState.isRough ? .red : .secondary)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 1) {
+                GridRow {
+                    Stat(label: "WVHT", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true)
+                    Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true)
+                    Stat(label: "APD", value: Fmt.num(w?.averagePeriod?.value, 1), unit: "s")
+                    Stat(label: "MWD", value: Fmt.compass(w?.meanWaveDirection?.value).isEmpty ? "—" : Fmt.compass(w?.meanWaveDirection?.value))
+                }
+                .opacity(d.wavesStale ? 0.45 : 1)
+                if w?.swellHeightFeet != nil || w?.windWaveHeightFeet != nil {
+                    GridRow {
+                        Stat(label: "Swell", value: "\(Fmt.num(w?.swellHeightFeet?.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s", unit: w?.swellDirection ?? "")
+                            .gridCellColumns(2)
+                        Stat(label: "Wind waves", value: "\(Fmt.num(w?.windWaveHeightFeet?.value, 1))ft \(Fmt.num(w?.windWavePeriod?.value))s", unit: w?.windWaveDirection ?? "")
+                            .gridCellColumns(2)
+                    }
+                    .opacity(d.wavesStale ? 0.45 : 1)
+                }
+                GridRow {
+                    Stat(label: "GST", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true)
+                    Stat(label: "WSPD", value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt")
+                    Stat(label: "WDIR", value: Fmt.compass(m?.windDirection?.value).isEmpty ? "—" : Fmt.compass(m?.windDirection?.value))
+                    Stat(label: "VIS", value: Fmt.num(m?.visibilityNM?.value, 1))
+                }
+                .opacity(d.windStale ? 0.45 : 1)
+                GridRow {
+                    let p = m?.pressureHPa ?? w?.pressureHPa
+                    let t = m?.pressureTendency ?? w?.pressureTendency
+                    Stat(label: "PRES", value: Fmt.num(p?.value), unit: t.map { ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? "")
+                    Stat(label: "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F")
+                    Stat(label: "Water", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°F")
+                    Stat(label: "Dew", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F")
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Chart
+
+struct TideChart: View {
+    let d: Display
+
+    var body: some View {
+        let from = d.date - 6 * 3600, to = d.date + 30 * 3600
+        let pts = (d.curve?.points ?? []).filter { $0.time >= from && $0.time <= to }
+        let events = d.nextEvents.filter { $0.time <= to }
+        let minY = min(-2.5, (pts.map(\.height).min() ?? 0) - 0.5)
+        let maxY = (pts.map(\.height).max() ?? 8) + 1
+
+        Chart {
+            ForEach(pts, id: \.time) { p in
+                AreaMark(x: .value("Time", p.time), yStart: .value("Base", minY), yEnd: .value("Height", p.height))
+                    .foregroundStyle(.linearGradient(colors: [.teal.opacity(0.35), .blue.opacity(0.05)], startPoint: .top, endPoint: .bottom))
+                LineMark(x: .value("Time", p.time), y: .value("Height", p.height))
+                    .foregroundStyle(.teal)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5))
+            }
+            RuleMark(y: .value("Minus tide", MinusTideFinder.defaultThreshold))
+                .foregroundStyle(.orange.opacity(0.6))
+                .lineStyle(StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
+            RuleMark(x: .value("Now", d.date))
+                .foregroundStyle(Color.gray.opacity(0.5))
+                .lineStyle(StrokeStyle(lineWidth: 0.75))
+            if let h = d.height {
+                PointMark(x: .value("Now", d.date), y: .value("Height", h))
+                    .foregroundStyle(.primary)
+                    .symbolSize(30)
+            }
+            ForEach(events, id: \.time) { e in
+                PointMark(x: .value("Time", e.time), y: .value("Height", e.height))
+                    .foregroundStyle(e.kind == .high ? Color.teal : Color.blue)
+                    .symbolSize(14)
+            }
+        }
+        .chartYScale(domain: minY...maxY)
+        .chartXScale(domain: from...to)
+        .chartXAxis {
+            AxisMarks(values: .stride(by: .hour, count: 6)) { _ in
+                AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
+                AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .narrow)))
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
+                AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
+                AxisValueLabel()
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if d.tideIsInterpolated {
+                Text("interpolated from hi/lo").font(.system(size: 8)).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+// MARK: - Sample data for previews
+
+public extension StationSnapshot {
+    static func preview(now: Date = .now, rough: Bool = true, warnings: Bool = true) -> StationSnapshot {
+        let st = TideStation(id: "9435380", name: "Southbeach", state: "OR", latitude: 44.625, longitude: -124.045, isReference: true)
+        var s = StationSnapshot(station: st)
+        let base = now - 2 * 3600
+        let highs: [Double] = [6.8, 9.2, 7.2], lows: [Double] = [2.8, -0.5, 3.1]
+        var ev: [TideEvent] = []
+        for i in 0..<12 {
+            let isHigh = i % 2 == 0
+            let h = isHigh ? highs[(i / 2) % 3] : lows[(i / 2) % 3]
+            ev.append(TideEvent(time: base + Double(i) * 6.2 * 3600, height: h, kind: isHigh ? .high : .low))
+        }
+        let curve = TideCurve(events: ev)
+        s.tide = .init(fetchedAt: now, events: ev, curve: curve,
+                       minusTides: [MinusTideOpportunity(lowTime: now + 40 * 86400, lowHeight: -2.3, belowStart: now + 40 * 86400 - 2400, belowEnd: now + 40 * 86400 + 2400, daylightStart: now + 40 * 86400 - 1200, daylightEnd: now + 40 * 86400 + 2400)],
+                       minusTideSearchEnd: now + 92 * 86400)
+        let t = now - 38 * 60
+        let obs = BuoyObservations(stationID: "46050", latest: [
+            "WVHT": .init(value: rough ? 1.9 : 0.9, time: t), "DPD": .init(value: rough ? 9 : 12, time: t), "APD": .init(value: 6.8, time: t),
+            "MWD": .init(value: 295, time: t), "WDIR": .init(value: 310, time: t), "WSPD": .init(value: 7.7, time: t), "GST": .init(value: 11.3, time: t),
+            "PRES": .init(value: 1014.2, time: t), "PTDY": .init(value: -1.3, time: t), "ATMP": .init(value: 16, time: t), "WTMP": .init(value: 13.3, time: t),
+            "DEWP": .init(value: 11, time: t), "SwH": .init(value: 1.5, time: t), "SwP": .init(value: 12.9, time: t), "WWH": .init(value: 1.0, time: t), "WWP": .init(value: 6.7, time: t),
+        ], latestText: ["SwD": .init(value: "W", time: t), "WWD": .init(value: "SW", time: t), "STEEPNESS": .init(value: "AVERAGE", time: t)],
+           wavePair: .init(heightMeters: rough ? 1.9 : 0.9, dominantPeriod: rough ? 9 : 12, time: t))
+        let buoy = BuoyStation(id: "46050", name: "Stonewall Bank", latitude: 44.679, longitude: -124.535, type: "buoy")
+        s.buoy = .init(fetchedAt: now, waveStation: buoy, waveDistanceNM: 21, windStation: buoy, windDistanceNM: 21, waves: obs, wind: obs)
+        s.warnings = .init(fetchedAt: now, items: warnings ? [
+            BeachWarning(id: "1", kind: .sneakerWave, title: "Sneaker waves (Beach Hazards Statement)", start: now - 3600, end: now + 30 * 3600),
+            BeachWarning(id: "4", kind: .highWind, title: "High Wind Warning", start: now - 600, end: now + 9 * 3600),
+            BeachWarning(id: "5", kind: .coastalFloodAdvisory, title: "Coastal Flood Advisory", start: now - 600, end: now + 20 * 3600),
+            BeachWarning(id: "2", kind: .gale, title: "Gale Warning", start: now + 5 * 3600, end: now + 23 * 3600),
+            BeachWarning(id: "3", kind: .bar, title: "Yaquina Bay bar", detail: "Restricted – ALL recreational", start: now - 1800),
+        ] : [], bar: nil)
+        return s
+    }
+}

@@ -1,0 +1,51 @@
+import CoreLocation
+import Foundation
+import Testing
+@testable import TideKit
+
+/// Hits the real NOAA/NWS services. Run with: LIVE=1 swift test --filter LiveTests
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["LIVE"] == "1"))
+struct LiveTests {
+    @Test func southbeachEndToEnd() async throws {
+        let st = TideStation(id: "9435380", name: "Southbeach", state: "OR", latitude: 44.62544, longitude: -124.04494, isReference: true)
+        let snap = await SnapshotLoader().refresh(nil, favorite: Favorite(station: st))
+        print("errors:", snap.errors)
+        print("zones:", snap.sources?.marineZone ?? "-", snap.sources?.shoreZone ?? "-", snap.sources?.county ?? "-", snap.sources?.fireZone ?? "-")
+        print("wave buoy:", snap.buoy?.waveStation?.id ?? "-", snap.buoy?.waveDistanceNM ?? 0, "wind:", snap.buoy?.windStation?.id ?? "-", snap.buoy?.windDistanceNM ?? 0)
+        let d = snap.display(at: .now)
+        print("height:", d.height ?? .nan, "rising:", d.rising ?? false, "next:", d.nextEvents.prefix(3).map { "\($0.kind) \($0.time) \($0.height)" })
+        print("sea:", d.seaState)
+        print("warnings:", d.warnings.map { "\($0.kind) \($0.title) \($0.detail ?? "") \($0.end?.description ?? "")" })
+        print("bar:", d.bar?.name ?? "-", d.bar?.status ?? "-", d.bar?.distanceNM ?? 0)
+        print("minus tides:", snap.tide?.minusTides.prefix(5).map { "\($0.lowTime) \($0.lowHeight) daylight \($0.daylightStart)-\($0.daylightEnd)" } ?? [])
+        print("alerts:", snap.warnings?.alerts?.map(\.event) ?? [])
+        print("swell buoy:", snap.buoy?.swellStation?.id ?? "-", snap.buoy?.swellDistanceNM ?? 0)
+        print("log row:", RunUpLogEntry(snapshot: snap, now: .now).csvRow)
+        print("run-up:", snap.buoy?.swell?.swellRunUpIndex.map { "swell \($0.value) (\($0.period)s \($0.heightFeet)ft)" } ?? "-", snap.buoy?.waves?.seaRunUpIndex.map { "sea \($0.value) (\($0.period)s \($0.heightFeet)ft)" } ?? "-")
+        print("forecast:", snap.forecast?.marine?.periods.first.map { "\($0.name): \($0.text)" } ?? "-")
+        #expect(snap.tide != nil)
+        #expect(snap.sources?.shoreZone != nil)
+        #expect(snap.warnings?.alerts != nil)
+        #expect(snap.forecast?.marine?.periods.isEmpty == false)
+    }
+
+    @Test func subordinateStation() async throws {
+        let st = TideStation(id: "9436101", name: "Taft, Siletz Bay", state: "OR", latitude: 44.9255, longitude: -124.0178, isReference: false)
+        let tide = try await SnapshotLoader().loadTide(st, now: .now)
+        print("Taft interpolated:", tide.curve.isInterpolated, "points:", tide.curve.points.count, "minus:", tide.minusTides.count)
+        #expect(tide.curve.isInterpolated)
+    }
+
+    /// Typed place → Apple geocoder → nearest beach → sources, as AddLocationView does it.
+    @Test(arguments: ["97365, USA", "Lincoln City, OR", "Corvallis, OR", "Cannon Beach, OR", "Bandon, OR", "Santa Cruz, CA"])
+    func locationEndToEnd(_ query: String) async throws {
+        let loc = try #require(try await CLGeocoder().geocodeAddressString(query).first?.location).coordinate
+        let beach = try #require(Coast.shared.nearestBeach(latitude: loc.latitude, longitude: loc.longitude))
+        let st = try #require(try await COOPSClient().stations().best(forLatitude: beach.latitude, longitude: beach.longitude))
+        let fav = Favorite(station: st, place: Place(id: "x", name: query, latitude: beach.latitude, longitude: beach.longitude))
+        let s = try await SnapshotLoader().resolveSources(for: fav, previous: nil, now: .now)
+        print("LOC", query, beach, st.displayName, "wave", s.waveBuoy?.id ?? "-", "wind", s.windBuoy?.id ?? "-", "swell", s.swellBuoy?.id ?? "-",
+              s.marineZone ?? "-", s.shoreZone ?? "-", Bar.nearest(latitude: beach.latitude, longitude: beach.longitude, withinNM: 40)?.0.name ?? "-")
+        #expect(s.marineZone != nil && s.shoreZone != nil && s.waveBuoy != nil)
+    }
+}
