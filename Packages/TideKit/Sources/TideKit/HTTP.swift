@@ -14,14 +14,17 @@ public enum TideKitError: Error, LocalizedError, Sendable {
     }
 }
 
-/// Thin async HTTP client. NWS requires a User-Agent; it's kept generic on purpose
-/// (no personal contact details are sent).
+/// Thin async HTTP client. NWS asks every app for a User-Agent naming the app and a contact,
+/// so it can reach the developer instead of blocking traffic. The contact is the app's own
+/// support address, chosen by the developer for this purpose.
 public struct HTTPClient: Sendable {
+    public static let defaultUserAgent = "BeachAndSea/1.0 (https://calvingluck.github.io/BeachAndSea; BeachAndSea@gluck.cc)"
+
     public var session: URLSession
     public var userAgent: String
     public var timeout: TimeInterval
 
-    public init(session: URLSession = .shared, userAgent: String = "SeaTideWidget/1.0", timeout: TimeInterval = 20) {
+    public init(session: URLSession = .shared, userAgent: String = HTTPClient.defaultUserAgent, timeout: TimeInterval = 20) {
         self.session = session
         self.userAgent = userAgent
         self.timeout = timeout

@@ -1,6 +1,6 @@
 # Beach & Sea
 
-Plan your beach and sea activities by viewing available data and warnings from the NOAA related to the nearest shore zone, marine zone, wave buoys and wind stations and display in widgets and apps for Apple devices.
+Beach & Sea is a free, open-source app to plan your beach and sea activities by viewing available data and warnings from the NOAA related to the nearest shore zone, marine zone, wave buoys and wind stations and display in widgets and apps for Apple devices.
 
 The app is **Beach & Sea** on the device. In Xcode the project, scheme and most targets are still named `Sea`. The GitHub repository is `BeachAndSea`.
 
@@ -33,6 +33,8 @@ The Apple TV Top Shelf has a Beach row and a Sea row.
   - Largest wave ≈ 1.86 × WVHT (the biggest of about 1,000 waves).
   - Southampton model tests (Claughton & Handley 1984): a breaking wave 30% of a yacht's length capsized some of the boats tested, and 60% capsized all of them. So the widget shows **OK** below 30%, **CAUTION** from 30% and **DANGER** from 60%, by height alone, and "need ≥ N ft" (largest wave ÷ 0.3).
   - The app's Boat guide adds NDBC steepness (whether breaking is likely), the forecast peak, the IMO following-sea band (MSC.1/Circ.1228: wave length 0.6–2.3 × boat length) and the capsize screening formula (USYRU/SNAME 1985), with links to the sources.
+
+Website, support and privacy policy: <https://calvingluck.github.io/BeachAndSea/> (published from `docs/`). App Store listing text: `AppStore/metadata.md`. Icons: `python3 Tools/make_icons.py` (needs Pillow).
 
 ## Setup
 

@@ -6,9 +6,11 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
     @State private var selection: String?
     @State private var showingSearch = false
+    @State private var showingAbout = false
 
     var body: some View {
         main
+            .sheet(isPresented: $showingAbout) { AboutView() }
             .sheet(isPresented: $showingSearch) {
                 AddLocationView()
                     .environment(model)
@@ -61,6 +63,7 @@ struct ContentView: View {
                     }
                 }
                 Button { showingSearch = true } label: { Label("Add Location", systemImage: "plus") }
+                Button { showingAbout = true } label: { Label("About & Disclaimers", systemImage: "info.circle") }
                 Section("Top Shelf") {
                     Text(topShelfText).font(.caption).foregroundStyle(.secondary).tvFocusable()
                 }
@@ -105,6 +108,9 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItem {
                     Button { showingSearch = true } label: { Label("Add Location", systemImage: "plus") }
+                }
+                ToolbarItem {
+                    Button { showingAbout = true } label: { Label("About & Disclaimers", systemImage: "info.circle") }
                 }
             }
             .refreshable { await model.refreshAll() }

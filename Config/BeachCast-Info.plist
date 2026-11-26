@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Only standard HTTPS: exempt from export-compliance questions on upload. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<!-- beachcast://location?id=… opens a saved location (used by the Apple TV Top Shelf). -->
 	<key>CFBundleURLTypes</key>
 	<array>

@@ -46,6 +46,7 @@ struct AlertsSection: View {
                     Divider()
                 }
                 if let bar { BarText(report: bar).tvFocusable() }
+                SafetyNote()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .selectable()
@@ -111,6 +112,7 @@ struct AlertTitles: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tvFocusable()
+        SafetyNote()
     }
 }
 

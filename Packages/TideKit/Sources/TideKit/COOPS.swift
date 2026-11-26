@@ -4,7 +4,7 @@ import Foundation
 /// Docs: https://api.tidesandcurrents.noaa.gov/api/prod/
 public struct COOPSClient: Sendable {
     public var http: HTTPClient
-    public static let application = "SeaWidget"
+    public static let application = "BeachAndSea"
 
     public init(http: HTTPClient = HTTPClient()) { self.http = http }
 
