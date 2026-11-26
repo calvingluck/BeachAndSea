@@ -1,6 +1,6 @@
 # Beach & Sea
 
-Plan your beach and near shore ocean activities by viewing available data and warnings from the NOAA related to the nearest shore zone, marine zone, wave buoys and wind stations and display in widgets and apps for Apple devices.
+Plan your beach and sea activities by viewing available data and warnings from the NOAA related to the nearest shore zone, marine zone, wave buoys and wind stations and display in widgets and apps for Apple devices.
 
 The app is **Beach & Sea** on the device. In Xcode the project, scheme and most targets are still named `Sea`. The GitHub repository is `BeachAndSea`.
 
