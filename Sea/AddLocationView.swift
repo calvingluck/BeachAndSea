@@ -42,26 +42,35 @@ struct AddLocationView: View {
                             .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 } footer: {
-                    Text("Sea finds the beach nearest to that point. Only the beach is saved, not your position.")
+                    Text("BeachCast finds the beach nearest to that point. Only the beach is saved, not your position.")
                 }
                 .disabled(searching)
 
                 if searching { ProgressView("Finding the nearest beach…") }
                 if let error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                 if let match { results(match) }
+                #if os(tvOS)
+                // Apple TV doesn't show the toolbar's Add/Cancel buttons in a sheet.
+                Section {
+                    Button(addTitle, action: add).disabled(station == nil || searching)
+                    Button("Cancel", role: .cancel) { dismiss() }
+                }
+                #endif
             }
             .formStyle(.grouped)
             .navigationTitle("Add Location")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(station.flatMap(model.upgradable) == nil ? "Add" : "Update", action: add)
+                    Button(addTitle, action: add)
                         .disabled(station == nil || searching)
                 }
             }
         }
         .task(id: match) { await resolveSources() }
     }
+
+    private var addTitle: String { station.flatMap(model.upgradable) == nil ? "Add" : "Update" }
 
     @ViewBuilder private func results(_ m: Match) -> some View {
         Section("Location") {

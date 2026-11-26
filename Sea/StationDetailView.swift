@@ -30,6 +30,7 @@ struct StationDetailView: View {
                                 Label("\(k): \(v)", systemImage: "exclamationmark.triangle")
                                     .font(.caption)
                                     .frame(maxWidth: .infinity, alignment: .leading)
+                                    .tvFocusable()
                             }
                         }
                     }
@@ -41,7 +42,7 @@ struct StationDetailView: View {
         .toolbar {
             ToolbarItem {
                 if model.refreshing.contains(favorite.id) {
-                    ProgressView().controlSize(.small)
+                    ProgressView()
                 } else {
                     Button { Task { await model.refresh(favorite, force: true) } } label: {
                         Label("Refresh", systemImage: "arrow.clockwise")
@@ -60,6 +61,18 @@ struct WidgetPreviews: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { ctx in
             let d = snap.display(at: ctx.date)
+            #if os(tvOS)
+            // The Top Shelf card (Apple TV has no widgets). tvOS text is ~2.15× larger than iOS.
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Top Shelf preview").font(.headline).foregroundStyle(.secondary)
+                ExtraLargeTideView(d)
+                    .padding(36)
+                    .frame(width: 1280, height: 720, alignment: .topLeading)
+                    .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 24))
+                    .environment(\.colorScheme, .dark)
+            }
+            .tvFocusable()
+            #else
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
@@ -74,6 +87,7 @@ struct WidgetPreviews: View {
                     WidgetFrame(size: .init(width: 364, height: 382)) { LargeTideView(d) }
                 }
             }
+            #endif
         }
     }
 }
@@ -104,6 +118,7 @@ struct MinusTideList: View {
                 if upcoming.isEmpty {
                     Text("None before \(snap.tide?.minusTideSearchEnd.formatted(date: .abbreviated, time: .omitted) ?? "—").")
                         .foregroundStyle(.secondary)
+                        .tvFocusable()
                 }
                 ForEach(upcoming, id: \.lowTime) { m in
                     HStack {
@@ -114,6 +129,7 @@ struct MinusTideList: View {
                             .foregroundStyle(.secondary)
                     }
                     .monospacedDigit()
+                    .tvFocusable()
                 }
             }
             .font(.callout)
@@ -151,14 +167,19 @@ struct SourcesView: View {
             }
             .font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
+            .selectable()
+            .tvFocusable()
         }
     }
 
     private func row(_ k: String, _ v: String, _ url: URL? = nil) -> some View {
         GridRow {
             Text(k).foregroundStyle(.secondary)
+            #if os(tvOS)
+            Text(v)
+            #else
             if let url { Link(v, destination: url) } else { Text(v) }
+            #endif
         }
     }
 
@@ -232,7 +253,7 @@ struct OverridesForm: View {
 
     private func field(_ label: String, _ text: Binding<String>) -> some View {
         TextField(label, text: text)
-            .textFieldStyle(.roundedBorder)
+            .roundedField()
             .autocorrectionDisabled()
             #if os(iOS)
             .textInputAutocapitalization(.characters)

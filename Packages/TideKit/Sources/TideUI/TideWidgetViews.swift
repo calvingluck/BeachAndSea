@@ -201,6 +201,58 @@ public struct LargeTideView: View {
     }
 }
 
+// MARK: - Extra large (iPad and Mac; also the Apple TV Top Shelf card)
+
+public struct ExtraLargeTideView: View {
+    let d: Display
+    public init(_ d: Display) { self.d = d }
+
+    public var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
+                    Text(d.stationName).font(.headline).lineLimit(1)
+                    TrendLabel(d: d, font: .subheadline)
+                    Spacer(minLength: 0)
+                    RoughBadge(sea: d.seaState)
+                }
+                TideChart(d: d)
+                    .frame(maxHeight: .infinity)
+                HStack(spacing: 8) {
+                    ForEach(Array(d.nextEvents.prefix(4).enumerated()), id: \.offset) { _, e in
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("\(e.kind == .high ? "H" : "L") \(Fmt.time(e.time))")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(e.kind == .high ? Color.teal : Color.blue)
+                            Text("\(Fmt.feet(e.height)) ft").font(.caption2).foregroundStyle(e.height < 0 ? .orange : .primary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+
+            Divider()
+
+            // As many warning lines as fit, up to 6.
+            ViewThatFits(in: .vertical) {
+                ForEach([6, 5, 4, 3, 2, 1], id: \.self) { n in
+                    VStack(alignment: .leading, spacing: 5) {
+                        BuoyPanel(d: d)
+                        Divider()
+                        BottomSlot(d: d, maxWarningLines: n)
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+}
+
 struct BuoyPanel: View {
     let d: Display
 
@@ -248,7 +300,11 @@ struct BuoyPanel: View {
                 GridRow {
                     let p = m?.pressureHPa ?? w?.pressureHPa
                     let t = m?.pressureTendency ?? w?.pressureTendency
-                    Stat(label: "PRES", value: Fmt.num(p?.value), unit: t.map { ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? "")
+                    // Drop the 3-hour tendency when the column is too narrow (e.g. iPad mini).
+                    ViewThatFits(in: .horizontal) {
+                        Stat(label: "PRES", value: Fmt.num(p?.value), unit: t.map { ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? "")
+                        Stat(label: "PRES", value: Fmt.num(p?.value))
+                    }
                     Stat(label: "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F")
                     Stat(label: "Water", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°F")
                     Stat(label: "Dew", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F")

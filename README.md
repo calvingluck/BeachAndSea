@@ -2,9 +2,11 @@
 
 Plan your beach and near shore ocean activities by viewing available data and warnings from the NOAA related to the nearest shore zone, marine zone, wave buoys and wind stations and display in widgets and apps for Apple devices.
 
-The app is called **Sea** in Xcode and on the device.
+The app is **BeachCast** on the device. In Xcode the project, scheme and targets are still named `Sea`.
 
-Small, medium and large WidgetKit widgets showing:
+Runs on iPhone, iPad and Mac (iOS/iPadOS 17+, macOS 14+) with Home Screen widgets, and on Apple TV (tvOS 18+). Apple TV has no widgets, so it gets a **Top Shelf**: a card for each location when BeachCast is in the top row of the Home Screen.
+
+Small, medium, large and extra-large (iPad and Mac) widgets showing:
 
 - **Tide**: current height (ft, MLLW) and trend, next highs/lows; the large size has a 36-hour curve.
 - **Buoy**: WVHT, DPD, GST plus every other sensor the nearest NDBC stations report, with each reading's age.
@@ -27,7 +29,8 @@ With a free account, apps on iPhone stop launching after 7 days. Reconnect the p
 
 ```
 Sea/                    App: favorites, location search, previews, source overrides
-SeaWidget/              Widget extension: App Intent station picker, timeline provider
+SeaWidget/              Widget extension (iPhone, iPad, Mac): App Intent location picker, timeline provider
+TopShelf/               Apple TV Top Shelf extension: renders the extra-large layout as a card per location
 Config/                 Entitlements (per platform) and widget Info.plist
 Packages/TideKit/
   Sources/TideKit/      Data layer (no UI): API clients, parsers, rules

@@ -7,11 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		5EA000000000000000000101 /* SeaWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5EA000000000000000000012 /* SeaWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5EA000000000000000000101 /* SeaWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5EA000000000000000000012 /* SeaWidgetExtension.appex */; platformFilters = (ios, macos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5EA000000000000000000102 /* TideKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000501 /* TideKit */; };
 		5EA000000000000000000103 /* TideUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000502 /* TideUI */; };
 		5EA000000000000000000104 /* TideKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000503 /* TideKit */; };
 		5EA000000000000000000105 /* TideUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000504 /* TideUI */; };
+		5EA000000000000000000106 /* BeachCastTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5EA000000000000000000013 /* BeachCastTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5EA000000000000000000107 /* TideKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000505 /* TideKit */; };
+		5EA000000000000000000108 /* TideUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000506 /* TideUI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -21,6 +24,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 5EA000000000000000000302;
 			remoteInfo = SeaWidgetExtension;
+		};
+		5EA000000000000000000203 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 5EA000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5EA000000000000000000303;
+			remoteInfo = BeachCastTopShelf;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -32,6 +42,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				5EA000000000000000000101 /* SeaWidgetExtension.appex in Embed Foundation Extensions */,
+				5EA000000000000000000106 /* BeachCastTopShelf.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -39,8 +50,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		5EA000000000000000000011 /* Sea.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sea.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EA000000000000000000011 /* BeachCast.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BeachCast.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EA000000000000000000012 /* SeaWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SeaWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EA000000000000000000013 /* BeachCastTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BeachCastTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -57,6 +69,11 @@
 		5EA000000000000000000023 /* Config */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Config;
+			sourceTree = "<group>";
+		};
+		5EA000000000000000000024 /* TopShelf */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = TopShelf;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -80,6 +97,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5EA000000000000000000603 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5EA000000000000000000107 /* TideKit in Frameworks */,
+				5EA000000000000000000108 /* TideUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -88,6 +114,7 @@
 			children = (
 				5EA000000000000000000021 /* Sea */,
 				5EA000000000000000000022 /* SeaWidget */,
+				5EA000000000000000000024 /* TopShelf */,
 				5EA000000000000000000023 /* Config */,
 				5EA000000000000000000003 /* Products */,
 			);
@@ -96,8 +123,9 @@
 		5EA000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				5EA000000000000000000011 /* Sea.app */,
+				5EA000000000000000000011 /* BeachCast.app */,
 				5EA000000000000000000012 /* SeaWidgetExtension.appex */,
+				5EA000000000000000000013 /* BeachCastTopShelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -118,6 +146,7 @@
 			);
 			dependencies = (
 				5EA000000000000000000202 /* PBXTargetDependency */,
+				5EA000000000000000000204 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				5EA000000000000000000021 /* Sea */,
@@ -128,7 +157,7 @@
 				5EA000000000000000000502 /* TideUI */,
 			);
 			productName = Sea;
-			productReference = 5EA000000000000000000011 /* Sea.app */;
+			productReference = 5EA000000000000000000011 /* BeachCast.app */;
 			productType = "com.apple.product-type.application";
 		};
 		5EA000000000000000000302 /* SeaWidgetExtension */ = {
@@ -155,6 +184,30 @@
 			productReference = 5EA000000000000000000012 /* SeaWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5EA000000000000000000303 /* BeachCastTopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5EA000000000000000000904 /* Build configuration list for PBXNativeTarget "BeachCastTopShelf" */;
+			buildPhases = (
+				5EA000000000000000000703 /* Sources */,
+				5EA000000000000000000603 /* Frameworks */,
+				5EA000000000000000000803 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5EA000000000000000000024 /* TopShelf */,
+			);
+			name = BeachCastTopShelf;
+			packageProductDependencies = (
+				5EA000000000000000000505 /* TideKit */,
+				5EA000000000000000000506 /* TideUI */,
+			);
+			productName = BeachCastTopShelf;
+			productReference = 5EA000000000000000000013 /* BeachCastTopShelf.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -170,6 +223,9 @@
 					};
 					5EA000000000000000000302 = {
 						CreatedOnToolsVersion = 16.0;
+					};
+					5EA000000000000000000303 = {
+						CreatedOnToolsVersion = 27.0;
 					};
 				};
 			};
@@ -192,6 +248,7 @@
 			targets = (
 				5EA000000000000000000301 /* Sea */,
 				5EA000000000000000000302 /* SeaWidgetExtension */,
+				5EA000000000000000000303 /* BeachCastTopShelf */,
 			);
 		};
 /* End PBXProject section */
@@ -205,6 +262,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5EA000000000000000000802 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5EA000000000000000000803 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -228,13 +292,32 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5EA000000000000000000703 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
 		5EA000000000000000000202 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+				macos,
+			);
 			target = 5EA000000000000000000302 /* SeaWidgetExtension */;
 			targetProxy = 5EA000000000000000000201 /* PBXContainerItemProxy */;
+		};
+		5EA000000000000000000204 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			platformFilters = (
+				tvos,
+			);
+			target = 5EA000000000000000000303 /* BeachCastTopShelf */;
+			targetProxy = 5EA000000000000000000203 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -351,6 +434,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "Config/Sea-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Config/Sea-macOS.entitlements";
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletv*]" = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
@@ -358,10 +442,11 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Sea;
+				INFOPLIST_FILE = "Config/BeachCast-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = BeachCast;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.weather";
-				INFOPLIST_KEY_NSLocationUsageDescription = "Sea uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sea uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "BeachCast uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "BeachCast uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -370,9 +455,13 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = cc.gluck.sea;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = Sea;
+				PRODUCT_NAME = BeachCast;
 				REGISTER_APP_GROUPS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx appletvos appletvsimulator";
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2,3";
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Debug;
 		};
@@ -381,6 +470,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "Config/Sea-iOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Config/Sea-macOS.entitlements";
+				"ASSETCATALOG_COMPILER_APPICON_NAME[sdk=appletv*]" = "App Icon & Top Shelf Image";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
@@ -388,10 +478,11 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Sea;
+				INFOPLIST_FILE = "Config/BeachCast-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = BeachCast;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.weather";
-				INFOPLIST_KEY_NSLocationUsageDescription = "Sea uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Sea uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
+				INFOPLIST_KEY_NSLocationUsageDescription = "BeachCast uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "BeachCast uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -400,9 +491,13 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = cc.gluck.sea;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = Sea;
+				PRODUCT_NAME = BeachCast;
 				REGISTER_APP_GROUPS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx appletvos appletvsimulator";
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2,3";
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Release;
 		};
@@ -418,7 +513,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/SeaWidget-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Sea;
+				INFOPLIST_KEY_CFBundleDisplayName = BeachCast;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
@@ -448,7 +543,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/SeaWidget-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Sea;
+				INFOPLIST_KEY_CFBundleDisplayName = BeachCast;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
@@ -463,6 +558,60 @@
 				REGISTER_APP_GROUPS = YES;
 				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		5EA000000000000000000E01 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/BeachCastTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 584LH6NX4R;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/BeachCastTopShelf-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = BeachCast;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cc.gluck.sea.topshelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Debug;
+		};
+		5EA000000000000000000E02 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Config/BeachCastTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 584LH6NX4R;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/BeachCastTopShelf-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = BeachCast;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = cc.gluck.sea.topshelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Release;
 		};
@@ -496,6 +645,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		5EA000000000000000000904 /* Build configuration list for PBXNativeTarget "BeachCastTopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5EA000000000000000000E01 /* Debug */,
+				5EA000000000000000000E02 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -522,6 +680,16 @@
 			productName = TideKit;
 		};
 		5EA000000000000000000504 /* TideUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5EA000000000000000000A01 /* XCLocalSwiftPackageReference "Packages/TideKit" */;
+			productName = TideUI;
+		};
+		5EA000000000000000000505 /* TideKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5EA000000000000000000A01 /* XCLocalSwiftPackageReference "Packages/TideKit" */;
+			productName = TideKit;
+		};
+		5EA000000000000000000506 /* TideUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 5EA000000000000000000A01 /* XCLocalSwiftPackageReference "Packages/TideKit" */;
 			productName = TideUI;

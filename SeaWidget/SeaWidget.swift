@@ -20,7 +20,7 @@ struct SeaWidget: Widget {
         }
         .configurationDisplayName("Tides & Seas")
         .description("Tide, buoy conditions, beach warnings and daylight minus tides.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
         // The small widget uses tighter margins; the others re-apply the system's (below).
         .contentMarginsDisabled()
     }
@@ -37,12 +37,13 @@ struct SeaWidgetEntryView: View {
             switch family {
             case .systemSmall: SmallTideView(d).padding(SmallTideView.margin)
             case .systemMedium: MediumTideView(d).padding(margins)
+            case .systemExtraLarge: ExtraLargeTideView(d).padding(margins)
             default: LargeTideView(d).padding(margins)
             }
         } else {
             VStack(spacing: 6) {
                 Image(systemName: "water.waves").font(.title2).foregroundStyle(.teal)
-                Text("Open Sea and add a location to get started.")
+                Text("Open BeachCast and add a location to get started.")
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)

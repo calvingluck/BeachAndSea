@@ -8,6 +8,79 @@ struct ContentView: View {
     @State private var showingSearch = false
 
     var body: some View {
+        main
+            .sheet(isPresented: $showingSearch) {
+                AddLocationView()
+                    .environment(model)
+                    #if os(macOS)
+                    .frame(minWidth: 460, minHeight: 520)
+                    #endif
+            }
+            .task { await model.refreshAll() }
+            // beachcast://location?id=… from the Apple TV Top Shelf.
+            .onOpenURL { url in
+                guard url.scheme == "beachcast",
+                      let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value,
+                      model.favorites.contains(where: { $0.id == id }) else { return }
+                selection = id
+                #if os(tvOS)
+                path = [id]
+                #endif
+            }
+    }
+
+    #if os(tvOS)
+    @State private var path: [String] = []
+    @State private var topShelf: TopShelfStatus?
+
+    /// What the Top Shelf extension did last time, to tell why the Top Shelf might be empty.
+    private var topShelfText: String {
+        guard SharedStore.shared.usesAppGroup else {
+            return "The App Group isn't available, so the Top Shelf can't see your locations. Check Signing & Capabilities in Xcode."
+        }
+        guard let s = topShelf else {
+            return "The Top Shelf hasn't run yet. Move BeachCast to the top row of the Home Screen and highlight it."
+        }
+        var text = "Last updated \(s.ran.formatted(date: .abbreviated, time: .shortened)): \(s.cards) card\(s.cards == 1 ? "" : "s") for \(s.locations) location\(s.locations == 1 ? "" : "s")."
+        if !s.problems.isEmpty { text += " " + s.problems.joined(separator: ". ") + "." }
+        return text
+    }
+
+    /// Apple TV: a full-screen list; select a location to open it. Press and hold to remove one.
+    private var main: some View {
+        NavigationStack(path: $path) {
+            List {
+                ForEach(model.favorites) { fav in
+                    NavigationLink(value: fav.id) {
+                        FavoriteRow(favorite: fav, snapshot: model.snapshots[fav.id])
+                    }
+                    .contextMenu {
+                        Button("Remove \(fav.displayName)", role: .destructive) {
+                            if let i = model.favorites.firstIndex(where: { $0.id == fav.id }) { model.removeFavorites(at: [i]) }
+                        }
+                    }
+                }
+                Button { showingSearch = true } label: { Label("Add Location", systemImage: "plus") }
+                Section("Top Shelf") {
+                    Text(topShelfText).font(.caption).foregroundStyle(.secondary).tvFocusable()
+                }
+            }
+            .navigationTitle("BeachCast")
+            .onAppear { topShelf = SharedStore.shared.topShelfStatus() }
+            .task {
+                // The extension usually runs a few seconds after the locations change.
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(5))
+                    topShelf = SharedStore.shared.topShelfStatus()
+                }
+            }
+            .navigationDestination(for: String.self) { id in
+                if let fav = model.favorites.first(where: { $0.id == id }) { StationDetailView(favorite: fav) }
+            }
+        }
+    }
+    #else
+    private var main: some View {
         NavigationSplitView {
             List(selection: $selection) {
                 ForEach(model.favorites) { fav in
@@ -28,7 +101,7 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationTitle("Sea")
+            .navigationTitle("BeachCast")
             .toolbar {
                 ToolbarItem {
                     Button { showingSearch = true } label: { Label("Add Location", systemImage: "plus") }
@@ -42,15 +115,8 @@ struct ContentView: View {
                 ContentUnavailableView("Select a Location", systemImage: "water.waves")
             }
         }
-        .sheet(isPresented: $showingSearch) {
-            AddLocationView()
-                .environment(model)
-                #if os(macOS)
-                .frame(minWidth: 460, minHeight: 520)
-                #endif
-        }
-        .task { await model.refreshAll() }
     }
+    #endif
 }
 
 struct FavoriteRow: View {

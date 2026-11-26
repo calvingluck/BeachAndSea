@@ -8,12 +8,17 @@ struct SourceLink: View {
     let url: URL?
 
     var body: some View {
+        #if os(tvOS)
+        // Apple TV has no web browser.
+        EmptyView()
+        #else
         if let url {
             Link(destination: url) {
                 Label(title, systemImage: "arrow.up.right.square")
             }
             .font(.callout)
         }
+        #endif
     }
 }
 
@@ -40,10 +45,10 @@ struct AlertsSection: View {
                     AlertText(alert: a, onWidget: kind(a) != nil, zone: area, url: area.flatMap(link))
                     Divider()
                 }
-                if let bar { BarText(report: bar) }
+                if let bar { BarText(report: bar).tvFocusable() }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
+            .selectable()
         }
     }
 
@@ -81,12 +86,15 @@ private struct AlertText: View {
                 Text(alert.event).font(.headline).foregroundStyle(onWidget ? .red : .primary)
                 if !onWidget { Text("not shown on widget").font(.caption).foregroundStyle(.secondary) }
             }
-            Text(alert.headline).font(.subheadline).foregroundStyle(.secondary)
-            if let h = alert.nwsHeadline { Text("...\(h)...").font(.callout.weight(.semibold)) }
-            Text(alert.description).font(.callout)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(alert.headline).font(.subheadline).foregroundStyle(.secondary)
+                if let h = alert.nwsHeadline { Text("...\(h)...").font(.callout.weight(.semibold)) }
+            }
+            .tvFocusable()
+            Paragraphs(text: alert.description).font(.callout)
             if let i = alert.instruction, !i.isEmpty {
                 Text("PRECAUTIONARY/PREPAREDNESS ACTIONS").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Text(i).font(.callout)
+                Paragraphs(text: i).font(.callout)
             }
             if let zone { SourceLink(title: "Alerts for \(zone) on weather.gov", url: url) }
         }
@@ -119,7 +127,7 @@ struct BuoyReadingsSection: View {
             VStack(alignment: .leading, spacing: 14) {
                 let b = snap.buoy
                 if b?.waves == nil && b?.wind == nil {
-                    Text(b == nil ? "Loading buoys…" : "No buoy data.").foregroundStyle(.secondary)
+                    Text(b == nil ? "Loading buoys…" : "No buoy data.").foregroundStyle(.secondary).tvFocusable()
                 }
                 if let obs = b?.waves {
                     StationReadings(station: b?.waveStation, distanceNM: b?.waveDistanceNM, role: "Wave buoy", obs: obs)
@@ -132,7 +140,7 @@ struct BuoyReadingsSection: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
+            .selectable()
         }
     }
 }
@@ -147,12 +155,18 @@ private struct StationReadings: View {
         let lines = BuoyFields.lines(obs)
         let newest = obs.newestTime
         VStack(alignment: .leading, spacing: 3) {
-            Text(header).font(.headline)
-            if let newest {
-                Text("Observed \(newest.formatted(date: .omitted, time: .shortened)) (\(Fmt.age(newest, now: .now)))")
-                    .font(.subheadline).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(header).font(.headline)
+                if let newest {
+                    Text("Observed \(newest.formatted(date: .omitted, time: .shortened)) (\(Fmt.age(newest, now: .now)))")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
             }
-            ForEach(lines) { l in
+            .tvFocusable()
+            // Groups of 6 lines, each one focus stop on Apple TV.
+            ForEach(Array(stride(from: 0, to: lines.count, by: 6)), id: \.self) { start in
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(lines[start..<min(start + 6, lines.count)]) { l in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(l.label) (\(l.code)): \(l.value)\(l.unit)")
                     // Flag readings much older than the station's newest one (NDBC rows are sparse).
@@ -162,6 +176,9 @@ private struct StationReadings: View {
                 }
                 .font(.callout)
                 .monospacedDigit()
+                    }
+                }
+                .tvFocusable()
             }
             SourceLink(title: "NDBC station \(obs.stationID)", url: Links.buoy(obs.stationID))
         }
@@ -194,6 +211,7 @@ struct RatioSection: View {
                     Text(verdict(s)).fontWeight(.semibold).foregroundStyle(s.isRough ? .red : .secondary)
                 }
                 .monospacedDigit()
+                .tvFocusable()
                 Text("""
                 The ratio compares how far apart waves are in time (dominant period, seconds) with how tall they are \
                 (feet). When the period is short relative to the height, waves are steep and closely packed: a small \
@@ -202,11 +220,13 @@ struct RatioSection: View {
                 roller. Below about 2, conditions are uncomfortable to dangerous for small boats, and any sea over \
                 8 ft counts as rough regardless of period.
                 """)
+                .tvFocusable()
                 Text("""
                 This ratio measures risk to boats, not to people on the beach. Sneaker waves come from the opposite \
                 condition, long-period swell, which gives a high ratio, so a "good" ratio does not mean the beach is safe.
                 """)
                 .foregroundStyle(.secondary)
+                .tvFocusable()
                 Divider()
                 RunUpIndexView(snap: snap)
             }
@@ -244,15 +264,16 @@ struct ForecastSection: View {
                             Text(p.name).fontWeight(.semibold)
                             Text(p.text)
                         }
+                        .tvFocusable()
                     }
                 } else {
-                    Text(zone == nil ? "No marine zone." : "Loading forecast…").foregroundStyle(.secondary)
+                    Text(zone == nil ? "No marine zone." : "Loading forecast…").foregroundStyle(.secondary).tvFocusable()
                 }
                 if let zone { SourceLink(title: "Marine forecast for \(zone) on weather.gov", url: Links.marineForecast(zone)) }
             }
             .font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
+            .selectable()
         }
     }
 }
@@ -266,6 +287,7 @@ private struct RunUpIndexView: View {
         let b = snap.buoy
         let nwsSneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > .now }
         VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 6) {
             Text("Sneaker-wave run-up index (experimental)").font(.headline)
             row("Swell (SwP × √SwH)", b?.swellStation, b?.swell?.swellRunUpIndex,
                 missing: b?.swellStation.map { "no recent swell data from \($0.id)" } ?? "no buoy within 150 nm reports swell")
@@ -278,6 +300,8 @@ private struct RunUpIndexView: View {
                 case nil: Text("—")
                 }
             }
+            }
+            .tvFocusable()
             Text("""
             How far a wave runs up the beach grows with period × √height: longer-period waves carry far more \
             energy for the same height and surge much farther up the sand. Unlike DPD÷WVHT, this index rises with \
@@ -286,6 +310,7 @@ private struct RunUpIndexView: View {
             about 10 s to 16 s or more within a day) after calm days, and remember the same waves reach much farther \
             up the beach near high tide.
             """)
+            .tvFocusable()
             Text("For reference: 6 ft @ 9 s = 22 · 3 ft @ 20 s = 35 · 6 ft @ 17 s = 42 · 10 ft @ 18 s = 57.")
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
@@ -294,6 +319,7 @@ private struct RunUpIndexView: View {
             alert: a low index does not mean the beach is safe.
             """)
             .foregroundStyle(.secondary)
+            .tvFocusable()
             RunUpLogView(stationID: snap.key, refreshedAt: b?.fetchedAt)
         }
     }
@@ -328,6 +354,7 @@ private struct RunUpLogView: View {
             if rows.isEmpty {
                 Text("Nothing saved yet. A row is added after each refresh that brings new buoy readings or a change in NWS alerts.")
                     .foregroundStyle(.secondary)
+                    .tvFocusable()
             } else {
                 Text("\(rows.count) readings since \(rows.first?["logged_at"] ?? "—") on this device. A row is added after each refresh (app or widget) that brings new buoy readings or a change in NWS alerts.")
                     .foregroundStyle(.secondary)
@@ -343,10 +370,13 @@ private struct RunUpLogView: View {
                     .font(.caption)
                     .monospacedDigit()
                 }
+                .tvFocusable()
+                #if !os(tvOS)
                 ShareLink(item: store.runUpLogURL(for: stationID)) {
                     Label("Export log (CSV)", systemImage: "square.and.arrow.up")
                 }
                 .padding(.top, 4)
+                #endif
             }
         }
         .id(refreshedAt)

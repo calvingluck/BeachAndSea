@@ -12,7 +12,12 @@ public struct SharedStore: Sendable {
 
     public init(appGroup: String = SharedStore.appGroup) {
         if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) {
+            #if os(tvOS)
+            // tvOS only lets apps write files in Caches (which it may empty when space is short).
+            directory = url.appendingPathComponent("Library/Caches/BeachCast", isDirectory: true)
+            #else
             directory = url
+            #endif
             defaultsSuite = appGroup
         } else {
             directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Sea", isDirectory: true)
@@ -45,9 +50,36 @@ public struct SharedStore: Sendable {
         try? data.write(to: url, options: .atomic)
     }
 
+    /// False when the App Group container isn't available, so the app and its extensions can't
+    /// see each other's data.
+    public var usesAppGroup: Bool { defaultsSuite != nil }
+    private var defaults: UserDefaults? { defaultsSuite.flatMap { UserDefaults(suiteName: $0) } }
+
     // Favorites
-    public func favorites() -> [Favorite] { read([Favorite].self, favoritesURL) ?? [] }
-    public func saveFavorites(_ favs: [Favorite]) { write(favs, favoritesURL) }
+    // tvOS may purge files at any time (only UserDefaults is kept), so on Apple TV the favorites
+    // also go in the group's UserDefaults, which the Top Shelf extension reads too.
+    public func favorites() -> [Favorite] {
+        #if os(tvOS)
+        if let data = defaults?.data(forKey: "favorites"), let favs = try? Self.decoder().decode([Favorite].self, from: data) {
+            return favs
+        }
+        #endif
+        return read([Favorite].self, favoritesURL) ?? []
+    }
+    public func saveFavorites(_ favs: [Favorite]) {
+        #if os(tvOS)
+        if let data = try? Self.encoder.encode(favs) { defaults?.set(data, forKey: "favorites") }
+        #endif
+        write(favs, favoritesURL)
+    }
+
+    // Top Shelf diagnostics (Apple TV): what the extension did the last time it ran.
+    public func topShelfStatus() -> TopShelfStatus? {
+        defaults?.data(forKey: "topShelfStatus").flatMap { try? Self.decoder().decode(TopShelfStatus.self, from: $0) }
+    }
+    public func saveTopShelfStatus(_ status: TopShelfStatus) {
+        if let data = try? Self.encoder.encode(status) { defaults?.set(data, forKey: "topShelfStatus") }
+    }
 
     // Snapshots
     public func snapshot(for id: String) -> StationSnapshot? { read(StationSnapshot.self, snapshotURL(id)) }
@@ -58,4 +90,12 @@ public struct SharedStore: Sendable {
     public struct StationList: Codable { public var fetchedAt: Date; public var stations: [TideStation] }
     public func stationList() -> StationList? { read(StationList.self, stationListURL) }
     public func saveStationList(_ stations: [TideStation], at date: Date = .now) { write(StationList(fetchedAt: date, stations: stations), stationListURL) }
+}
+
+public struct TopShelfStatus: Codable, Sendable {
+    public var ran: Date
+    public var locations: Int
+    public var cards = 0
+    public var problems: [String] = []
+    public init(ran: Date, locations: Int) { self.ran = ran; self.locations = locations }
 }

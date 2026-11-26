@@ -36,6 +36,14 @@ import TideKit
                 render(MediumTideView(d), CGSize(width: 329, height: 155), "medium329-\(label)", dark: dark)
                 render(MediumTideView(d), CGSize(width: 292, height: 141), "medium292-\(label)", dark: dark)
                 render(LargeTideView(d), CGSize(width: 364, height: 382), "large-\(label)", dark: dark)
+                render(ExtraLargeTideView(d), CGSize(width: 634.5, height: 305.5), "ipad-xl-\(label)", dark: dark)
+                render(ExtraLargeTideView(d), CGSize(width: 715.5, height: 337.5), "ipad-xl-big-\(label)", dark: dark)
+                // Apple TV Top Shelf card at roughly iOS-equivalent text size (tvOS text is ~2.15× larger).
+                render(ExtraLargeTideView(d), CGSize(width: 595, height: 335), "tv-card-\(label)", dark: true)
+                // iPad mini (6th generation)
+                render(SmallTideView(d), CGSize(width: 141, height: 141), "ipad-small-\(label)", dark: dark, padding: SmallTideView.margin)
+                render(MediumTideView(d), CGSize(width: 305.5, height: 141), "ipad-medium-\(label)", dark: dark)
+                render(LargeTideView(d), CGSize(width: 305.5, height: 305.5), "ipad-large-\(label)", dark: dark)
             }
         }
     }

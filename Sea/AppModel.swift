@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 import TideKit
-import WidgetKit
 
 @MainActor @Observable
 final class AppModel {
@@ -88,7 +87,7 @@ final class AppModel {
 
     private func saveFavorites() {
         store.saveFavorites(favorites)
-        WidgetCenter.shared.reloadAllTimelines()
+        reloadWidgets()
     }
 
     // MARK: Refresh
@@ -107,7 +106,7 @@ final class AppModel {
         snapshots[fav.id] = snap
         store.save(snap)
         store.appendRunUpLog(snap)
-        WidgetCenter.shared.reloadAllTimelines()
+        reloadWidgets()
     }
 
     func refreshAll() async {

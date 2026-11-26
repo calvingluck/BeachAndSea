@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "TideKit",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS(.v17), .macOS(.v14), .tvOS(.v18)],
     products: [
         .library(name: "TideKit", targets: ["TideKit"]),
         .library(name: "TideUI", targets: ["TideUI"]),
