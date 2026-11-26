@@ -116,6 +116,9 @@ public struct BuoyObservations: Codable, Hashable, Sendable {
     public var latestText: [String: BuoyTextReading]
     /// WVHT and DPD taken from the same row, so the roughness ratio isn't mixing observations.
     public var wavePair: WavePair?
+    /// Up to 48 hours of the graphed fields (`NDBCParser.historyFields`), oldest first, about one
+    /// point per half hour. Nil in snapshots cached before the Sea widget existed.
+    public var history: [String: [BuoyReading]]?
 
     public struct WavePair: Codable, Hashable, Sendable {
         public var heightMeters: Double
@@ -129,11 +132,13 @@ public struct BuoyObservations: Codable, Hashable, Sendable {
         }
     }
 
-    public init(stationID: String, latest: [String: BuoyReading], latestText: [String: BuoyTextReading] = [:], wavePair: WavePair?) {
+    public init(stationID: String, latest: [String: BuoyReading], latestText: [String: BuoyTextReading] = [:], wavePair: WavePair?,
+                history: [String: [BuoyReading]]? = nil) {
         self.stationID = stationID
         self.latest = latest
         self.latestText = latestText
         self.wavePair = wavePair
+        self.history = history
     }
 
     /// Newest observation time of any field.

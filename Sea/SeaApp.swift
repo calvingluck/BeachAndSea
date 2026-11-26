@@ -9,5 +9,9 @@ struct SeaApp: App {
             ContentView()
                 .environment(model)
         }
+        #if os(macOS)
+        // Room for the sidebar plus a large and a medium widget preview side by side.
+        .defaultSize(width: 1280, height: 860)
+        #endif
     }
 }

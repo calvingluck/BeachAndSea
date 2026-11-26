@@ -29,4 +29,13 @@ public enum Links {
 
     /// NWS Portland's page of USCG bar observations (the source of `BarClient.feedURL`).
     public static let bars = URL(string: "https://www.weather.gov/pqr/allbars")
+
+    // Boat guide sources
+    /// Claughton & Handley 1984, "An investigation into the stability of sailing yachts in large breaking waves".
+    public static let southamptonCapsize = URL(string: "https://eprints.soton.ac.uk/43259/")
+    /// US Naval Academy Hydromechanics Lab history: the USYRU/SNAME capsize tests in breaking waves.
+    public static let usnaCapsizeTests = URL(string: "https://www.usna.edu/Hydromechanics/_files/documents/NAHL_Document_Archive/ATTC_2010_-_NAHL_History_Paper.pdf")
+    /// IMO MSC.1/Circ.1228 (2007), guidance to the master for avoiding dangerous situations in adverse weather.
+    public static let imoCirc1228 = URL(string: "https://personales.gestion.unican.es/martinji/Archivos/MSC.1-Circ.1228E.pdf")
+    public static let ndbcSteepness = URL(string: "https://www.ndbc.noaa.gov/faq/measdes.shtml")
 }

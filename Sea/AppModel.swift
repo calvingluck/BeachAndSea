@@ -15,7 +15,17 @@ final class AppModel {
     private let loader = SnapshotLoader()
     private static let stationListMaxAge: TimeInterval = 30 * 86400
 
+    /// My boat: one setting for every location, read by the Sea widget and Top Shelf too.
+    private(set) var boat: Boat?
+
+    func setBoat(_ b: Boat?) {
+        boat = b
+        store.saveBoat(b)
+        reloadWidgets()
+    }
+
     init() {
+        boat = SharedStore.shared.boat()
         favorites = store.favorites()
         for f in favorites { snapshots[f.id] = store.snapshot(for: f.id) }
     }

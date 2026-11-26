@@ -1,9 +1,12 @@
 import TideKit
+import TideUI
 import WidgetKit
 
 struct TideEntry: TimelineEntry {
     let date: Date
     let snapshot: StationSnapshot?
+    var graph: SeaGraph = .waves
+    var boat: Boat? = nil
 }
 
 struct Provider: AppIntentTimelineProvider {
@@ -24,24 +27,53 @@ struct Provider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: SelectStationIntent, in context: Context) async -> Timeline<TideEntry> {
-        let now = Date.now
-        guard let fav = favorite(for: configuration) else {
+        await Self.timeline(for: favorite(for: configuration), now: .now)
+    }
+
+    private func favorite(for configuration: SelectStationIntent) -> Favorite? {
+        favoriteFor(configuration.station)
+    }
+
+    /// Refreshes the location's data (shared by both widgets) and builds 2 hours of entries.
+    static func timeline(for fav: Favorite?, graph: SeaGraph = .waves, now: Date) async -> Timeline<TideEntry> {
+        guard let fav else {
             return Timeline(entries: [TideEntry(date: now, snapshot: nil)], policy: .after(now + 3600))
         }
         let store = SharedStore.shared
         let snap = await SnapshotLoader().refresh(store.snapshot(for: fav.id), favorite: fav, now: now)
         store.save(snap)
         store.appendRunUpLog(snap, now: now)
-
-        let entries = (0..<Self.entryCount).map { i in
-            TideEntry(date: now + Double(i) * Self.entrySpacing, snapshot: snap)
+        let boat = store.boat()
+        let entries = (0..<entryCount).map { i in
+            TideEntry(date: now + Double(i) * entrySpacing, snapshot: snap, graph: graph, boat: boat)
         }
-        return Timeline(entries: entries, policy: .after(now + Self.reloadAfter))
+        return Timeline(entries: entries, policy: .after(now + reloadAfter))
+    }
+}
+
+func favoriteFor(_ entity: StationEntity?) -> Favorite? {
+    let favs = SharedStore.shared.favorites()
+    if let id = entity?.id, let f = favs.first(where: { $0.id == id }) { return f }
+    return favs.first
+}
+
+/// The Sea widgets: same data and refresh schedule as the Beach widget. `graph` picks what
+/// small and medium sizes show; large sizes show all three.
+struct SeaProvider: AppIntentTimelineProvider {
+    let graph: SeaGraph
+
+    func placeholder(in context: Context) -> TideEntry {
+        TideEntry(date: .now, snapshot: .seaPreview(), graph: graph, boat: Boat.Preset.cruiser.boat)
     }
 
-    private func favorite(for configuration: SelectStationIntent) -> Favorite? {
-        let favs = SharedStore.shared.favorites()
-        if let id = configuration.station?.id, let f = favs.first(where: { $0.id == id }) { return f }
-        return favs.first
+    func snapshot(for configuration: SelectStationIntent, in context: Context) async -> TideEntry {
+        let store = SharedStore.shared
+        if context.isPreview { return TideEntry(date: .now, snapshot: .seaPreview(), graph: graph, boat: store.boat() ?? Boat.Preset.cruiser.boat) }
+        let fav = favoriteFor(configuration.station)
+        return TideEntry(date: .now, snapshot: fav.flatMap { store.snapshot(for: $0.id) } ?? .seaPreview(), graph: graph, boat: store.boat())
+    }
+
+    func timeline(for configuration: SelectStationIntent, in context: Context) async -> Timeline<TideEntry> {
+        await Provider.timeline(for: favoriteFor(configuration.station), graph: graph, now: .now)
     }
 }

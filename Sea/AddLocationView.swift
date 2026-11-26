@@ -42,13 +42,20 @@ struct AddLocationView: View {
                             .disabled(query.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 } footer: {
-                    Text("BeachCast finds the beach nearest to that point. Only the beach is saved, not your position.")
+                    Text("The app finds the beach nearest to that point. Only the beach is saved, not your position.")
                 }
                 .disabled(searching)
 
                 if searching { ProgressView("Finding the nearest beach…") }
                 if let error { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                 if let match { results(match) }
+                Section {
+                    BoatEditor()
+                } header: {
+                    Text("My boat")
+                } footer: {
+                    Text("One boat for all your locations. The Sea widget and Boat guide check conditions against it.")
+                }
                 #if os(tvOS)
                 // Apple TV doesn't show the toolbar's Add/Cancel buttons in a sheet.
                 Section {

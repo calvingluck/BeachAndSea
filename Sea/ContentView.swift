@@ -39,7 +39,7 @@ struct ContentView: View {
             return "The App Group isn't available, so the Top Shelf can't see your locations. Check Signing & Capabilities in Xcode."
         }
         guard let s = topShelf else {
-            return "The Top Shelf hasn't run yet. Move BeachCast to the top row of the Home Screen and highlight it."
+            return "The Top Shelf hasn't run yet. Move Beach & Sea to the top row of the Home Screen and highlight it."
         }
         var text = "Last updated \(s.ran.formatted(date: .abbreviated, time: .shortened)): \(s.cards) card\(s.cards == 1 ? "" : "s") for \(s.locations) location\(s.locations == 1 ? "" : "s")."
         if !s.problems.isEmpty { text += " " + s.problems.joined(separator: ". ") + "." }
@@ -65,7 +65,7 @@ struct ContentView: View {
                     Text(topShelfText).font(.caption).foregroundStyle(.secondary).tvFocusable()
                 }
             }
-            .navigationTitle("BeachCast")
+            .navigationTitle("Beach & Sea")
             .onAppear { topShelf = SharedStore.shared.topShelfStatus() }
             .task {
                 // The extension usually runs a few seconds after the locations change.
@@ -101,13 +101,17 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationTitle("BeachCast")
+            .navigationTitle("Beach & Sea")
             .toolbar {
                 ToolbarItem {
                     Button { showingSearch = true } label: { Label("Add Location", systemImage: "plus") }
                 }
             }
             .refreshable { await model.refreshAll() }
+            #if os(macOS)
+            // Wide enough for full location names and warning labels.
+            .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
+            #endif
         } detail: {
             if let id = selection, let fav = model.favorites.first(where: { $0.id == id }) {
                 StationDetailView(favorite: fav)

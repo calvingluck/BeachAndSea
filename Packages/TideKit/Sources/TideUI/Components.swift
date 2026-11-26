@@ -188,10 +188,12 @@ struct Stat: View {
     let value: String
     var unit: String = ""
     var emphasize = false
+    /// Colors the label to match a graph line.
+    var color: Color? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text(label).font(.caption2).foregroundStyle(.secondary)
+            Text(label).font(.caption2.weight(color == nil ? .regular : .semibold)).foregroundStyle(color ?? .secondary)
             Text(value).font(.caption.weight(emphasize ? .bold : .medium))
             if !unit.isEmpty { Text(unit).font(.caption2).foregroundStyle(.secondary) }
         }

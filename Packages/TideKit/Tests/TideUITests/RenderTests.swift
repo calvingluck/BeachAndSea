@@ -47,4 +47,37 @@ import TideKit
             }
         }
     }
+
+    @Test func renderSea() {
+        let now = Date.now
+        let d = StationSnapshot.seaPreview(now: now).display(at: now)
+        for (bl, boat) in [("boat", Boat.Preset.cruiser.boat), ("noboat", nil)] {
+            for dark in [false, true] {
+                for g in SeaGraph.allCases {
+                    render(SmallSeaView(d, graph: g, boat: boat), CGSize(width: 158, height: 158), "sea-small-\(g)-\(bl)", dark: dark, padding: SmallTideView.margin)
+                    render(SmallSeaView(d, graph: g, boat: boat), CGSize(width: 141, height: 141), "sea-small141-\(g)-\(bl)", dark: dark, padding: SmallTideView.margin)
+                    render(MediumSeaView(d, graph: g, boat: boat), CGSize(width: 364, height: 170), "sea-medium-\(g)-\(bl)", dark: dark)
+                    render(MediumSeaView(d, graph: g, boat: boat), CGSize(width: 292, height: 141), "sea-medium292-\(g)-\(bl)", dark: dark)
+                }
+                render(LargeSeaView(d, boat: boat), CGSize(width: 364, height: 382), "sea-large-\(bl)", dark: dark)
+                render(LargeSeaView(d, boat: boat), CGSize(width: 305.5, height: 305.5), "sea-ipad-large-\(bl)", dark: dark)
+                render(ExtraLargeSeaView(d, boat: boat), CGSize(width: 715.5, height: 337.5), "sea-xl-\(bl)", dark: dark)
+                render(ExtraLargeSeaView(d, boat: boat), CGSize(width: 595, height: 335), "sea-tv-\(bl)", dark: true)
+            }
+        }
+    }
+
+    /// Renders a real snapshot saved by `LIVE=1 RENDER_DIR=… swift test --filter seaWidgetData`.
+    @Test func renderLiveSea() throws {
+        let url = dir.appendingPathComponent("live-snapshot.json")
+        guard let data = try? Data(contentsOf: url) else { return }
+        let d = try JSONDecoder().decode(StationSnapshot.self, from: data).display(at: .now)
+        let boat = Boat.Preset.cruiser.boat
+        for g in SeaGraph.allCases {
+            render(SmallSeaView(d, graph: g, boat: boat), CGSize(width: 158, height: 158), "live-small-\(g)", dark: false, padding: SmallTideView.margin)
+            render(MediumSeaView(d, graph: g, boat: boat), CGSize(width: 364, height: 170), "live-medium-\(g)", dark: false)
+        }
+        render(LargeSeaView(d, boat: boat), CGSize(width: 364, height: 382), "live-large", dark: true)
+        render(ExtraLargeSeaView(d, boat: boat), CGSize(width: 715.5, height: 337.5), "live-xl", dark: false)
+    }
 }

@@ -52,6 +52,22 @@ public extension BuoyObservations {
     var windWaveDirection: String? { latestText["WWD"]?.value }
     var steepness: String? { latestText["STEEPNESS"]?.value }
 
+    // Derived wind speeds adjusted to 10 m and 20 m above the sea (NDBC derived2 .dmv)
+    var windSpeed10mKnots: BuoyReading? { v("WSPD10").map { .init(value: Units.knots(fromMetersPerSecond: $0.value), time: $0.time) } }
+    var windSpeed20mKnots: BuoyReading? { v("WSPD20").map { .init(value: Units.knots(fromMetersPerSecond: $0.value), time: $0.time) } }
+
+    /// A graphed field's history in display units (ft, kt, °F; seconds, degrees and hPa as-is).
+    func series(_ key: String) -> [BuoyReading] {
+        let raw = history?[key] ?? []
+        let convert: (Double) -> Double = switch key {
+        case "WVHT", "SwH", "WWH": Units.feet(fromMeters:)
+        case "WSPD", "GST", "WSPD10", "WSPD20": Units.knots(fromMetersPerSecond:)
+        case "ATMP", "WTMP", "DEWP": Units.fahrenheit(fromCelsius:)
+        default: { $0 }
+        }
+        return raw.map { .init(value: convert($0.value), time: $0.time) }
+    }
+
     var waveHeightFeetForRatio: Double? { wavePair.map { Units.feet(fromMeters: $0.heightMeters) } }
 
     /// Merge another file's readings (e.g. the .spec file) into this one, keeping the newer value per field.
@@ -59,6 +75,11 @@ public extension BuoyObservations {
         var copy = self
         for (k, r) in other.latest where (copy.latest[k]?.time ?? .distantPast) < r.time { copy.latest[k] = r }
         for (k, r) in other.latestText where (copy.latestText[k]?.time ?? .distantPast) < r.time { copy.latestText[k] = r }
+        if let h = other.history {
+            var mine = copy.history ?? [:]
+            for (k, series) in h where (mine[k]?.count ?? 0) < series.count { mine[k] = series }
+            copy.history = mine
+        }
         return copy
     }
 }

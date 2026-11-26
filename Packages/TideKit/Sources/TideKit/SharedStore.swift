@@ -73,6 +73,23 @@ public struct SharedStore: Sendable {
         write(favs, favoritesURL)
     }
 
+    // My boat: one setting for every location. In UserDefaults (shared through the App Group) so it
+    // survives tvOS cache purges; also a file for unsigned builds without a group.
+    private var boatURL: URL { directory.appendingPathComponent("boat.json") }
+    public func boat() -> Boat? {
+        if let data = defaults?.data(forKey: "boat") { return try? Self.decoder().decode(Boat.self, from: data) }
+        return read(Boat.self, boatURL)
+    }
+    public func saveBoat(_ boat: Boat?) {
+        if let boat {
+            if let data = try? Self.encoder.encode(boat) { defaults?.set(data, forKey: "boat") }
+            write(boat, boatURL)
+        } else {
+            defaults?.removeObject(forKey: "boat")
+            try? FileManager.default.removeItem(at: boatURL)
+        }
+    }
+
     // Top Shelf diagnostics (Apple TV): what the extension did the last time it ran.
     public func topShelfStatus() -> TopShelfStatus? {
         defaults?.data(forKey: "topShelfStatus").flatMap { try? Self.decoder().decode(TopShelfStatus.self, from: $0) }

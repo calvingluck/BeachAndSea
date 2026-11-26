@@ -38,8 +38,9 @@ struct StationQuery: EntityQuery {
 
 struct SelectStationIntent: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Location"
-    static let description = IntentDescription("Choose one of your saved locations. Add locations in the BeachCast app.")
+    static let description = IntentDescription("Choose one of your saved locations. Add locations in the Beach & Sea app.")
 
     @Parameter(title: "Location")
     var station: StationEntity?
 }
+

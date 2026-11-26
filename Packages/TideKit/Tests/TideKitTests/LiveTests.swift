@@ -29,6 +29,35 @@ struct LiveTests {
         #expect(snap.forecast?.marine?.periods.isEmpty == false)
     }
 
+    @Test func seaWidgetData() async throws {
+        let st = TideStation(id: "9435380", name: "Southbeach", state: "OR", latitude: 44.62544, longitude: -124.04494, isReference: true)
+        let now = Date.now
+        let snap = await SnapshotLoader().refresh(nil, favorite: Favorite(station: st), now: now)
+        print("errors:", snap.errors)
+        let waves = try #require(snap.buoy?.waves)
+        let wind = try #require(snap.buoy?.wind)
+        print("wave buoy", waves.stationID, "WVHT points", waves.history?["WVHT"]?.count ?? 0, "DPD", waves.history?["DPD"]?.count ?? 0)
+        print("wind", wind.stationID, "WSPD points", wind.history?["WSPD"]?.count ?? 0, "WSPD10", wind.latest["WSPD10"]?.value ?? -1, "hist", wind.history?["WSPD10"]?.count ?? 0)
+        #expect((waves.history?["WVHT"]?.count ?? 0) > 20)
+        #expect((wind.history?["WSPD"]?.count ?? 0) > 20)
+        let f = try #require(snap.seaForecast)
+        print("grid", f.gridURL, "at", f.latitude, f.longitude)
+        for k in ["WVHT", "DPD", "WSPD", "GST", "WDIR", "ATMP"] {
+            let s = f.series(k, from: now, to: now + 86400)
+            print(k, s.count, s.prefix(3).map { String(format: "%.1f", $0.value) })
+            #expect(s.count >= 20, "\(k)")
+        }
+        if let g = BoatGuide(observations: waves) {
+            print(String(format: "WVHT %.1f largest %.1f need %.0f overwhelmed %.0f steep %@ band %@", g.waveHeightFeet, g.largestWaveFeet, g.minimumLengthFeet, g.overwhelmedLengthFeet, g.steepness ?? "-", g.followingSeaBoatLengths.map { "\(Int($0.lowerBound))-\(Int($0.upperBound))" } ?? "-"))
+        }
+        // Size of what the widget reads on every refresh.
+        let data = try JSONEncoder().encode(snap)
+        print("snapshot bytes", data.count)
+        if let dir = ProcessInfo.processInfo.environment["RENDER_DIR"] {
+            try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("live-snapshot.json"))
+        }
+    }
+
     @Test func subordinateStation() async throws {
         let st = TideStation(id: "9436101", name: "Taft, Siletz Bay", state: "OR", latitude: 44.9255, longitude: -124.0178, isReference: false)
         let tide = try await SnapshotLoader().loadTide(st, now: .now)

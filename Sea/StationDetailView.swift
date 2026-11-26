@@ -10,11 +10,17 @@ struct StationDetailView: View {
         let snap = model.snapshots[favorite.id]
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if let snap { AlertTitles(snap: snap) }
+                #if !os(tvOS)
+                // iPhone, iPad and Mac: the widgets first.
+                if let snap { WidgetPreviews(snap: snap) }
+                #endif
                 if let snap {
                     AlertsSection(snap: snap)
                     MinusTideList(snap: snap)
                     BuoyReadingsSection(snap: snap)
                     RatioSection(snap: snap)
+                    BoatGuideSection(snap: snap)
                     ForecastSection(snap: snap)
                     SourcesView(snap: snap)
                 } else {
@@ -23,7 +29,9 @@ struct StationDetailView: View {
                 }
                 OverridesForm(favorite: favorite)
                 if let snap {
+                    #if os(tvOS)
                     WidgetPreviews(snap: snap)
+                    #endif
                     if !snap.errors.isEmpty {
                         GroupBox("Problems") {
                             ForEach(snap.errors.sorted(by: { $0.key < $1.key }), id: \.key) { k, v in
@@ -56,11 +64,13 @@ struct StationDetailView: View {
 
 /// The three widget sizes at their real point sizes, side by side when there's room.
 struct WidgetPreviews: View {
+    @Environment(AppModel.self) private var model
     let snap: StationSnapshot
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { ctx in
             let d = snap.display(at: ctx.date)
+            VStack(alignment: .leading, spacing: 16) {
             #if os(tvOS)
             // The Top Shelf card (Apple TV has no widgets). tvOS text is ~2.15× larger than iOS.
             VStack(alignment: .leading, spacing: 12) {
@@ -72,23 +82,77 @@ struct WidgetPreviews: View {
                     .environment(\.colorScheme, .dark)
             }
             .tvFocusable()
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Top Shelf preview: Sea").font(.headline).foregroundStyle(.secondary)
+                ExtraLargeSeaView(d, boat: model.boat)
+                    .padding(36)
+                    .frame(width: 1280, height: 720, alignment: .topLeading)
+                    .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 24))
+                    .environment(\.colorScheme, .dark)
+            }
+            .tvFocusable()
             #else
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(spacing: 16) {
-                        WidgetFrame(size: .init(width: 170, height: 170), padding: SmallTideView.margin) { SmallTideView(d) }
-                        WidgetFrame(size: .init(width: 364, height: 170)) { MediumTideView(d) }
-                    }
-                    WidgetFrame(size: .init(width: 364, height: 382)) { LargeTideView(d) }
+            // Largest first.
+            Text("Beach Widgets").font(.title3.weight(.semibold))
+            FlowRow {
+                WidgetFrame(size: .init(width: 364, height: 382)) { LargeTideView(d) }
+                WidgetFrame(size: .init(width: 364, height: 170)) { MediumTideView(d) }
+                WidgetFrame(size: .init(width: 170, height: 170), padding: SmallTideView.margin) { SmallTideView(d) }
+            }
+            Text("Sea Widgets").font(.title3.weight(.semibold)).padding(.top, 8)
+            FlowRow {
+                WidgetFrame(size: .init(width: 364, height: 382)) { LargeSeaView(d, boat: model.boat) }
+                ForEach(SeaGraph.allCases, id: \.self) { g in
+                    WidgetFrame(size: .init(width: 364, height: 170)) { MediumSeaView(d, graph: g, boat: model.boat) }
                 }
-                VStack(alignment: .leading, spacing: 16) {
-                    WidgetFrame(size: .init(width: 170, height: 170), padding: SmallTideView.margin) { SmallTideView(d) }
-                    WidgetFrame(size: .init(width: 364, height: 170)) { MediumTideView(d) }
-                    WidgetFrame(size: .init(width: 364, height: 382)) { LargeTideView(d) }
+                ForEach(SeaGraph.allCases, id: \.self) { g in
+                    WidgetFrame(size: .init(width: 170, height: 170), padding: SmallTideView.margin) { SmallSeaView(d, graph: g, boat: model.boat) }
                 }
             }
             #endif
+            }
         }
+    }
+}
+
+/// Lays widgets out left to right, wrapping to new rows as the window allows.
+struct FlowRow: Layout {
+    var spacing: CGFloat = 16
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews)
+        let width = rows.map { $0.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(0, $0.count - 1)) }.max() ?? 0
+        let height = rows.map { $0.map(\.height).max() ?? 0 }.reduce(0, +) + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: min(width, proposal.width ?? width), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        var i = 0
+        for row in arrange(width: bounds.width, subviews) {
+            var x = bounds.minX
+            for size in row {
+                subviews[i].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+                i += 1
+            }
+            y += (row.map(\.height).max() ?? 0) + spacing
+        }
+    }
+
+    private func arrange(width: CGFloat, _ subviews: Subviews) -> [[CGSize]] {
+        var rows: [[CGSize]] = [[]]
+        var x: CGFloat = 0
+        for v in subviews {
+            let size = v.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                rows.append([])
+                x = 0
+            }
+            rows[rows.count - 1].append(size)
+            x += size.width + spacing
+        }
+        return rows
     }
 }
 

@@ -136,7 +136,12 @@ public struct MediumTideView: View {
                             Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true)
                         }
                         HStack(spacing: 6) {
-                            Stat(label: "Ratio", value: d.ratioText, emphasize: d.seaState.isRough)
+                            // Same coloring as the small widget's "r" and the large widget's DPD÷WVHT.
+                            Text("Ratio \(d.ratioText)")
+                                .font(.caption.weight(d.seaState.isRough ? .bold : .medium))
+                                .foregroundStyle(d.seaState.isRough ? .red : .secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
                             Stat(label: "APD", value: Fmt.num(d.waves?.averagePeriod?.value, 1), unit: "s")
                         }
                     }

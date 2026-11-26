@@ -6,14 +6,14 @@ import os
 
 let log = Logger(subsystem: "cc.gluck.sea.topshelf", category: "TopShelf")
 
-/// Apple TV Top Shelf: one card per saved location, shown when BeachCast is in the top row of the
+/// Apple TV Top Shelf: one card per saved location, shown when Beach & Sea is in the top row of the
 /// Home Screen. Each card is the extra-large widget layout, rendered to an image.
 final class ContentProvider: TVTopShelfContentProvider {
     override func loadTopShelfContent() async -> (any TVTopShelfContent)? {
         let store = SharedStore.shared
         let favorites = Array(store.favorites().prefix(10))
         let now = Date.now
-        log.notice("BeachCast Top Shelf: started; app group \(store.usesAppGroup), \(favorites.count) location(s), folder \(store.directory.path)")
+        log.notice("Top Shelf: started; app group \(store.usesAppGroup), \(favorites.count) location(s), folder \(store.directory.path)")
         var status = TopShelfStatus(ran: now, locations: favorites.count)
         // Saved first, so if tvOS stops the extension part-way the app still shows that it started.
         var started = status
@@ -36,7 +36,7 @@ final class ContentProvider: TVTopShelfContentProvider {
             }
             store.saveTopShelfStatus(status)
             let section = TVTopShelfItemCollection(items: [item])
-            section.title = "BeachCast"
+            section.title = "Beach & Sea"
             return TVTopShelfSectionedContent(sections: [section])
         }
 
@@ -57,7 +57,9 @@ final class ContentProvider: TVTopShelfContentProvider {
             return out.compactMap { $0 }
         }
 
+        let boat = store.boat()
         var items: [TVTopShelfSectionedItem] = []
+        var seaItems: [TVTopShelfSectionedItem] = []
         for snap in snapshots {
             store.save(snap)
             store.appendRunUpLog(snap, now: now)
@@ -65,7 +67,7 @@ final class ContentProvider: TVTopShelfContentProvider {
             item.title = snap.place?.name ?? snap.station.displayName
             item.imageShape = .hdtv
             if let url = await TopShelfCard.write(snap, now: now, store: store) {
-                log.notice("BeachCast Top Shelf: card \(url.lastPathComponent)")
+                log.notice("Top Shelf: card \(url.lastPathComponent)")
                 item.setImageURL(url, for: .screenScale1x)
                 item.setImageURL(url, for: .screenScale2x)
                 status.cards += 1
@@ -77,16 +79,31 @@ final class ContentProvider: TVTopShelfContentProvider {
                 item.playAction = TVTopShelfAction(url: open)
             }
             items.append(item)
+
+            // Second row: the Sea layout (graphs and boat check) for the same location.
+            let sea = TVTopShelfSectionedItem(identifier: snap.key + "-sea")
+            sea.title = item.title
+            sea.imageShape = .hdtv
+            if let url = await TopShelfCard.writeSea(snap, boat: boat, now: now, store: store) {
+                sea.setImageURL(url, for: .screenScale1x)
+                sea.setImageURL(url, for: .screenScale2x)
+                status.cards += 1
+            }
+            sea.displayAction = item.displayAction
+            sea.playAction = item.playAction
+            seaItems.append(sea)
         }
         if snapshots.count < favorites.count {
             status.problems.append("No data yet for \(favorites.count - snapshots.count) location(s)")
         }
         store.saveTopShelfStatus(status)
-        log.notice("BeachCast Top Shelf: finished; \(status.cards) card(s), problems: \(status.problems)")
+        log.notice("Top Shelf: finished; \(status.cards) card(s), problems: \(status.problems)")
         guard !items.isEmpty else { return nil }
         let section = TVTopShelfItemCollection(items: items)
-        section.title = "BeachCast"
-        return TVTopShelfSectionedContent(sections: [section])
+        section.title = "Beach"
+        let seaSection = TVTopShelfItemCollection(items: seaItems)
+        seaSection.title = "Sea"
+        return TVTopShelfSectionedContent(sections: [section, seaSection])
     }
 }
 
@@ -121,11 +138,16 @@ enum TopShelfCard {
     }
 
     @MainActor
+    static func writeSea(_ snap: StationSnapshot, boat: Boat?, now: Date, store: SharedStore) -> URL? {
+        render(ExtraLargeSeaView(snap.display(at: now), boat: boat), name: snap.key + "-sea", now: now, store: store)
+    }
+
+    @MainActor
     static func writeEmpty(store: SharedStore) -> URL? {
         let view = VStack(spacing: 24) {
             Image(systemName: "water.waves").font(.system(size: 120))
-            Text("BeachCast").font(.system(size: 64, weight: .bold))
-            Text("Open BeachCast and add a location").font(.system(size: 40))
+            Text("Beach & Sea").font(.system(size: 64, weight: .bold))
+            Text("Open Beach & Sea and add a location").font(.system(size: 40))
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

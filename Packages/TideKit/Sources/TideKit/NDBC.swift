@@ -20,6 +20,12 @@ public struct NDBCClient: Sendable {
         return NDBCParser.observations(text, stationID: station)
     }
 
+    /// Derived values, including wind speed adjusted to 10 m and 20 m (WSPD10, WSPD20).
+    public func derived(station: String) async throws -> BuoyObservations {
+        let text = String(decoding: try await http.data("https://www.ndbc.noaa.gov/data/derived2/\(station.uppercased()).dmv"), as: UTF8.self)
+        return NDBCParser.observations(text, stationID: station)
+    }
+
     /// Spectral wave summary (swell vs. wind waves). Only wave buoys have it.
     public func spectral(station: String) async throws -> BuoyObservations {
         let text = String(decoding: try await http.data("https://www.ndbc.noaa.gov/data/realtime2/\(station.uppercased()).spec"), as: UTF8.self)
@@ -28,10 +34,18 @@ public struct NDBCClient: Sendable {
 }
 
 public enum NDBCParser {
-    /// Parse a realtime2 `.txt` or `.spec` file. Rows are newest-first and very sparse
+    /// Fields kept as history for the Sea widget's graphs.
+    public static let historyFields: Set<String> = ["WVHT", "DPD", "APD", "WDIR", "WSPD", "GST", "WSPD10", "WSPD20", "WTMP", "ATMP", "PRES"]
+    public static let historySpan: TimeInterval = 48 * 3600
+    /// Points closer together than this are skipped, keeping snapshots small.
+    public static let historySpacing: TimeInterval = 25 * 60
+
+    /// Parse a realtime2 `.txt` or `.spec` file (or a derived2 `.dmv`). Rows are newest-first and very sparse
     /// (wind every 10 min, waves every 30–60), so each field keeps its own latest value and time.
-    public static func observations(_ text: String, stationID: String, maxRows: Int = 200) -> BuoyObservations {
+    public static func observations(_ text: String, stationID: String, maxRows: Int = 400) -> BuoyObservations {
         var header: [String] = []
+        var history: [String: [BuoyReading]] = [:]
+        var newestRow: Date?
         var latest: [String: BuoyReading] = [:]
         var latestText: [String: BuoyTextReading] = [:]
         var pair: BuoyObservations.WavePair?
@@ -50,12 +64,18 @@ public enum NDBCParser {
                   let h = Int(cols[3]), let mi = Int(cols[4]),
                   let time = DateParsing.components(y, mo, d, h, mi, 0, .gmt) else { continue }
 
+            if newestRow == nil { newestRow = time }
+            let keepHistory = newestRow.map { $0.timeIntervalSince(time) <= historySpan } ?? false
             var rowValues: [String: Double] = [:]
             for (i, name) in header.enumerated().dropFirst(5) where i < cols.count {
                 let raw = cols[i]
                 if raw == "MM" || raw == "N/A" { continue }
                 if let v = Double(raw) {
                     rowValues[name] = v
+                    if keepHistory, historyFields.contains(name),
+                       (history[name]?.last.map { $0.time.timeIntervalSince(time) >= historySpacing } ?? true) {
+                        history[name, default: []].append(BuoyReading(value: v, time: time))
+                    }
                     if latest[name] == nil { latest[name] = BuoyReading(value: v, time: time) }
                 } else if latestText[name] == nil {
                     latestText[name] = BuoyTextReading(value: raw, time: time)
@@ -65,7 +85,8 @@ public enum NDBCParser {
                 pair = .init(heightMeters: wvht, dominantPeriod: dpd, time: time)
             }
         }
-        return BuoyObservations(stationID: stationID, latest: latest, latestText: latestText, wavePair: pair)
+        return BuoyObservations(stationID: stationID, latest: latest, latestText: latestText, wavePair: pair,
+                                history: history.mapValues { Array($0.reversed()) })
     }
 
     public static func activeStations(_ data: Data) throws -> [BuoyStation] {

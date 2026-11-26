@@ -12,6 +12,8 @@ public struct SnapshotLoader: Sendable {
     public static let buoyMaxAge: TimeInterval = 30 * 60
     public static let warningsMaxAge: TimeInterval = 30 * 60
     public static let forecastMaxAge: TimeInterval = 30 * 60
+    /// The NWS grid updates about hourly.
+    public static let seaForecastMaxAge: TimeInterval = 60 * 60
     public static let sourcesMaxAge: TimeInterval = 24 * 3600
     /// A wave/wind station must have reported within this window to be chosen.
     public static let buoyRecency: TimeInterval = 6 * 3600
@@ -46,14 +48,22 @@ public struct SnapshotLoader: Sendable {
         async let tideTask: Result<StationSnapshot.TideData, Error>? =
             stale(previous?.tide?.fetchedAt, Self.tideMaxAge) ? capture { try await loadTide(st, now: now) } : nil
         async let buoyTask: Result<StationSnapshot.BuoyData, Error>? =
-            stale(previous?.buoy?.fetchedAt, Self.buoyMaxAge) ? capture { try await loadBuoys(sources, now: now) } : nil
+            stale(previous?.buoy?.fetchedAt, Self.buoyMaxAge) || Self.lacksHistory(previous?.buoy) ? capture { try await loadBuoys(sources, now: now) } : nil
         async let warnTask: Result<StationSnapshot.WarningsData, Error>? =
             stale(previous?.warnings?.fetchedAt, Self.warningsMaxAge) ? capture { try await loadWarnings(favorite, sources: sources, now: now) } : nil
         let zoneChanged = previous?.forecast?.marine?.zone != sources?.marineZone?.uppercased()
         async let forecastTask: Result<StationSnapshot.ForecastData, Error>? =
             stale(previous?.forecast?.fetchedAt, Self.forecastMaxAge) || zoneChanged ? capture { try await loadForecast(sources, now: now) } : nil
 
+        let point = Self.seaForecastPoint(sources, favorite: favorite)
+        let pointChanged = previous?.seaForecast.map { abs($0.latitude - point.0) > 0.001 || abs($0.longitude - point.1) > 0.001 } ?? true
+        let previousGrid = pointChanged ? nil : previous?.seaForecast?.gridURL
+        async let seaTask: Result<SeaForecast, Error>? =
+            stale(previous?.seaForecast?.fetchedAt, Self.seaForecastMaxAge) || pointChanged
+                ? capture { try await loadSeaForecast(latitude: point.0, longitude: point.1, gridURL: previousGrid, now: now) } : nil
+
         apply(await tideTask, to: &snap.tide, key: "tide", errors: &snap.errors)
+        apply(await seaTask, to: &snap.seaForecast, key: "seaForecast", errors: &snap.errors)
         apply(await buoyTask, to: &snap.buoy, key: "buoy", errors: &snap.errors)
         apply(await warnTask, to: &snap.warnings, key: "warnings", errors: &snap.errors)
         apply(await forecastTask, to: &snap.forecast, key: "forecast", errors: &snap.errors)
@@ -181,6 +191,11 @@ public struct SnapshotLoader: Sendable {
         }
         if let w = sources.windBuoy {
             wind = w.id == sources.waveBuoy?.id ? waves : try await ndbc.observations(station: w.id)
+            // 10 m / 20 m wind speeds for the Sea widget. Not every station has them.
+            if let derived = try? await ndbc.derived(station: w.id) {
+                wind = wind?.merging(derived)
+                if w.id == sources.waveBuoy?.id { waves = wind }
+            }
         }
         // Swell for the run-up index: reuse the wave buoy's data when it is the swell buoy. A failure here
         // only costs the swell index, so it doesn't fail the whole buoy refresh.
@@ -208,6 +223,24 @@ public struct SnapshotLoader: Sendable {
     }
 
     // MARK: Forecast
+
+    /// Buoy data saved by builds before the Sea widget has no history; fetch again instead of waiting 30 min.
+    static func lacksHistory(_ b: StationSnapshot.BuoyData?) -> Bool {
+        guard let b else { return false }
+        return (b.waves != nil && b.waves?.history == nil) || (b.wind != nil && b.wind?.history == nil)
+    }
+
+    /// The wave buoy's position (forecasts there compare like with like), else the location's.
+    static func seaForecastPoint(_ sources: StationSnapshot.ResolvedSources?, favorite: Favorite) -> (Double, Double) {
+        if let b = sources?.waveBuoy, b.latitude != 0 || b.longitude != 0 { return (b.latitude, b.longitude) }
+        return (favorite.latitude, favorite.longitude)
+    }
+
+    public func loadSeaForecast(latitude: Double, longitude: Double, gridURL: String?, now: Date) async throws -> SeaForecast {
+        let grid: String
+        if let gridURL { grid = gridURL } else { grid = try await nws.gridURL(latitude: latitude, longitude: longitude) }
+        return try await nws.seaForecast(gridURL: grid, latitude: latitude, longitude: longitude, now: now)
+    }
 
     public func loadForecast(_ sources: StationSnapshot.ResolvedSources?, now: Date) async throws -> StationSnapshot.ForecastData {
         guard let zone = sources?.marineZone else { throw TideKitError.api("No marine zone") }

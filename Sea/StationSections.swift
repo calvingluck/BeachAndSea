@@ -52,25 +52,65 @@ struct AlertsSection: View {
         }
     }
 
-    private func kind(_ a: NWSAlert) -> BeachWarning.Kind? {
-        a.isIn(snap.sources?.widgetZones ?? []) ? BeachWarning.Kind.from(alert: a) : nil
-    }
+    private func kind(_ a: NWSAlert) -> BeachWarning.Kind? { snap.widgetKind(a) }
 
     private func link(_ area: String) -> URL? {
         if area == snap.sources?.county?.uppercased(), let shore = snap.sources?.shoreZone { return Links.alerts(zone: shore, county: area) }
         return Links.alerts(zone: area)
     }
 
+    private func sorted(_ alerts: [NWSAlert]) -> [NWSAlert] { snap.ordered(alerts) }
+}
+
+extension StationSnapshot {
+    /// The widget warning type of an alert, or nil if the widgets don't count it.
+    func widgetKind(_ a: NWSAlert) -> BeachWarning.Kind? {
+        a.isIn(sources?.widgetZones ?? []) ? BeachWarning.Kind.from(alert: a) : nil
+    }
+
     /// Widget (beach-safety) alerts first in widget priority order, then the rest by type and start time.
-    private func sorted(_ alerts: [NWSAlert]) -> [NWSAlert] {
+    func ordered(_ alerts: [NWSAlert], now: Date = .now) -> [NWSAlert] {
         alerts
-            .filter { ($0.ends ?? .distantFuture) > .now }
+            .filter { ($0.ends ?? .distantFuture) > now }
             .sorted { a, b in
-                let ka = kind(a)?.priority ?? Int.max, kb = kind(b)?.priority ?? Int.max
+                let ka = widgetKind(a)?.priority ?? Int.max, kb = widgetKind(b)?.priority ?? Int.max
                 if ka != kb { return ka < kb }
                 if ka == Int.max, a.typeRank != b.typeRank { return a.typeRank < b.typeRank }
                 return (a.onset ?? .distantPast) < (b.onset ?? .distantPast)
             }
+    }
+}
+
+/// Top of the location screen: just the title and time of each active alert. The full text is in Active alerts.
+struct AlertTitles: View {
+    let snap: StationSnapshot
+
+    var body: some View {
+        let now = Date.now
+        let alerts = snap.ordered(snap.warnings?.alerts ?? [], now: now)
+        let bar = snap.warnings?.bar.flatMap { $0.isRestricted(now: now) ? $0 : nil }
+        VStack(alignment: .leading, spacing: 4) {
+            if alerts.isEmpty && bar == nil {
+                Label(snap.warnings == nil ? "Loading alerts…" : "No active alerts", systemImage: "checkmark.circle")
+                    .foregroundStyle(.secondary)
+            }
+            ForEach(alerts) { a in
+                let onWidget = snap.widgetKind(a) != nil
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(onWidget ? .red : .orange)
+                    Text(a.event).fontWeight(onWidget ? .semibold : .regular).foregroundStyle(onWidget ? .red : .primary)
+                    Text(Fmt.span(a.onset, a.ends, now: now)).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            if let bar {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    Text("\(bar.name) bar: \(bar.status)").fontWeight(.semibold).foregroundStyle(.red)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tvFocusable()
     }
 }
 

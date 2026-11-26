@@ -7,6 +7,10 @@ import WidgetKit
 struct SeaWidgetBundle: WidgetBundle {
     var body: some Widget {
         SeaWidget()
+        SeaWavesWidget()
+        SeaWindWidget()
+        SeaWeatherWidget()
+        SeaConditionsWidget()
     }
 }
 
@@ -18,11 +22,87 @@ struct SeaWidget: Widget {
             SeaWidgetEntryView(entry: entry)
                 .containerBackground(.background, for: .widget)
         }
-        .configurationDisplayName("Tides & Seas")
+        .configurationDisplayName("Beach")
         .description("Tide, buoy conditions, beach warnings and daylight minus tides.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge])
         // The small widget uses tighter margins; the others re-apply the system's (below).
         .contentMarginsDisabled()
+    }
+}
+
+/// Conditions at sea, large and extra-large: all three graphs plus the boat check.
+struct SeaConditionsWidget: Widget {
+    let kind = "SeaConditionsWidget"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: kind, intent: SelectStationIntent.self, provider: SeaProvider(graph: .waves)) { entry in
+            SeaConditionsEntryView(entry: entry)
+                .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Sea")
+        .description("Waves, wind and weather: 24 hours measured and 24 hours forecast, with a check for your boat.")
+        .supportedFamilies([.systemLarge, .systemExtraLarge])
+        .contentMarginsDisabled()
+    }
+}
+
+/// One graph (small and medium).
+private func seaGraphConfiguration(kind: String, graph: SeaGraph, name: String, description: String) -> some WidgetConfiguration {
+    AppIntentConfiguration(kind: kind, intent: SelectStationIntent.self, provider: SeaProvider(graph: graph)) { entry in
+        SeaConditionsEntryView(entry: entry)
+            .containerBackground(.background, for: .widget)
+    }
+    .configurationDisplayName(name)
+    .description(description)
+    .supportedFamilies([.systemSmall, .systemMedium])
+    .contentMarginsDisabled()
+}
+
+struct SeaWavesWidget: Widget {
+    var body: some WidgetConfiguration {
+        seaGraphConfiguration(kind: "SeaWavesWidget", graph: .waves, name: "Sea Waves",
+                              description: "Wave height and periods (WVHT, DPD, APD): 24 hours measured, 24 hours forecast.")
+    }
+}
+
+struct SeaWindWidget: Widget {
+    var body: some WidgetConfiguration {
+        seaGraphConfiguration(kind: "SeaWindWidget", graph: .wind, name: "Sea Wind",
+                              description: "Wind speed, gusts and direction: 24 hours measured, 24 hours forecast.")
+    }
+}
+
+struct SeaWeatherWidget: Widget {
+    var body: some WidgetConfiguration {
+        seaGraphConfiguration(kind: "SeaWeatherWidget", graph: .weather, name: "Sea Weather",
+                              description: "Air temperature (small); water, air and pressure (medium): measured and forecast.")
+    }
+}
+
+struct SeaConditionsEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetContentMargins) private var margins
+    let entry: TideEntry
+
+    var body: some View {
+        if let snap = entry.snapshot {
+            let d = snap.display(at: entry.date)
+            switch family {
+            case .systemSmall: SmallSeaView(d, graph: entry.graph, boat: entry.boat).padding(SmallTideView.margin)
+            case .systemMedium: MediumSeaView(d, graph: entry.graph, boat: entry.boat).padding(margins)
+            case .systemExtraLarge: ExtraLargeSeaView(d, boat: entry.boat).padding(margins)
+            default: LargeSeaView(d, boat: entry.boat).padding(margins)
+            }
+        } else {
+            VStack(spacing: 6) {
+                Image(systemName: "sailboat").font(.title2).foregroundStyle(.teal)
+                Text("Open Beach & Sea and add a location to get started.")
+                    .font(.caption)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(margins)
+        }
     }
 }
 
@@ -43,7 +123,7 @@ struct SeaWidgetEntryView: View {
         } else {
             VStack(spacing: 6) {
                 Image(systemName: "water.waves").font(.title2).foregroundStyle(.teal)
-                Text("Open BeachCast and add a location to get started.")
+                Text("Open Beach & Sea and add a location to get started.")
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
@@ -51,6 +131,12 @@ struct SeaWidgetEntryView: View {
             .padding(margins)
         }
     }
+}
+
+#Preview("Sea", as: .systemLarge) {
+    SeaConditionsWidget()
+} timeline: {
+    TideEntry(date: .now, snapshot: .seaPreview(), boat: Boat.Preset.cruiser.boat)
 }
 
 #Preview(as: .systemLarge) {

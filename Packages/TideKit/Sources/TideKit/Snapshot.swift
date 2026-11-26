@@ -61,6 +61,8 @@ public struct StationSnapshot: Codable, Sendable {
     public var warnings: WarningsData?
     /// Marine zone text forecast (app only; the widgets don't show it).
     public var forecast: ForecastData?
+    /// Gridded wave/wind/temperature forecast at the wave buoy, for the Sea widget's graphs.
+    public var seaForecast: SeaForecast?
     public var sources: ResolvedSources?
     public var errors: [String: String] = [:]
 
@@ -191,6 +193,7 @@ public extension StationSnapshot {
         public var minusTideSearchEnd: Date?
         public var tideIsInterpolated: Bool
         public var hasTideData: Bool
+        public var seaForecast: SeaForecast? = nil
 
         /// Warnings take the minus-tide slot: no point planning tide pools if the beach isn't safe.
         public var showMinusTide: Bool { warnings.isEmpty }
@@ -219,7 +222,8 @@ public extension StationSnapshot {
             minusTide: tide?.minusTides.first { $0.daylightEnd > date },
             minusTideSearchEnd: tide?.minusTideSearchEnd,
             tideIsInterpolated: curve?.isInterpolated ?? false,
-            hasTideData: tide != nil
+            hasTideData: tide != nil,
+            seaForecast: seaForecast
         )
     }
 }

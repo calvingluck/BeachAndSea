@@ -41,20 +41,27 @@ def waves(w, h, alpha=255):
     """Transparent layer with a sun and three wave bands."""
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    r = h * 0.16
-    d.ellipse([w * 0.84 - r, h * 0.30 - r, w * 0.84 + r, h * 0.30 + r], fill=(255, 200, 90, alpha))
+    r = h * 0.12
+    d.ellipse([w * 0.84 - r, h * 0.46 - r, w * 0.84 + r, h * 0.46 + r], fill=(255, 200, 90, alpha))
     for i, (base, color) in enumerate([(0.58, (80, 200, 210)), (0.70, (40, 160, 190)), (0.82, (255, 255, 255))]):
         amp, wl = h * 0.035, w / 2.2
         pts = [(x, h * base + amp * math.sin(2 * math.pi * x / wl + i)) for x in range(0, w + 1, 4)]
         d.polygon(pts + [(w, h), (0, h)], fill=color + (alpha if i < 2 else 235,))
     return img
 
+TITLE = "Beach & Sea"
+
 def text_layer(w, h, size):
+    """The app name, shrunk until it fits 88% of the width."""
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    f = font(size)
-    box = d.textbbox((0, 0), "BeachCast", font=f)
-    d.text(((w - (box[2] - box[0])) / 2, h * 0.08), "BeachCast", font=f, fill=(255, 255, 255, 255))
+    while True:
+        f = font(size)
+        box = d.textbbox((0, 0), TITLE, font=f)
+        if box[2] - box[0] <= w * 0.88 or size <= 8:
+            break
+        size = int(size * 0.92)
+    d.text(((w - (box[2] - box[0])) / 2, h * 0.08), TITLE, font=f, fill=(255, 255, 255, 255))
     return img
 
 def imageset(path, images):
