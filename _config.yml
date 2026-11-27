@@ -17,7 +17,6 @@ exclude:
   - Tools
   - AppStore
   - Sea.xcodeproj
-  - docs
   - images
   - .claude
   - LICENSE

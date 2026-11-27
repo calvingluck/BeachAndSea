@@ -369,7 +369,7 @@ Packages/TideKit/
                         warnings, boat math, shared store
   Sources/TideUI/       SwiftUI views shared by the widgets, the app previews and the Top Shelf
   Tests/                Offline tests (spoken text word for word), render tests and mockups
-docs/ (being retired)   The website now publishes this README; privacy.md is at the root
+_config.yml, privacy.md  The website (GitHub Pages from the repo root): this README is its home page
 AppStore/metadata.md    App Store listing text
 Tools/                  make_coast.py (needs shapely), make_icons.py (needs Pillow)
 .claude/skills/         The /accessibility skill: process and lessons learned
