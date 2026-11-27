@@ -194,6 +194,8 @@ public extension StationSnapshot {
         public var tideIsInterpolated: Bool
         public var hasTideData: Bool
         public var seaForecast: SeaForecast? = nil
+        /// Active alerts the widgets don't show; read aloud after the widget warnings.
+        public var otherAlerts: [NWSAlert] = []
 
         /// Warnings take the minus-tide slot: no point planning tide pools if the beach isn't safe.
         public var showMinusTide: Bool { warnings.isEmpty }
@@ -223,7 +225,46 @@ public extension StationSnapshot {
             minusTideSearchEnd: tide?.minusTideSearchEnd,
             tideIsInterpolated: curve?.isInterpolated ?? false,
             hasTideData: tide != nil,
-            seaForecast: seaForecast
+            seaForecast: seaForecast,
+            otherAlerts: otherAlerts(now: date)
         )
+    }
+}
+
+/// What a Sea widget graphs. Large sizes show all three.
+public enum SeaGraph: String, CaseIterable, Sendable {
+    case waves, wind, weather
+
+    public var title: String {
+        switch self {
+        case .waves: "Waves"
+        case .wind: "Wind"
+        case .weather: "Weather"
+        }
+    }
+}
+
+public extension StationSnapshot {
+    /// The widget warning type of an alert, or nil if the widgets don't count it.
+    func widgetKind(_ a: NWSAlert) -> BeachWarning.Kind? {
+        a.isIn(sources?.widgetZones ?? []) ? BeachWarning.Kind.from(alert: a) : nil
+    }
+
+    /// Widget (beach-safety) alerts first in widget priority order, then the rest by type and start time.
+    func ordered(_ alerts: [NWSAlert], now: Date = .now) -> [NWSAlert] {
+        alerts
+            .filter { ($0.ends ?? .distantFuture) > now }
+            .sorted { a, b in
+                let ka = widgetKind(a)?.priority ?? Int.max, kb = widgetKind(b)?.priority ?? Int.max
+                if ka != kb { return ka < kb }
+                if ka == Int.max, a.typeRank != b.typeRank { return a.typeRank < b.typeRank }
+                return (a.onset ?? .distantPast) < (b.onset ?? .distantPast)
+            }
+    }
+
+    /// Active alerts the widgets don't show (Small Craft Advisory, county and fire-zone alerts…).
+    /// The spoken summaries read these too, so nobody has to open the app to hear them.
+    func otherAlerts(now: Date) -> [NWSAlert] {
+        ordered(warnings?.alerts ?? [], now: now).filter { widgetKind($0) == nil }
     }
 }

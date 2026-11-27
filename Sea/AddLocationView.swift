@@ -82,8 +82,8 @@ struct AddLocationView: View {
     @ViewBuilder private func results(_ m: Match) -> some View {
         Section("Location") {
             TextField("Name", text: $name)
-            LabeledContent("Searched from", value: m.from)
-            LabeledContent("Nearest beach", value: String(format: "%.3f, %.3f · %.0f mi away", m.beach.latitude, m.beach.longitude, m.beach.distanceNM * 1.15078))
+            LabeledContent("Searched from") { SpokenText(m.from) }
+            LabeledContent("Nearest beach") { SpokenText(String(format: "%.3f, %.3f · %.0f mi away", m.beach.latitude, m.beach.longitude, m.beach.distanceNM * 1.15078)) }
         }
         Section {
             Picker("Tide station", selection: $stationID) {
@@ -95,8 +95,8 @@ struct AddLocationView: View {
                 row("Wave buoy", s.waveBuoy, s.waveBuoyDistanceNM)
                 row("Wind station", s.windBuoy, s.windBuoyDistanceNM)
                 row("Swell buoy", s.swellBuoy, s.swellBuoyDistanceNM)
-                LabeledContent("Marine zone", value: s.marineZone ?? "—")
-                LabeledContent("Shore zone", value: s.shoreZone ?? "—")
+                LabeledContent("Marine zone") { SpokenText(s.marineZone ?? "—") }
+                LabeledContent("Shore zone") { SpokenText(s.shoreZone ?? "—") }
             } else if let sourcesError {
                 Text("Couldn't look up buoys and zones: \(sourcesError). You can still add the location; it will retry.")
                     .foregroundStyle(.secondary)
@@ -104,7 +104,7 @@ struct AddLocationView: View {
                 ProgressView("Finding buoys and zones…")
             }
             let bar = Bar.nearest(latitude: m.beach.latitude, longitude: m.beach.longitude, withinNM: BarClient.maxDistanceNM)
-            LabeledContent("Nearest bar", value: bar.map { String(format: "%@ · %.0f nm", $0.0.name, $0.1) } ?? "None within 40 nm")
+            LabeledContent("Nearest bar") { SpokenText(bar.map { String(format: "%@ · %.0f nm", $0.0.name, $0.1) } ?? "None within 40 nm") }
         } header: {
             Text("Sources, by distance from the beach")
         } footer: {
@@ -115,9 +115,11 @@ struct AddLocationView: View {
     }
 
     private func row(_ label: String, _ b: BuoyStation?, _ d: Double?) -> some View {
-        LabeledContent(label, value: b.map { b in
-            (b.name == b.id ? b.id : "\(b.id) \(b.name)") + (d.map { String(format: " · %.0f nm", $0) } ?? "")
-        } ?? "None within 150 nm")
+        LabeledContent(label) {
+            SpokenText(b.map { b in
+                (b.name == b.id ? b.id : "\(b.id) \(b.name)") + (d.map { String(format: " · %.0f nm", $0) } ?? "")
+            } ?? "None within 150 nm")
+        }
     }
 
     private func distance(_ b: Coast.Beach, _ lat: Double, _ lon: Double) -> String {

@@ -40,12 +40,25 @@ struct BoatEditor: View {
         }
     }
 
+    private var options: [(Choice, String)] {
+        [(.none, "None")] + Boat.Preset.allCases.map { (.preset($0), $0.title) } + [(.custom, "Custom")]
+    }
+
     var body: some View {
-        Picker("Boat", selection: choice) {
-            Text("None").tag(Choice.none)
-            ForEach(Boat.Preset.allCases) { p in Text(p.title).tag(Choice.preset(p)) }
-            Text("Custom").tag(Choice.custom)
+        #if os(tvOS)
+        // On Apple TV a Picker in this dialog either came up empty or ignored the remote: plain
+        // buttons with a checkmark on the current choice.
+        ForEach(options, id: \.0) { c, title in
+            Button { choice.wrappedValue = c } label: {
+                BoatOptionLabel(title: title, selected: choice.wrappedValue == c)
+            }
+            .accessibilityAddTraits(choice.wrappedValue == c ? .isSelected : [])
         }
+        #else
+        Picker("Boat", selection: choice) {
+            ForEach(options, id: \.0) { c, title in Text(title).tag(c) }
+        }
+        #endif
         if let boat = model.boat {
             number("Length overall (ft)", figure(\.lengthFeet))
             number("Beam (ft)", figure(\.beamFeet))
@@ -77,7 +90,7 @@ struct BoatGuideSection: View {
     @State private var editing = false
 
     var body: some View {
-        GroupBox("Boat guide (sailing yachts)") {
+        HeadedBox("Boat guide (sailing yachts)") {
             VStack(alignment: .leading, spacing: 8) {
                 header
                 if let g = BoatGuide(observations: snap.buoy?.waves) {
@@ -94,6 +107,10 @@ struct BoatGuideSection: View {
             .font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        #if DEBUG
+        // Simulator testing only: `-openBoatEditor` opens this dialog on launch.
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-openBoatEditor") { editing = true } }
+        #endif
         .sheet(isPresented: $editing) {
             NavigationStack {
                 Form {
@@ -117,17 +134,30 @@ struct BoatGuideSection: View {
     }
 
     private var header: some View {
-        HStack {
-            Image(systemName: "sailboat.fill")
-            if let boat = model.boat {
-                Text(boat.title).fontWeight(.semibold)
-                Text(String(format: "%.0f ft × %.1f ft beam, %.0f lb", boat.lengthFeet, boat.beamFeet, boat.displacementPounds))
-                    .foregroundStyle(.secondary)
-            } else {
-                Text("No boat set").foregroundStyle(.secondary)
+        // Apple TV: the boat block fills the row, so the Change button goes below it.
+        #if os(tvOS)
+        let stack = AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        #else
+        let stack = AnyLayout(HStackLayout())
+        #endif
+        return stack {
+            // One selectable block on the Apple TV, so VoiceOver reads the boat before the button.
+            HStack {
+                Image(systemName: "sailboat.fill").accessibilityHidden(true)
+                if let boat = model.boat {
+                    Text(boat.title).fontWeight(.semibold)
+                    Text(String(format: "%.0f ft × %.1f ft beam, %.0f lb", boat.lengthFeet, boat.beamFeet, boat.displacementPounds))
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("No boat set").foregroundStyle(.secondary)
+                }
             }
+            .tvFocusable()
+            #if !os(tvOS)
             Spacer()
+            #endif
             Button(model.boat == nil ? "Choose boat…" : "Change…") { editing = true }
+                .accessibilityInputLabels(model.boat == nil ? ["Choose boat", "Boat settings"] : ["Change", "Change boat", "Boat settings"])
         }
     }
 
@@ -216,3 +246,23 @@ struct BoatGuideSection: View {
         }
     }
 }
+
+#if os(tvOS)
+/// A boat choice row. When focused the row turns white, so the text turns dark (in dark mode it
+/// stayed white and vanished).
+private struct BoatOptionLabel: View {
+    let title: String
+    let selected: Bool
+    @Environment(\.isFocused) private var focused
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            if selected { Image(systemName: "checkmark") }
+        }
+        .foregroundStyle(focused ? Color.black : Color.primary)
+    }
+}
+#endif
+

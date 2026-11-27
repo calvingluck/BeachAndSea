@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import TideKit
 import TideUI
@@ -79,6 +80,19 @@ struct SeaWeatherWidget: Widget {
     }
 }
 
+/// The tappable page number for an entry: runs `NextPageIntent` for this widget.
+func pager(_ entry: TideEntry) -> WidgetPager {
+    WidgetPager(page: entry.page) { page, count in
+        AnyView(Button(intent: NextPageIntent(key: entry.pageKey, count: count)) {
+            // Widgets only take taps on the number itself; the user chose to keep it this size.
+            PageNumber(page: page, count: count)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Page \(page + 1) of \(count), next page")
+        .accessibilityInputLabels(["Next page", "More", "Page \(page + 1) of \(count)"]))
+    }
+}
+
 struct SeaConditionsEntryView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetContentMargins) private var margins
@@ -88,10 +102,10 @@ struct SeaConditionsEntryView: View {
         if let snap = entry.snapshot {
             let d = snap.display(at: entry.date)
             switch family {
-            case .systemSmall: SmallSeaView(d, graph: entry.graph, boat: entry.boat).padding(SmallTideView.margin)
-            case .systemMedium: MediumSeaView(d, graph: entry.graph, boat: entry.boat).padding(margins)
-            case .systemExtraLarge: ExtraLargeSeaView(d, boat: entry.boat).padding(margins)
-            default: LargeSeaView(d, boat: entry.boat).padding(margins)
+            case .systemSmall: SmallSeaView(d, graph: entry.graph, boat: entry.boat, pager: pager(entry)).padding(SmallTideView.margin)
+            case .systemMedium: MediumSeaView(d, graph: entry.graph, boat: entry.boat, pager: pager(entry)).padding(margins)
+            case .systemExtraLarge: ExtraLargeSeaView(d, boat: entry.boat, pager: pager(entry)).padding(margins)
+            default: LargeSeaView(d, boat: entry.boat, pager: pager(entry)).padding(margins)
             }
         } else {
             VStack(spacing: 6) {
@@ -115,10 +129,10 @@ struct SeaWidgetEntryView: View {
         if let snap = entry.snapshot {
             let d = snap.display(at: entry.date)
             switch family {
-            case .systemSmall: SmallTideView(d).padding(SmallTideView.margin)
-            case .systemMedium: MediumTideView(d).padding(margins)
-            case .systemExtraLarge: ExtraLargeTideView(d).padding(margins)
-            default: LargeTideView(d).padding(margins)
+            case .systemSmall: SmallTideView(d, pager: pager(entry)).padding(SmallTideView.margin)
+            case .systemMedium: MediumTideView(d, pager: pager(entry)).padding(margins)
+            case .systemExtraLarge: ExtraLargeTideView(d, pager: pager(entry)).padding(margins)
+            default: LargeTideView(d, pager: pager(entry)).padding(margins)
             }
         } else {
             VStack(spacing: 6) {

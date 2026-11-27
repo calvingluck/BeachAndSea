@@ -33,16 +33,16 @@ public struct BeachWarning: Codable, Hashable, Sendable, Identifiable {
             case .tsunamiAdvisory: "TSUNAMI ADVISORY"
             case .tsunamiWatch: "TSUNAMI WATCH"
             case .sneakerWave: "SNEAKER WAVES"
-            case .beachHazards: "BEACH HAZARDS"
+            case .beachHazards: "BEACH HAZARDS STMT"
             case .highSurfWarning: "HIGH SURF WARN"
             case .highSurfAdvisory: "HIGH SURF ADV"
-            case .hurricaneForceWind: "HURRICANE WIND"
-            case .storm: "STORM"
-            case .gale: "GALE"
-            case .highWind: "HIGH WIND"
+            case .hurricaneForceWind: "HURRICANE WARNING"
+            case .storm: "STORM WARNING"
+            case .gale: "GALE WARNING"
+            case .highWind: "HIGH WIND WARNING"
             case .bar: "BAR RESTRICTED"
-            case .ripCurrent: "RIP CURRENTS"
-            case .coastalFloodWarning: "COASTAL FLOOD"
+            case .ripCurrent: "RIP CURRENT STMT"
+            case .coastalFloodWarning: "COASTAL FLOOD WARN"
             case .coastalFloodAdvisory: "COASTAL FLOOD ADV"
             case .coastalFloodWatch: "COASTAL FLOOD WATCH"
             case .coastalFloodStatement: "COASTAL FLOOD STMT"
@@ -132,3 +132,33 @@ public enum WarningRanker {
         return out.filter { seen.insert($0.kind).inserted }
     }
 }
+
+/// How serious an alert is, shown by shape as well as color so it survives color blindness, tinted
+/// Home Screens and red filters: octagon = warning, triangle = advisory, square "i" = watch or statement.
+public enum AlertSeverity: Int, Sendable, Comparable {
+    case warning, advisory, statement
+
+    public static func < (a: AlertSeverity, b: AlertSeverity) -> Bool { a.rawValue < b.rawValue }
+
+    /// From the NWS event name ("… Warning", "… Advisory", "… Watch", "… Statement").
+    public init(event: String) {
+        let e = event.lowercased()
+        self = e.hasSuffix("warning") ? .warning : e.hasSuffix("advisory") ? .advisory : .statement
+    }
+}
+
+public extension BeachWarning {
+    var severity: AlertSeverity {
+        switch kind {
+        case .tsunamiWarning, .coastalFloodWarning, .highSurfWarning, .hurricaneForceWind, .storm, .gale, .highWind: .warning
+        // Sneaker waves come in a Beach Hazards Statement, but they're the most dangerous item: keep the triangle.
+        case .tsunamiAdvisory, .highSurfAdvisory, .coastalFloodAdvisory, .sneakerWave: .advisory
+        case .bar: detail?.lowercased().hasPrefix("closed") == true ? .warning : .advisory
+        case .tsunamiWatch, .coastalFloodWatch, .beachHazards, .ripCurrent, .coastalFloodStatement: .statement
+        }
+    }
+
+    /// Red for warnings and sneaker waves, orange for advisories, blue for watches and statements.
+    var isRed: Bool { severity == .warning || kind == .sneakerWave }
+}
+

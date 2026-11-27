@@ -7,6 +7,14 @@ struct TideEntry: TimelineEntry {
     let snapshot: StationSnapshot?
     var graph: SeaGraph = .waves
     var boat: Boat? = nil
+    /// Tap-to-page: which page this entry shows, and the key its "next page" button advances.
+    var page: Int = 0
+    var pageKey: String = ""
+}
+
+/// One key per widget kind, size and location, so each widget pages on its own.
+func pageKey(_ prefix: String, _ family: WidgetFamily, _ fav: Favorite?) -> String {
+    "\(prefix)|\(family)|\(fav?.id ?? "-")"
 }
 
 struct Provider: AppIntentTimelineProvider {
@@ -27,7 +35,8 @@ struct Provider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: SelectStationIntent, in context: Context) async -> Timeline<TideEntry> {
-        await Self.timeline(for: favorite(for: configuration), now: .now)
+        let fav = favorite(for: configuration)
+        return await Self.timeline(for: fav, pageKey: pageKey("beach", context.family, fav), now: .now)
     }
 
     private func favorite(for configuration: SelectStationIntent) -> Favorite? {
@@ -35,7 +44,7 @@ struct Provider: AppIntentTimelineProvider {
     }
 
     /// Refreshes the location's data (shared by both widgets) and builds 2 hours of entries.
-    static func timeline(for fav: Favorite?, graph: SeaGraph = .waves, now: Date) async -> Timeline<TideEntry> {
+    static func timeline(for fav: Favorite?, graph: SeaGraph = .waves, pageKey: String, now: Date) async -> Timeline<TideEntry> {
         guard let fav else {
             return Timeline(entries: [TideEntry(date: now, snapshot: nil)], policy: .after(now + 3600))
         }
@@ -45,7 +54,10 @@ struct Provider: AppIntentTimelineProvider {
         store.appendRunUpLog(snap, now: now)
         let boat = store.boat()
         let entries = (0..<entryCount).map { i in
-            TideEntry(date: now + Double(i) * entrySpacing, snapshot: snap, graph: graph, boat: boat)
+            let date = now + Double(i) * entrySpacing
+            // Later entries fall back to page 1 once the page has been left alone for 10 minutes.
+            return TideEntry(date: date, snapshot: snap, graph: graph, boat: boat,
+                             page: store.widgetPage(pageKey, now: date), pageKey: pageKey)
         }
         return Timeline(entries: entries, policy: .after(now + reloadAfter))
     }
@@ -74,6 +86,7 @@ struct SeaProvider: AppIntentTimelineProvider {
     }
 
     func timeline(for configuration: SelectStationIntent, in context: Context) async -> Timeline<TideEntry> {
-        await Provider.timeline(for: favoriteFor(configuration.station), graph: graph, now: .now)
+        let fav = favoriteFor(configuration.station)
+        return await Provider.timeline(for: fav, graph: graph, pageKey: pageKey("sea-\(graph.rawValue)", context.family, fav), now: .now)
     }
 }

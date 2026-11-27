@@ -6,6 +6,24 @@ struct StationDetailView: View {
     @Environment(AppModel.self) private var model
     let favorite: Favorite
 
+    @AppStorage(AlertFeedback.settingKey) private var alertFeedback = true
+
+    /// Changes whenever the set of alerts does.
+    private func alertKey(_ snap: StationSnapshot?) -> String {
+        guard let snap else { return "" }
+        let d = snap.display(at: .now)
+        return (d.warnings.map { "\($0.id)\($0.detail ?? "")" } + d.otherAlerts.map(\.id)).joined(separator: ",")
+    }
+
+    /// Simulator testing only: `-scrollTo 0.5` opens the page halfway down, for screenshots.
+    private static var testScrollAnchor: UnitPoint? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-scrollTo"), args.count > i + 1, let y = Double(args[i + 1]) { return UnitPoint(x: 0, y: y) }
+        #endif
+        return nil
+    }
+
     var body: some View {
         let snap = model.snapshots[favorite.id]
         ScrollView {
@@ -33,7 +51,7 @@ struct StationDetailView: View {
                     WidgetPreviews(snap: snap)
                     #endif
                     if !snap.errors.isEmpty {
-                        GroupBox("Problems") {
+                        HeadedBox("Problems") {
                             ForEach(snap.errors.sorted(by: { $0.key < $1.key }), id: \.key) { k, v in
                                 Label("\(k): \(v)", systemImage: "exclamationmark.triangle")
                                     .font(.caption)
@@ -46,19 +64,36 @@ struct StationDetailView: View {
             }
             .padding()
         }
+        .defaultScrollAnchor(Self.testScrollAnchor)
+        #if !os(tvOS)
+        // New alerts for the location on screen: vibration, sound and a VoiceOver announcement.
+        .task(id: alertKey(snap)) {
+            guard let snap, snap.warnings != nil, alertFeedback,
+                  let new = AlertFeedback.takeNew(snap.display(at: .now), favoriteID: favorite.id) else { return }
+            AlertFeedback.play(new)
+        }
+        #endif
         .navigationTitle(favorite.displayName)
         .toolbar {
             ToolbarItem {
                 if model.refreshing.contains(favorite.id) {
-                    ProgressView()
+                    ProgressView().accessibilityLabel("Refreshing")
                 } else {
                     Button { Task { await model.refresh(favorite, force: true) } } label: {
                         Label("Refresh", systemImage: "arrow.clockwise")
                     }
+                    .accessibilityInputLabels(["Refresh", "Reload", "Update"])
                 }
             }
         }
-        .task(id: favorite.id) { await model.refresh(favorite) }
+        .task(id: favorite.id) {
+            // VoiceOver says once if this location's readings are old (3 hours or more).
+            if let note = model.snapshots[favorite.id].flatMap({ Speech().staleNote($0.display(at: .now)) }) {
+                try? await Task.sleep(for: .seconds(1))
+                AccessibilityNotification.Announcement(note).post()
+            }
+            await model.refresh(favorite)
+        }
     }
 }
 
@@ -75,7 +110,7 @@ struct WidgetPreviews: View {
             // The Top Shelf card (Apple TV has no widgets). tvOS text is ~2.15× larger than iOS.
             VStack(alignment: .leading, spacing: 12) {
                 Text("Top Shelf preview").font(.headline).foregroundStyle(.secondary)
-                ExtraLargeTideView(d)
+                ExtraLargeTideView(d, pager: .disabled)
                     .padding(36)
                     .frame(width: 1280, height: 720, alignment: .topLeading)
                     .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 24))
@@ -84,7 +119,7 @@ struct WidgetPreviews: View {
             .tvFocusable()
             VStack(alignment: .leading, spacing: 12) {
                 Text("Top Shelf preview: Sea").font(.headline).foregroundStyle(.secondary)
-                ExtraLargeSeaView(d, boat: model.boat)
+                ExtraLargeSeaView(d, boat: model.boat, pager: .disabled)
                     .padding(36)
                     .frame(width: 1280, height: 720, alignment: .topLeading)
                     .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 24))
@@ -93,20 +128,20 @@ struct WidgetPreviews: View {
             .tvFocusable()
             #else
             // Largest first.
-            Text("Beach Widgets").font(.title3.weight(.semibold))
+            Text("Beach Widgets").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
             FlowRow {
-                WidgetFrame(size: .init(width: 364, height: 382)) { LargeTideView(d) }
-                WidgetFrame(size: .init(width: 364, height: 170)) { MediumTideView(d) }
-                WidgetFrame(size: .init(width: 170, height: 170), padding: SmallTideView.margin) { SmallTideView(d) }
+                WidgetFrame(size: WidgetMetrics.large) { LargeTideView(d) }
+                WidgetFrame(size: WidgetMetrics.medium) { MediumTideView(d) }
+                WidgetFrame(size: WidgetMetrics.small, padding: SmallTideView.margin) { SmallTideView(d) }
             }
-            Text("Sea Widgets").font(.title3.weight(.semibold)).padding(.top, 8)
+            Text("Sea Widgets").font(.title3.weight(.semibold)).padding(.top, 8).accessibilityAddTraits(.isHeader)
             FlowRow {
-                WidgetFrame(size: .init(width: 364, height: 382)) { LargeSeaView(d, boat: model.boat) }
+                WidgetFrame(size: WidgetMetrics.large) { LargeSeaView(d, boat: model.boat) }
                 ForEach(SeaGraph.allCases, id: \.self) { g in
-                    WidgetFrame(size: .init(width: 364, height: 170)) { MediumSeaView(d, graph: g, boat: model.boat) }
+                    WidgetFrame(size: WidgetMetrics.medium) { MediumSeaView(d, graph: g, boat: model.boat) }
                 }
                 ForEach(SeaGraph.allCases, id: \.self) { g in
-                    WidgetFrame(size: .init(width: 170, height: 170), padding: SmallTideView.margin) { SmallSeaView(d, graph: g, boat: model.boat) }
+                    WidgetFrame(size: WidgetMetrics.small, padding: SmallTideView.margin) { SmallSeaView(d, graph: g, boat: model.boat) }
                 }
             }
             #endif
@@ -157,6 +192,32 @@ struct FlowRow: Layout {
 }
 
 /// Shows a widget view at its real point size with a widget-like background.
+/// Home Screen widget sizes for this iPhone, so the previews look exactly like the real widgets (and
+/// fit on an iPhone SE). iPad and Mac keep the large-iPhone sizes.
+enum WidgetMetrics {
+    /// (small side, medium/large width, large height) by screen size in points.
+    private static var sizes: (small: CGFloat, wide: CGFloat, tall: CGFloat) {
+        #if os(iOS)
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.screen }).first
+        else { return (170, 364, 382) }
+        let w = min(screen.bounds.width, screen.bounds.height), h = max(screen.bounds.width, screen.bounds.height)
+        switch w {
+        case 428...: return (170, 364, 382)                  // Pro Max, Plus
+        case 414..<428: return (169, 360, 379)               // 11, XR, older Plus
+        case 390..<414: return (158, 338, 354)               // 12 – 17, Pro
+        case 375..<390: return h > 700 ? (155, 329, 345) : (148, 321, 324)  // mini, X · SE
+        default: return (141, 292, 311)                      // 320 pt
+        }
+        #else
+        return (170, 364, 382)
+        #endif
+    }
+    static var small: CGSize { .init(width: sizes.small, height: sizes.small) }
+    static var medium: CGSize { .init(width: sizes.wide, height: sizes.small) }
+    static var large: CGSize { .init(width: sizes.wide, height: sizes.tall) }
+}
+
 struct WidgetFrame<Content: View>: View {
     let size: CGSize
     var padding: CGFloat = 16
@@ -176,7 +237,7 @@ struct MinusTideList: View {
     let snap: StationSnapshot
 
     var body: some View {
-        GroupBox("Daylight minus tides (≤ −2.0 ft, sun up)") {
+        HeadedBox("Daylight minus tides (≤ −2.0 ft, sun up)", spoken: "Daylight minus tides, 2 feet below low water or lower, with the sun up") {
             VStack(alignment: .leading, spacing: 4) {
                 let upcoming = snap.tide?.minusTides.filter { $0.daylightEnd > .now } ?? []
                 if upcoming.isEmpty {
@@ -206,9 +267,10 @@ struct MinusTideList: View {
 
 struct SourcesView: View {
     let snap: StationSnapshot
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        GroupBox("Data sources") {
+        HeadedBox("Data sources") {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
                 if let p = snap.place {
                     row("Nearest beach", String(format: "%@ (%.3f, %.3f)", p.name, p.latitude, p.longitude))
@@ -236,15 +298,28 @@ struct SourcesView: View {
         }
     }
 
-    private func row(_ k: String, _ v: String, _ url: URL? = nil) -> some View {
-        GridRow {
-            Text(k).foregroundStyle(.secondary)
-            #if os(tvOS)
-            Text(v)
-            #else
-            if let url { Link(v, destination: url) } else { Text(v) }
-            #endif
+    /// Label beside its value; at accessibility text sizes, label above value so neither is squeezed.
+    @ViewBuilder private func row(_ k: String, _ v: String, _ url: URL? = nil) -> some View {
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(k).foregroundStyle(.secondary)
+                value(v, url)
+            }
+            .padding(.bottom, 4)
+        } else {
+            GridRow {
+                Text(k).foregroundStyle(.secondary)
+                value(v, url)
+            }
         }
+    }
+
+    @ViewBuilder private func value(_ v: String, _ url: URL?) -> some View {
+        #if os(tvOS)
+        SpokenText(v)
+        #else
+        if let url { Link(destination: url) { SpokenText(v).multilineTextAlignment(.leading) } } else { SpokenText(v) }
+        #endif
     }
 
     private var tideDistance: String {
@@ -273,7 +348,7 @@ struct OverridesForm: View {
     @State private var shore = ""
 
     var body: some View {
-        GroupBox("Override sources (leave blank for automatic)") {
+        HeadedBox("Override sources (leave blank for automatic)") {
             VStack(alignment: .leading, spacing: 8) {
                 Picker("Tide station", selection: Binding(
                     get: { favorite.station.id },
@@ -281,10 +356,10 @@ struct OverridesForm: View {
                 )) {
                     ForEach(tideChoices) { s in Text(s.displayName).tag(s.id) }
                 }
-                field("Wave buoy ID (e.g. 46050)", $wave)
-                field("Wind station ID (e.g. NWPO3)", $wind)
-                field("Marine zone (e.g. PZZ252)", $marine)
-                field("Shore zone (e.g. ORZ001)", $shore)
+                field("Wave buoy ID", "46050", $wave)
+                field("Wind station ID", "NWPO3", $wind)
+                field("Marine zone", "PZZ252", $marine)
+                field("Shore zone", "ORZ001", $shore)
                 Button("Apply") {
                     func clean(_ s: String) -> String? {
                         let t = s.trimmingCharacters(in: .whitespaces).uppercased()
@@ -295,6 +370,7 @@ struct OverridesForm: View {
                     ))
                 }
                 .buttonStyle(.borderedProminent)
+                .accessibilityInputLabels(["Apply", "Apply overrides", "Save"])
             }
         }
         .task { await model.loadStationsIfNeeded() }
@@ -315,12 +391,17 @@ struct OverridesForm: View {
         shore = favorite.overrides.shoreZone ?? ""
     }
 
-    private func field(_ label: String, _ text: Binding<String>) -> some View {
-        TextField(label, text: text)
-            .roundedField()
+    /// The name above the field, an example inside it: a long hint inside the field was shrunk to fit
+    /// at large text sizes.
+    private func field(_ label: String, _ example: String, _ text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.callout).foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(label, text: text, prompt: Text("e.g. \(example)"))
+                .roundedField()
             .autocorrectionDisabled()
-            #if os(iOS)
-            .textInputAutocapitalization(.characters)
-            #endif
+                #if os(iOS)
+                .textInputAutocapitalization(.characters)
+                #endif
+        }
     }
 }

@@ -69,7 +69,7 @@ public extension BarReport {
         return true
     }
 
-    var isClosed: Bool { status.lowercased().contains("closed") }
+    public var isClosed: Bool { status.lowercased().contains("closed") }
 
     /// The "Recreational:..." part of "Recreational:ALL / Uninspected Passenger Vessels:ALL".
     var recreationalRestriction: String? {

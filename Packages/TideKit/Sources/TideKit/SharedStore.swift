@@ -90,6 +90,25 @@ public struct SharedStore: Sendable {
         }
     }
 
+    // Tap-to-page widgets: the page each widget (kind, size and location) is on. It goes back to page 1
+    // after `pageResetAfter`, so the most important item (warnings first) is what people see first.
+    public static let pageResetAfter: TimeInterval = 10 * 60
+
+    public func widgetPage(_ key: String, now: Date = .now) -> Int {
+        guard let entry = defaults?.dictionary(forKey: "widgetPages")?[key] as? [Double], entry.count == 2,
+              now.timeIntervalSince1970 - entry[1] < Self.pageResetAfter else { return 0 }
+        return Int(entry[0])
+    }
+
+    /// Turns to the next page (wrapping back to page 1 after the last).
+    public func advanceWidgetPage(_ key: String, count: Int, now: Date = .now) {
+        guard let defaults else { return }
+        let next = count > 0 ? (widgetPage(key, now: now) + 1) % count : 0
+        var all = defaults.dictionary(forKey: "widgetPages") ?? [:]
+        all[key] = [Double(next), now.timeIntervalSince1970]
+        defaults.set(all, forKey: "widgetPages")
+    }
+
     // Top Shelf diagnostics (Apple TV): what the extension did the last time it ran.
     public func topShelfStatus() -> TopShelfStatus? {
         defaults?.data(forKey: "topShelfStatus").flatMap { try? Self.decoder().decode(TopShelfStatus.self, from: $0) }

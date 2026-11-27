@@ -18,7 +18,12 @@ struct ContentView: View {
                     .frame(minWidth: 460, minHeight: 520)
                     #endif
             }
-            .task { await model.refreshAll() }
+            .task {
+                #if DEBUG
+                await seedForTesting()
+                #endif
+                await model.refreshAll()
+            }
             // beachcast://location?id=… from the Apple TV Top Shelf.
             .onOpenURL { url in
                 guard url.scheme == "beachcast",
@@ -30,6 +35,26 @@ struct ContentView: View {
                 #endif
             }
     }
+
+    #if DEBUG
+    /// Simulator testing only: `-seedLocation <lat> <lon> <name>` adds that location on a fresh
+    /// install and opens it, as Add Location would. Not in release builds.
+    private func seedForTesting() async {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-seedLocation"), args.count > i + 3,
+              let lat = Double(args[i + 1]), let lon = Double(args[i + 2]) else { return }
+        if model.favorites.isEmpty {
+            await model.loadStationsIfNeeded()
+            let beach = await Task.detached { Coast.shared.nearestBeach(latitude: lat, longitude: lon) }.value
+            guard let beach, let station = model.allStations.best(forLatitude: beach.latitude, longitude: beach.longitude) else { return }
+            model.addLocation(name: args[i + 3], beach: beach, station: station)
+        }
+        selection = model.favorites.first?.id
+        #if os(tvOS)
+        if let id = selection { path = [id] }
+        #endif
+    }
+    #endif
 
     #if os(tvOS)
     @State private var path: [String] = []
@@ -63,7 +88,9 @@ struct ContentView: View {
                     }
                 }
                 Button { showingSearch = true } label: { Label("Add Location", systemImage: "plus") }
+                    .accessibilityInputLabels(["Add Location", "Add", "New location"])
                 Button { showingAbout = true } label: { Label("About & Disclaimers", systemImage: "info.circle") }
+                    .accessibilityInputLabels(["About & Disclaimers", "About", "Info", "Disclaimers"])
                 Section("Top Shelf") {
                     Text(topShelfText).font(.caption).foregroundStyle(.secondary).tvFocusable()
                 }
@@ -108,9 +135,11 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItem {
                     Button { showingSearch = true } label: { Label("Add Location", systemImage: "plus") }
+                    .accessibilityInputLabels(["Add Location", "Add", "New location"])
                 }
                 ToolbarItem {
                     Button { showingAbout = true } label: { Label("About & Disclaimers", systemImage: "info.circle") }
+                    .accessibilityInputLabels(["About & Disclaimers", "About", "Info", "Disclaimers"])
                 }
             }
             .refreshable { await model.refreshAll() }
@@ -148,13 +177,18 @@ struct FavoriteRow: View {
                     Text("\(d?.rising == true ? "▲" : "▼") \(Fmt.feet(h)) ft").monospacedDigit()
                 }
                 if let w = d?.warnings.first {
-                    Label(w.kind.shortLabel, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                    HStack(spacing: 3) {
+                        SeverityBadge(w)
+                        Text(w.kind.shortLabel)
+                    }
                 }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)
         }
+        // One VoiceOver stop: "Southbeach. Rough seas. Tide 3.1 feet, falling. Sneaker waves warning."
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(d.map { Speech().listRow($0) } ?? favorite.displayName))
     }
 }

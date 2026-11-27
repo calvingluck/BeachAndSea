@@ -19,6 +19,9 @@ struct SafetyNote: View {
 }
 
 struct AboutView: View {
+    #if !os(tvOS)
+    @AppStorage(AlertFeedback.settingKey) private var alertFeedback = true
+    #endif
     @Environment(\.dismiss) private var dismiss
 
     private var version: String {
@@ -36,6 +39,14 @@ struct AboutView: View {
                     link("Source code (MIT license)", AppLinks.source)
                     LabeledContent("Contact", value: AppLinks.email)
                 }
+
+                #if !os(tvOS)
+                Section {
+                    Toggle("Alert sounds and vibration", isOn: $alertFeedback)
+                } footer: {
+                    Text("While the app is open, a new warning or bar closure plays a sound and a strong vibration; a new advisory, watch or statement gives a light vibration. Silent mode is respected.")
+                }
+                #endif
 
                 Section("Disclaimers") {
                     item("Not official", "Beach & Sea is not affiliated with or endorsed by NOAA or the National Weather Service. It shows their public data; it is not a source of official warnings.")
@@ -85,7 +96,7 @@ struct AboutView: View {
         // No web browser on Apple TV: show the address instead.
         LabeledContent(title, value: url.absoluteString.replacingOccurrences(of: "https://", with: ""))
         #else
-        Link(title, destination: url)
+        Link(destination: url) { Text(title).multilineTextAlignment(.leading) }
         #endif
     }
 }

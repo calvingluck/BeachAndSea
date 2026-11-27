@@ -1,4 +1,5 @@
 import SwiftUI
+import TideKit
 #if os(tvOS)
 import TVServices
 #else
@@ -48,6 +49,8 @@ struct TVFocus: ViewModifier {
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 14).fill(focused ? Color.white.opacity(0.14) : .clear))
+            // One VoiceOver stop that reads everything in the block, not just its last line.
+            .accessibilityElement(children: .combine)
             .focusable()
             .focused($focused)
             .animation(.easeOut(duration: 0.15), value: focused)
@@ -81,15 +84,74 @@ struct GroupBox<Content: View>: View {
 #endif
 
 /// Splits NWS text at blank lines so each paragraph can take focus on Apple TV.
+/// Text shown exactly as written (NOAA's text verbatim); VoiceOver hears abbreviations in words:
+/// "knots" not "kilotons", "nautical miles", "51 minutes ago", "west-southwest".
+struct SpokenText: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).accessibilityLabel(Text(Speech.spokenAbbreviations(text)))
+    }
+}
+
 struct Paragraphs: View {
     let text: String
+    /// A small heading shown above the text (on Apple TV, in the first paragraph's block so it's read first).
+    var heading: String? = nil
+
+    private var headingText: some View {
+        Text(heading ?? "").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+    }
 
     var body: some View {
         #if os(tvOS)
         let parts = text.components(separatedBy: "\n\n").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        ForEach(Array(parts.enumerated()), id: \.offset) { _, p in Text(p).tvFocusable() }
+        ForEach(Array(parts.enumerated()), id: \.offset) { i, p in
+            VStack(alignment: .leading, spacing: 6) {
+                if i == 0, heading != nil { headingText }
+                SpokenText(p)
+            }
+            .tvFocusable()
+        }
         #else
-        Text(text)
+        if heading != nil { headingText }
+        SpokenText(text)
         #endif
     }
 }
+
+/// A titled section box whose title is a VoiceOver heading, so the rotor can jump between sections.
+/// `spoken` replaces a title with symbols or codes ("DPD÷WVHT ratio" → "Dominant wave period divided by wave height ratio").
+struct HeadedBox<Content: View>: View {
+    let title: String
+    var spoken: String?
+    let content: Content
+
+    init(_ title: String, spoken: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.spoken = spoken
+        self.content = content()
+    }
+
+    private var heading: some View {
+        Text(title)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityLabel(Text(spoken ?? title))
+    }
+
+    var body: some View {
+        #if os(tvOS)
+        VStack(alignment: .leading, spacing: 12) {
+            // Selectable, so VoiceOver on the Apple TV stops on it and reads it as a heading.
+            heading.font(.headline).foregroundStyle(.secondary).tvFocusable()
+            content
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.06)))
+        #else
+        GroupBox { content } label: { heading }
+        #endif
+    }
+}
+

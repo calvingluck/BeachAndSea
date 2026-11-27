@@ -58,13 +58,14 @@ final class ContentProvider: TVTopShelfContentProvider {
         }
 
         let boat = store.boat()
+        // One row: each location's Beach card, then its Sea card beside it (user, session 6).
         var items: [TVTopShelfSectionedItem] = []
-        var seaItems: [TVTopShelfSectionedItem] = []
         for snap in snapshots {
             store.save(snap)
             store.appendRunUpLog(snap, now: now)
+            let name = snap.place?.name ?? snap.station.displayName
             let item = TVTopShelfSectionedItem(identifier: snap.key)
-            item.title = snap.place?.name ?? snap.station.displayName
+            item.title = "\(name) · Beach"
             item.imageShape = .hdtv
             if let url = await TopShelfCard.write(snap, now: now, store: store) {
                 log.notice("Top Shelf: card \(url.lastPathComponent)")
@@ -80,9 +81,9 @@ final class ContentProvider: TVTopShelfContentProvider {
             }
             items.append(item)
 
-            // Second row: the Sea layout (graphs and boat check) for the same location.
+            // Beside it: the Sea layout (graphs and boat check) for the same location.
             let sea = TVTopShelfSectionedItem(identifier: snap.key + "-sea")
-            sea.title = item.title
+            sea.title = "\(name) · Sea"
             sea.imageShape = .hdtv
             if let url = await TopShelfCard.writeSea(snap, boat: boat, now: now, store: store) {
                 sea.setImageURL(url, for: .screenScale1x)
@@ -91,7 +92,7 @@ final class ContentProvider: TVTopShelfContentProvider {
             }
             sea.displayAction = item.displayAction
             sea.playAction = item.playAction
-            seaItems.append(sea)
+            items.append(sea)
         }
         if snapshots.count < favorites.count {
             status.problems.append("No data yet for \(favorites.count - snapshots.count) location(s)")
@@ -100,10 +101,8 @@ final class ContentProvider: TVTopShelfContentProvider {
         log.notice("Top Shelf: finished; \(status.cards) card(s), problems: \(status.problems)")
         guard !items.isEmpty else { return nil }
         let section = TVTopShelfItemCollection(items: items)
-        section.title = "Beach"
-        let seaSection = TVTopShelfItemCollection(items: seaItems)
-        seaSection.title = "Sea"
-        return TVTopShelfSectionedContent(sections: [section, seaSection])
+        section.title = "Beach & Sea"
+        return TVTopShelfSectionedContent(sections: [section])
     }
 }
 
@@ -134,12 +133,12 @@ enum TopShelfCard {
     /// Renders the card into the shared container. A new file name each time makes the system reload it.
     @MainActor
     static func write(_ snap: StationSnapshot, now: Date, store: SharedStore) -> URL? {
-        render(ExtraLargeTideView(snap.display(at: now)), name: snap.key, now: now, store: store)
+        render(ExtraLargeTideView(snap.display(at: now), pager: .disabled), name: snap.key, now: now, store: store)
     }
 
     @MainActor
     static func writeSea(_ snap: StationSnapshot, boat: Boat?, now: Date, store: SharedStore) -> URL? {
-        render(ExtraLargeSeaView(snap.display(at: now), boat: boat), name: snap.key + "-sea", now: now, store: store)
+        render(ExtraLargeSeaView(snap.display(at: now), boat: boat, pager: .disabled), name: snap.key + "-sea", now: now, store: store)
     }
 
     @MainActor

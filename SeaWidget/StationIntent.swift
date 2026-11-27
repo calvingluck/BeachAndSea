@@ -44,3 +44,24 @@ struct SelectStationIntent: WidgetConfigurationIntent {
     var station: StationEntity?
 }
 
+/// Tap-to-page: the page number in a widget's corner runs this to show the next page.
+struct NextPageIntent: AppIntent {
+    static let title: LocalizedStringResource = "Next page"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Widget") var key: String
+    @Parameter(title: "Pages") var count: Int
+
+    init() {}
+
+    init(key: String, count: Int) {
+        self.key = key
+        self.count = count
+    }
+
+    func perform() async throws -> some IntentResult {
+        SharedStore.shared.advanceWidgetPage(key, count: count)
+        return .result()
+    }
+}
+

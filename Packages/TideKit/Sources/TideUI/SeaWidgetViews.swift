@@ -3,21 +3,11 @@ import SwiftUI
 import TideKit
 
 /// What a small or medium Sea widget graphs (chosen in Edit Widget). Large sizes show all three.
-public enum SeaGraph: String, CaseIterable, Sendable {
-    case waves, wind, weather
-
-    public var title: String {
-        switch self {
-        case .waves: "Waves"
-        case .wind: "Wind"
-        case .weather: "Weather"
-        }
-    }
-}
+// SeaGraph (waves, wind, weather) lives in TideKit, shared with the spoken summaries.
 
 /// Line colors, shared by the graphs and the colored labels that replace a legend.
 enum SeaColor {
-    static let wvht = Color.teal, dpd = Color.indigo, apd = Color.purple.opacity(0.7)
+    static let wvht = Contrast.teal, dpd = Color.indigo, apd = Color.purple.opacity(0.7)
     static let wspd = Color.cyan, gst = Color.orange, wspd10 = Color.blue.opacity(0.6), wspd20 = Color.mint.opacity(0.7)
     static let wtmp = Color.blue, atmp = Color.orange, pres = Color.gray
 }
@@ -32,13 +22,22 @@ public struct SmallSeaView: View {
     let d: Display
     let graph: SeaGraph
     let boat: Boat?
-    public init(_ d: Display, graph: SeaGraph, boat: Boat?) {
+    var pager: WidgetPager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(_ d: Display, graph: SeaGraph, boat: Boat?, pager: WidgetPager = .first) {
         self.d = d
         self.graph = graph
         self.boat = boat
+        self.pager = pager
     }
 
     public var body: some View {
+        SeaPageView(d: d, size: .small, pages: pager.isDisabled ? [.normal] : WidgetPlan.sea(graph: graph, size: .small, type: typeSize), boat: boat, pager: pager) { content }
+            .dynamicTypeSize(...WidgetSize.small.textCeiling)
+            .spoken(Speech().graph(graph, d, boat: boat, airOnly: graph == .weather), chart: SeaChartDescriptor(d: d, graph: graph, airOnly: graph == .weather, boat: boat))
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
@@ -62,13 +61,31 @@ public struct MediumSeaView: View {
     let d: Display
     let graph: SeaGraph
     let boat: Boat?
-    public init(_ d: Display, graph: SeaGraph, boat: Boat?) {
+    var pager: WidgetPager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(_ d: Display, graph: SeaGraph, boat: Boat?, pager: WidgetPager = .first) {
         self.d = d
         self.graph = graph
         self.boat = boat
+        self.pager = pager
     }
 
     public var body: some View {
+        SeaPageView(d: d, size: .medium, pages: pager.isDisabled ? [.normal] : WidgetPlan.sea(graph: graph, size: .medium, type: typeSize), boat: boat, pager: pager) { content }
+            .dynamicTypeSize(...WidgetSize.medium.textCeiling)
+            .spoken(Speech().graph(graph, d, boat: boat), chart: SeaChartDescriptor(d: d, graph: graph, boat: boat))
+    }
+
+    private var content: some View {
+        // At 100% text: alerts on two lines if the chart keeps its height, else "+N"; then shrink to fit.
+        // Two lines of alerts only where they fit at full size; otherwise "+N" (then shrink, at 100%).
+        FirstFitting {
+            layout(twoLines: true)
+            FitOrShrink(shrink: typeSize <= .large) { layout(twoLines: false) } fallback: { layout(twoLines: false) }
+        }
+    }
+
+    private func layout(twoLines: Bool) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Text(d.stationName).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -78,16 +95,17 @@ public struct MediumSeaView: View {
             }
             HStack(alignment: .top, spacing: 8) {
                 SeaChart(d: d, graph: graph, axes: true)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(minWidth: 120, maxWidth: .infinity, minHeight: 58, maxHeight: .infinity)
                 ViewThatFits(in: .vertical) {
-                    SeaStats(d: d, graph: graph, rows: 5)
-                    SeaStats(d: d, graph: graph, rows: 4)
-                    SeaStats(d: d, graph: graph, rows: 3)
+                    // Option 0 has the forecast key; then fewer and fewer values without it.
+                    let n = SeaStats(d: d, graph: graph).items.count
+                    ForEach(Array(stride(from: n + 1, through: 2, by: -1)), id: \.self) { c in
+                        SeaStats(d: d, graph: graph, count: min(c, n), showKey: c > n)
+                    }
                 }
-                .frame(width: 118, alignment: .topLeading)
             }
             .frame(maxHeight: .infinity)
-            BoatLine(d: d, boat: boat, compact: false, title: graph.title)
+            TopicLine(d: d, graph: graph, boat: boat, twoLines: twoLines)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .monospacedDigit()
@@ -100,12 +118,21 @@ public struct MediumSeaView: View {
 public struct LargeSeaView: View {
     let d: Display
     let boat: Boat?
-    public init(_ d: Display, boat: Boat?) {
+    var pager: WidgetPager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(_ d: Display, boat: Boat?, pager: WidgetPager = .first) {
         self.d = d
         self.boat = boat
+        self.pager = pager
     }
 
     public var body: some View {
+        SeaPageView(d: d, size: .large, pages: pager.isDisabled ? [.normal] : WidgetPlan.sea(graph: nil, size: .large, type: typeSize), boat: boat, pager: pager) { content }
+            .dynamicTypeSize(...WidgetSize.large.textCeiling)
+            .spoken(Speech().seaWidget(d, boat: boat), chart: SeaChartDescriptor(d: d, graph: .waves, boat: boat))
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 Text(d.stationName).font(.headline).lineLimit(1)
@@ -120,6 +147,7 @@ public struct LargeSeaView: View {
                         .frame(maxHeight: .infinity)
                 }
             }
+            SeaKey()
             Divider()
             BoatBlock(d: d, boat: boat, detailed: false)
         }
@@ -133,12 +161,21 @@ public struct LargeSeaView: View {
 public struct ExtraLargeSeaView: View {
     let d: Display
     let boat: Boat?
-    public init(_ d: Display, boat: Boat?) {
+    var pager: WidgetPager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(_ d: Display, boat: Boat?, pager: WidgetPager = .first) {
         self.d = d
         self.boat = boat
+        self.pager = pager
     }
 
     public var body: some View {
+        SeaPageView(d: d, size: .extraLarge, pages: pager.isDisabled ? [.normal] : WidgetPlan.sea(graph: nil, size: .extraLarge, type: typeSize), boat: boat, pager: pager) { content }
+            .dynamicTypeSize(...WidgetSize.extraLarge.textCeiling)
+            .spoken(Speech().seaWidget(d, boat: boat), chart: SeaChartDescriptor(d: d, graph: .waves, boat: boat))
+    }
+
+    private var content: some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
@@ -153,6 +190,7 @@ public struct ExtraLargeSeaView: View {
                             .frame(maxHeight: .infinity)
                     }
                 }
+                SeaKey()
             }
             .frame(maxWidth: .infinity)
             Divider()
@@ -170,6 +208,18 @@ public struct ExtraLargeSeaView: View {
 }
 
 // MARK: - Pieces
+
+/// The line patterns used on the graphs, for the large sizes (where there's room to explain them).
+struct SeaKey: View {
+    var body: some View {
+        Text("▬ measured  ┄ forecast  ○ DPD, air  ▲ gust  ⋯ APD, 10/20 m, pressure")
+            .font(.caption2)
+            .foregroundStyle(Contrast.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .accessibilityHidden(true)
+    }
+}
 
 struct SeaSourceLabel: View {
     let d: Display
@@ -195,7 +245,7 @@ struct SeaHeadline: View {
     var body: some View {
         let w = d.waves, m = d.wind
         HStack(spacing: compact ? 5 : 8) {
-            if !compact { Text(graph.title.uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(.secondary) }
+            if !compact { Text(graph.title.uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(Contrast.secondary) }
             switch graph {
             case .waves:
                 Stat(label: "WVHT", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true, color: SeaColor.wvht)
@@ -211,7 +261,7 @@ struct SeaHeadline: View {
                 }
             case .weather:
                 // The small widget shows air temperature only.
-                if !compact { Stat(label: "Water", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°", emphasize: true, color: SeaColor.wtmp) }
+                if !compact { Stat(label: "Sea", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°", emphasize: true, color: SeaColor.wtmp) }
                 Stat(label: compact ? "Air temp" : "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: compact ? "°F" : "°", emphasize: true, color: SeaColor.atmp)
                 if !compact { PressureStat(d: d, color: SeaColor.pres) }
             }
@@ -233,56 +283,208 @@ struct PressureStat: View {
     }
 }
 
-/// Medium widget's right-hand column: the first `rows` lines, most important first.
+/// Medium widget's values, two to a row (user-approved, session 6). When they don't all fit, the least
+/// important go first; the rest keep their order.
 struct SeaStats: View {
     let d: Display
     let graph: SeaGraph
-    var rows = 5
+    /// How many values to show (most important first).
+    var count = Int.max
+    var showKey = true
 
-    private var items: [AnyView] {
+    struct Item {
+        let view: AnyView
+        /// 0 = most important.
+        let rank: Int
+        /// Takes a whole row (long values).
+        var wide = false
+    }
+
+    var items: [Item] {
         let w = d.waves, m = d.wind
+        let sea = d.seaTempF
+        let seaStat = Item(view: AnyView(Stat(label: "Sea", value: Fmt.num(sea?.value), unit: "°F" + (sea.flatMap { SeaTempRisk(seaF: $0.value) }.map { " \($0.note)" } ?? ""),
+                                              emphasize: graph == .weather, color: graph == .weather ? SeaColor.wtmp : nil)), rank: 1, wide: true)
         switch graph {
         case .waves:
             var out = [
-                AnyView(Stat(label: "WVHT", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true, color: SeaColor.wvht)),
-                AnyView(Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true, color: SeaColor.dpd)),
+                Item(view: AnyView(Stat(label: "WVHT", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true, color: SeaColor.wvht)), rank: 0),
+                Item(view: AnyView(Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true, color: SeaColor.dpd)), rank: 0),
             ]
-            if let apd = w?.averagePeriod { out.append(AnyView(Stat(label: "APD", value: Fmt.num(apd.value, 1), unit: "s", color: SeaColor.apd))) }
-            if w?.windWaveHeightFeet != nil {
-                out.append(AnyView(Stat(label: "Wind wv", value: "\(Fmt.num(w?.windWaveHeightFeet?.value, 1))ft \(Fmt.num(w?.windWavePeriod?.value))s",
-                                        unit: (w?.steepness).map { $0 == "N/A" ? "" : $0.replacingOccurrences(of: "_", with: " ").lowercased() } ?? "")))
-            }
+            if let apd = w?.averagePeriod { out.append(Item(view: AnyView(Stat(label: "APD", value: Fmt.num(apd.value, 1), unit: "s", color: SeaColor.apd)), rank: 2)) }
             if w?.swellHeightFeet != nil {
-                out.append(AnyView(Stat(label: "Swell", value: "\(Fmt.num(w?.swellHeightFeet?.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s", unit: w?.swellDirection ?? "")))
+                out.append(Item(view: AnyView(Stat(label: "Swell", value: "\(Fmt.num(w?.swellHeightFeet?.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s", unit: w?.swellDirection ?? "")), rank: 3))
             }
+            if w?.windWaveHeightFeet != nil {
+                out.append(Item(view: AnyView(Stat(label: "Wind wv", value: "\(Fmt.num(w?.windWaveHeightFeet?.value, 1))ft \(Fmt.num(w?.windWavePeriod?.value))s",
+                                                   unit: (w?.steepness).map { $0 == "N/A" ? "" : $0.replacingOccurrences(of: "_", with: " ").lowercased() } ?? "")), rank: 4, wide: true))
+            }
+            if sea != nil { out.append(seaStat) }
             return out
         case .wind:
             return [
-                AnyView(Stat(label: "WSPD", value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt", emphasize: true, color: SeaColor.wspd)),
-                AnyView(Stat(label: "GST", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true, color: SeaColor.gst)),
-                AnyView(Stat(label: "WDIR", value: Fmt.compass(m?.windDirection?.value).isEmpty ? "—" : Fmt.compass(m?.windDirection?.value),
-                             unit: m?.windDirection.map { "\(Int($0.value))°T" } ?? "")),
-                AnyView(Stat(label: "WSPD10M", value: Fmt.num(m?.windSpeed10mKnots?.value), unit: "kt", color: SeaColor.wspd10)),
-                AnyView(Stat(label: "WSPD20M", value: Fmt.num(m?.windSpeed20mKnots?.value), unit: "kt", color: SeaColor.wspd20)),
+                Item(view: AnyView(Stat(label: "WSPD", value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt", emphasize: true, color: SeaColor.wspd)), rank: 0),
+                Item(view: AnyView(Stat(label: "GST", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true, color: SeaColor.gst)), rank: 0),
+                Item(view: AnyView(Stat(label: "WDIR", value: Fmt.compass(m?.windDirection?.value).isEmpty ? "—" : Fmt.compass(m?.windDirection?.value),
+                                        unit: m?.windDirection.map { "\(Int($0.value))°T" } ?? "")), rank: 1, wide: true),
+                Item(view: AnyView(Stat(label: "10M", value: Fmt.num(m?.windSpeed10mKnots?.value), unit: "kt", color: SeaColor.wspd10)), rank: 2),
+                Item(view: AnyView(Stat(label: "20M", value: Fmt.num(m?.windSpeed20mKnots?.value), unit: "kt", color: SeaColor.wspd20)), rank: 2),
             ]
         case .weather:
             return [
-                AnyView(Stat(label: "Water", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°F", emphasize: true, color: SeaColor.wtmp)),
-                AnyView(Stat(label: "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F", emphasize: true, color: SeaColor.atmp)),
-                AnyView(PressureStat(d: d, color: SeaColor.pres)),
-                AnyView(Stat(label: "WDIR", value: m?.windDirection.map { "\(Int($0.value))°T" } ?? "—")),
-                AnyView(Stat(label: "Dew", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F")),
+                seaStat,
+                Item(view: AnyView(Stat(label: "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F", emphasize: true, color: SeaColor.atmp)), rank: 0),
+                Item(view: AnyView(Stat(label: "Dew", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F")), rank: 3),
+                Item(view: AnyView(PressureStat(d: d, color: SeaColor.pres)), rank: 1, wide: true),
             ]
         }
     }
 
-    var body: some View {
-        let shown = Array(items.prefix(rows))
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(shown.indices, id: \.self) { shown[$0] }
-            Text("┄ forecast (NWS)").font(.system(size: 8)).foregroundStyle(.secondary)
+    /// Items to show, in their display order, grouped into rows of one or two.
+    private var rows: [[AnyView]] {
+        let all = items
+        let keep = Set(all.indices.sorted { (all[$0].rank, $0) < (all[$1].rank, $1) }.prefix(count))
+        var out: [[AnyView]] = []
+        var pending: AnyView?
+        for i in all.indices where keep.contains(i) {
+            if all[i].wide {
+                if let p = pending { out.append([p]); pending = nil }
+                out.append([all[i].view])
+            } else if let p = pending {
+                out.append([p, all[i].view]); pending = nil
+            } else {
+                pending = all[i].view
+            }
         }
-        .fixedSize(horizontal: false, vertical: true)
+        if let p = pending { out.append([p]) }
+        return out
+    }
+
+    var body: some View {
+        let rows = rows
+        VStack(alignment: .leading, spacing: 2) {
+            Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 2) {
+                ForEach(rows.indices, id: \.self) { r in
+                    if rows[r].count == 1 {
+                        rows[r][0].gridCellColumns(2)
+                    } else {
+                        GridRow { rows[r][0]; rows[r][1] }
+                    }
+                }
+            }
+            if showKey { Text("┄ forecast (NWS)").font(.caption2).foregroundStyle(Contrast.secondary) }
+        }
+        .fixedSize()
+    }
+}
+
+// MARK: - Topic line
+
+/// The medium Sea widgets' bottom line: the graph's name, a status word only when there's a danger, then
+/// that topic's alerts; with none, the topic's forecast peak (user-approved, session 6).
+struct TopicLine: View {
+    let d: Display
+    let graph: SeaGraph
+    let boat: Boat?
+    /// Alerts may continue on a second line.
+    var twoLines = false
+
+    private struct Word { let text: String; let color: Color }
+
+    private var word: Word? {
+        switch graph {
+        case .waves:
+            guard let boat, let g = d.boatGuide else { return nil }
+            let st = g.status(for: boat)
+            return st == .ok ? nil : Word(text: st.label, color: st.color)
+        case .wind:
+            guard let boat, let gust = d.peakGust, let level = GustLevel(gustKnots: gust.value, boat: boat) else { return nil }
+            return Word(text: level.label, color: level == .danger ? .red : .orange)
+        case .weather:
+            guard let h = d.peakHeatIndex, let level = HeatLevel(heatIndexF: h.value) else { return nil }
+            return Word(text: level.label, color: level >= .danger ? .red : .orange)
+        }
+    }
+
+    /// Shown when the topic has no alerts.
+    private var detail: String? {
+        switch graph {
+        case .waves:
+            return d.boatGuide.map { "need ≥\(Fmt.num($0.minimumLengthFeet))ft" }
+        case .wind:
+            return d.peakGust.map { "peak G \(Fmt.num($0.value)) kt \(Fmt.time($0.time))" }
+        case .weather:
+            if let h = d.peakHeatIndex, HeatLevel(heatIndexF: h.value) != nil {
+                return "heat index \(Fmt.num(h.value))°F \(Fmt.time(h.time))"
+            }
+            return d.airRange.map { "next 24 h \(Fmt.num($0.low))–\(Fmt.num($0.high))°F" }
+        }
+    }
+
+    private struct Option { var first: [TopicAlert]; var second: [TopicAlert] = []; var more = 0; var detail = false }
+
+    /// Layouts to try, best first: everything on one line, then on two (if allowed), then "+N".
+    private var options: [Option] {
+        let alerts = d.topicAlerts(graph)
+        let n = alerts.count
+        guard n > 0 else { return [Option(first: [], detail: true), Option(first: [])] }
+        var out = [Option(first: alerts)]
+        if twoLines {
+            out += stride(from: n - 1, through: 1, by: -1).map { Option(first: Array(alerts.prefix($0)), second: Array(alerts.dropFirst($0))) }
+            out += stride(from: n - 1, through: 2, by: -1).map { Option(first: [alerts[0]], second: Array(alerts[1..<$0]), more: n - $0) }
+        }
+        out += stride(from: n - 1, through: 1, by: -1).map { Option(first: Array(alerts.prefix($0)), more: n - $0) }
+        out.append(Option(first: [], more: n))
+        return out
+    }
+
+    var body: some View {
+        let options = options
+        ViewThatFits(in: .horizontal) {
+            ForEach(options.indices, id: \.self) { i in
+                line(first: options[i].first, second: options[i].second, more: options[i].more, detail: options[i].detail)
+            }
+        }
+    }
+
+    private func line(first: [TopicAlert], second: [TopicAlert], more: Int, detail showDetail: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(graph.title).fontWeight(.heavy).foregroundStyle(Contrast.secondary)
+            if let w = word { Text(w.text).fontWeight(.heavy).foregroundStyle(w.color).accentable() }
+            if showDetail, let detail { Text(detail).foregroundStyle(Contrast.secondary) }
+            VStack(alignment: .leading, spacing: 1) {
+                if !first.isEmpty || (second.isEmpty && more > 0) {
+                    HStack(spacing: 5) {
+                        ForEach(first, id: \.self) { item($0) }
+                        if second.isEmpty, more > 0 { plus(more) }
+                    }
+                }
+                if !second.isEmpty {
+                    HStack(spacing: 5) {
+                        ForEach(second, id: \.self) { item($0) }
+                        if more > 0 { plus(more) }
+                    }
+                }
+            }
+        }
+        .font(.caption.weight(.medium))
+        .lineLimit(1)
+        .fixedSize()
+        .opacity(graph == .waves && d.wavesStale ? 0.45 : 1)
+    }
+
+    private func item(_ a: TopicAlert) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 2) {
+            SeverityBadge(a.severity, red: a.red)
+            Text(a.label).fontWeight(.semibold)
+            if let s = a.start {
+                Text(Calendar.current.isDate(s, inSameDayAs: d.date) ? Fmt.time(s) : Fmt.weekday(s)).foregroundStyle(Contrast.secondary)
+            }
+        }
+    }
+
+    private func plus(_ n: Int) -> some View {
+        Text("+\(n)").fontWeight(.bold).foregroundStyle(Contrast.secondary)
     }
 }
 
@@ -324,16 +526,16 @@ struct BoatLine: View {
 
     private func line(showNeed: Bool) -> some View {
         HStack(spacing: 4) {
-            Text(title).fontWeight(.heavy).foregroundStyle(.secondary)
+            Text(title).fontWeight(.heavy).foregroundStyle(Contrast.secondary)
             if let g = d.boatGuide {
                 if let boat {
                     let st = g.status(for: boat)
-                    Text(st.label).fontWeight(.heavy).foregroundStyle(st.color)
+                    Text(st.label).fontWeight(.heavy).foregroundStyle(st.color).accentable()
                 }
                 if showNeed {
-                    Text("\(boat == nil ? "if breaking " : "")need ≥\(Fmt.num(g.minimumLengthFeet))ft").foregroundStyle(.secondary)
+                    Text("\(boat == nil ? "if breaking " : "")need ≥\(Fmt.num(g.minimumLengthFeet))ft").foregroundStyle(Contrast.secondary)
                 } else if boat == nil {
-                    Text("need ≥\(Fmt.num(g.minimumLengthFeet))ft").foregroundStyle(.secondary)
+                    Text("need ≥\(Fmt.num(g.minimumLengthFeet))ft").foregroundStyle(Contrast.secondary)
                 }
                 if showNeed, !compact, let b = g.breakingLikely, b { Text("· breaking likely").foregroundStyle(.orange) }
             }
@@ -360,9 +562,9 @@ struct BoatBlock: View {
                         Text(boat.title).fontWeight(.semibold)
                         Spacer(minLength: 0)
                         let st = g.status(for: boat)
-                        Text(st.label).fontWeight(.heavy).foregroundStyle(st.color)
+                        Text(st.label).fontWeight(.heavy).foregroundStyle(st.color).accentable()
                     } else {
-                        Text("No boat set. Choose one in the app.").foregroundStyle(.secondary)
+                        Text("No boat set. Choose one in the app.").foregroundStyle(Contrast.secondary)
                         Spacer(minLength: 0)
                     }
                 }
@@ -405,6 +607,10 @@ struct SeaLine: Identifiable {
     var right = false
     var area = false
     var width: CGFloat = 1.5
+    /// Line pattern for the measured part ([1, 2] = dotted); the forecast part is always dashed.
+    var dash: [CGFloat] = []
+    /// SF Symbol drawn every 6 hours along the line, so lines differ by shape as well as color.
+    var marker: String? = nil
 }
 
 struct SeaChart: View {
@@ -431,21 +637,36 @@ struct SeaChart: View {
         switch graph {
         case .waves:
             [SeaLine(id: "WVHT", color: SeaColor.wvht, measured: measured(d.waves, "WVHT"), forecast: forecast("WVHT"), area: true),
-             SeaLine(id: "DPD", color: SeaColor.dpd, measured: measured(d.waves, "DPD"), forecast: forecast("DPD"), right: true, width: 1.2),
-             SeaLine(id: "APD", color: SeaColor.apd, measured: measured(d.waves, "APD"), forecast: [], right: true, width: 1)]
+             SeaLine(id: "DPD", color: SeaColor.dpd, measured: measured(d.waves, "DPD"), forecast: forecast("DPD"), right: true, width: 1.2, marker: "circle"),
+             SeaLine(id: "APD", color: SeaColor.apd, measured: measured(d.waves, "APD"), forecast: [], right: true, width: 1, dash: [1, 2])]
         case .wind:
             [SeaLine(id: "WSPD", color: SeaColor.wspd, measured: measured(d.wind, "WSPD"), forecast: forecast("WSPD"), area: true),
-             SeaLine(id: "GST", color: SeaColor.gst, measured: measured(d.wind, "GST"), forecast: forecast("GST"), width: 1.2)]
-                + (axes ? [SeaLine(id: "WSPD10M", color: SeaColor.wspd10, measured: measured(d.wind, "WSPD10"), forecast: [], width: 0.8),
-                           SeaLine(id: "WSPD20M", color: SeaColor.wspd20, measured: measured(d.wind, "WSPD20"), forecast: [], width: 0.8)] : [])
+             SeaLine(id: "GST", color: SeaColor.gst, measured: measured(d.wind, "GST"), forecast: forecast("GST"), width: 1.2, marker: "triangle.fill")]
+                + (axes ? [SeaLine(id: "WSPD10M", color: SeaColor.wspd10, measured: measured(d.wind, "WSPD10"), forecast: [], width: 0.8, dash: [1, 2]),
+                           SeaLine(id: "WSPD20M", color: SeaColor.wspd20, measured: measured(d.wind, "WSPD20"), forecast: [], width: 0.8, dash: [1, 2])] : [])
         case .weather where !axes:
             // Small widget: air temperature only.
             [SeaLine(id: "ATMP", color: SeaColor.atmp, measured: either("ATMP", prefer: d.wind, d.waves), forecast: forecast("ATMP"), area: false)]
         case .weather:
             [SeaLine(id: "WTMP", color: SeaColor.wtmp, measured: either("WTMP", prefer: d.waves, d.wind), forecast: []),
-             SeaLine(id: "ATMP", color: SeaColor.atmp, measured: either("ATMP", prefer: d.wind, d.waves), forecast: forecast("ATMP")),
-             SeaLine(id: "PRES", color: SeaColor.pres, measured: either("PRES", prefer: d.wind, d.waves), forecast: [], right: true, width: 1)]
+             SeaLine(id: "ATMP", color: SeaColor.atmp, measured: either("ATMP", prefer: d.wind, d.waves), forecast: forecast("ATMP"), marker: "circle"),
+             SeaLine(id: "PRES", color: SeaColor.pres, measured: either("PRES", prefer: d.wind, d.waves), forecast: [], right: true, width: 1, dash: [1, 2])]
         }
+    }
+
+    /// One point every 6 hours along a line (measured, then forecast) for its shape marker.
+    private func markerPoints(_ l: SeaLine) -> [BuoyReading] {
+        let all = l.measured + l.forecast
+        var out: [BuoyReading] = []
+        var t = from + 3 * 3600
+        while t < to {
+            if let near = all.min(by: { abs($0.time.timeIntervalSince(t)) < abs($1.time.timeIntervalSince(t)) }),
+               abs(near.time.timeIntervalSince(t)) < 2 * 3600 {
+                out.append(near)
+            }
+            t += 6 * 3600
+        }
+        return out
     }
 
     /// Wind direction arrows (pointing downwind) every 6 hours along the top.
@@ -489,13 +710,23 @@ struct SeaChart: View {
                 if l.area {
                     ForEach(l.measured, id: \.time) { p in
                         AreaMark(x: .value("Time", p.time), yStart: .value("Base", lMin), yEnd: .value("Value", p.value))
-                            .foregroundStyle(l.color.opacity(0.18))
+                            .foregroundStyle(l.color.opacity(0.27))
                     }
                 }
                 ForEach(l.measured, id: \.time) { p in
                     LineMark(x: .value("Time", p.time), y: .value("Value", yFor(l, p.value)), series: .value("Series", l.id + " measured"))
                         .foregroundStyle(l.color)
-                        .lineStyle(StrokeStyle(lineWidth: l.width))
+                        .lineStyle(StrokeStyle(lineWidth: l.width, dash: l.dash))
+                }
+                if let marker = l.marker {
+                    ForEach(markerPoints(l), id: \.time) { p in
+                        PointMark(x: .value("Time", p.time), y: .value("Value", yFor(l, p.value)))
+                            .symbol {
+                                Image(systemName: marker)
+                                    .font(.system(size: axes ? 6 : 5, weight: .bold))
+                                    .foregroundStyle(l.color)
+                            }
+                    }
                 }
                 ForEach(l.forecast, id: \.time) { p in
                     LineMark(x: .value("Time", p.time), y: .value("Value", yFor(l, p.value)), series: .value("Series", l.id + " forecast"))
@@ -510,7 +741,7 @@ struct SeaChart: View {
                         Image(systemName: "arrow.up")
                             .font(.system(size: axes ? 8 : 7, weight: .bold))
                             .rotationEffect(.degrees(a.value + 180))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Contrast.secondary)
                     }
             }
             RuleMark(x: .value("Now", d.date))
@@ -538,7 +769,7 @@ struct SeaChart: View {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in
                     AxisValueLabel {
                         if let y = v.as(Double.self) {
-                            Text(rightValues.isEmpty ? "" : Fmt.num(unscale(y))).foregroundStyle(.secondary).minimumScaleFactor(0.7).frame(width: 28, alignment: .leading)
+                            Text(rightValues.isEmpty ? "" : Fmt.num(unscale(y))).foregroundStyle(Contrast.secondary).minimumScaleFactor(0.7).frame(width: 28, alignment: .leading)
                         }
                     }
                 }
@@ -585,5 +816,109 @@ public extension StationSnapshot {
             "temperature": [span(0, 6, 14), span(6, 12, 12), span(12, 24, 13)],
         ])
         return s
+    }
+}
+
+// MARK: - Very large text pages
+
+/// Normal layout on one page, or the very-large-text pages: each graph's values, then its chart.
+struct SeaPageView<Normal: View>: View {
+    let d: Display
+    let size: WidgetSize
+    let pages: [SeaPage]
+    let boat: Boat?
+    let pager: WidgetPager
+    @ViewBuilder let normal: () -> Normal
+
+    var body: some View {
+        let count = pages.count
+        switch pages[pager.page % count] {
+        case .normal: normal()
+        case .bigValues(let g): BigSeaValues(d: d, graph: g, size: size, boat: boat, pager: pager, count: count)
+        case .bigChart(let g):
+            VStack(alignment: .leading, spacing: 2) {
+                // Axis numbers stay readable without colliding: they grow less than the rest.
+                SeaChart(d: d, graph: g, axes: size != .small).frame(maxHeight: .infinity)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                PagedRow(pager: pager, count: count) {
+                    Text(g.title).font(.body.weight(.semibold)).foregroundStyle(Contrast.secondary)
+                }
+            }
+        case .bigBoat: BigBoatPage(d: d, boat: boat, pager: pager, count: count)
+        }
+    }
+}
+
+/// One graph's current values in large, plain words.
+struct BigSeaValues: View {
+    let d: Display
+    let graph: SeaGraph
+    let size: WidgetSize
+    let boat: Boat?
+    let pager: WidgetPager
+    let count: Int
+
+    var body: some View {
+        let w = d.waves, m = d.wind
+        VStack(alignment: .leading, spacing: 2) {
+            switch graph {
+            case .waves:
+                if d.seaState.isRough { Text("Rough").font(.headline.weight(.heavy)).foregroundStyle(.red).accentable() }
+                Text("Waves \(Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1)) ft").font(.headline.weight(.bold))
+                Spacer(minLength: 0)
+                PagedRow(pager: pager, count: count) {
+                    Text(d.seaState.dominantPeriod.map { "every \(Fmt.num($0)) s" } ?? " ").font(.body)
+                }
+            case .wind:
+                Text("Wind \(Fmt.compass(m?.windDirection?.value))").font(.headline.weight(.bold))
+                Text("\(Fmt.num(m?.windSpeedKnots?.value)) kt").font(.headline.weight(.bold))
+                Spacer(minLength: 0)
+                PagedRow(pager: pager, count: count) {
+                    Text(m?.gustKnots.map { "gusts \(Fmt.num($0.value))" } ?? " ").font(.body)
+                }
+            case .weather:
+                Text("Air \(Fmt.num((m?.airTempF ?? w?.airTempF)?.value))°").font(.headline.weight(.bold))
+                Spacer(minLength: 0)
+                PagedRow(pager: pager, count: count) {
+                    // The small Weather widget is air temperature only (the user's request).
+                    if size == .small {
+                        Text(" ").font(.body)
+                    } else {
+                        Text("Sea \(Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value))°").font(.body)
+                    }
+                }
+            }
+        }
+        .monospacedDigit()
+        .lineLimit(2)
+        .opacity(graph == .wind ? (d.windStale ? 0.45 : 1) : (d.wavesStale ? 0.45 : 1))
+    }
+}
+
+/// The boat check in large words (large Sea widgets).
+struct BigBoatPage: View {
+    let d: Display
+    let boat: Boat?
+    let pager: WidgetPager
+    let count: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let g = d.boatGuide {
+                if let boat {
+                    let st = g.status(for: boat)
+                    Text(boat.title).font(.headline.weight(.bold)).lineLimit(2)
+                    Text(st.label.capitalized).font(.headline.weight(.heavy)).foregroundStyle(st.color).accentable()
+                } else {
+                    Text("If waves break").font(.headline.weight(.bold))
+                }
+                Spacer(minLength: 0)
+                PagedRow(pager: pager, count: count) { Text("need ≥ \(Fmt.num(g.minimumLengthFeet)) ft").font(.body) }
+            } else {
+                Text("No wave data").font(.headline.weight(.bold))
+                Spacer(minLength: 0)
+                PagedRow(pager: pager, count: count) { Text(" ") }
+            }
+        }
     }
 }

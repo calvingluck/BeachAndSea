@@ -71,4 +71,5 @@ Packages/TideKit/.build/
 # Claude session notes (kept local)
 CLAUDE.md
 llm_history.md
+images/
 .claude/commands/wrapup.md

@@ -17,7 +17,7 @@ public struct SeaForecast: Codable, Sendable {
 
     /// The NWS grid fields kept.
     public static let fields = ["waveHeight", "wavePeriod", "windWaveHeight", "primarySwellHeight",
-                                "windSpeed", "windGust", "windDirection", "temperature"]
+                                "windSpeed", "windGust", "windDirection", "temperature", "heatIndex"]
 
     public var fetchedAt: Date
     /// e.g. https://api.weather.gov/gridpoints/PQR/44,78
@@ -36,7 +36,7 @@ public struct SeaForecast: Codable, Sendable {
     }
 
     /// Hourly points in display units (ft, kt, °F; s and degrees as-is) from `from` onward.
-    /// Keys match the buoy fields: WVHT, DPD, WWH, SwH, WSPD, GST, WDIR, ATMP.
+    /// Keys match the buoy fields: WVHT, DPD, WWH, SwH, WSPD, GST, WDIR, ATMP; plus HEAT (NWS heat index).
     public func series(_ buoyKey: String, from: Date, to: Date) -> [BuoyReading] {
         let (field, convert): (String, (Double) -> Double) = switch buoyKey {
         case "WVHT": ("waveHeight", Units.feet(fromMeters:))
@@ -47,6 +47,7 @@ public struct SeaForecast: Codable, Sendable {
         case "GST": ("windGust", { $0 / 1.852 })
         case "WDIR": ("windDirection", { $0 })
         case "ATMP": ("temperature", Units.fahrenheit(fromCelsius:))
+        case "HEAT": ("heatIndex", Units.fahrenheit(fromCelsius:))
         default: ("", { $0 })
         }
         var out: [BuoyReading] = []

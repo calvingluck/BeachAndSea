@@ -9,9 +9,153 @@ public struct SmallTideView: View {
     public static let margin: CGFloat = 11
 
     let d: Display
-    public init(_ d: Display) { self.d = d }
+    var pager: WidgetPager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(_ d: Display, pager: WidgetPager = .first) {
+        self.d = d
+        self.pager = pager
+    }
 
     public var body: some View {
+        let pages = pager.isDisabled ? [BeachPage.main(d.warnings.count)] : WidgetPlan.beach(warnings: d.warnings.count, size: .small, type: typeSize)
+        Group {
+            if pages.count == 1 && !pager.isDisabled {
+                // One page: tide times on the left, waves and wind on the right (the user's layout).
+                // At 100% text it shrinks to fit (iPhone SE); above 100% the wind drops, then it pages.
+                FitOrShrink(shrink: typeSize <= .large) {
+                    oneColumn(wind: true)
+                } fallback: {
+                    ViewThatFits {
+                        oneColumn(wind: false)
+                        BeachPageView(d: d, size: .small, pages: [.main(d.warnings.count), .seas], pager: pager) { k in pagedMain(k, count: 2) }
+                    }
+                }
+            } else {
+                BeachPageView(d: d, size: .small, pages: pages, pager: pager) { k in
+                    if pages.count == 1 { content } else { pagedMain(k, count: pages.count) }
+                }
+            }
+        }
+        .dynamicTypeSize(...WidgetSize.small.textCeiling)
+        .spoken(Speech().summary(d, length: .brief))
+    }
+
+    /// Page 1 when paging: the first two warnings (wrapping, never cut off); the sea lines move to the last page.
+    private func pagedMain(_ k: Int, count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            top
+            if k > 0 {
+                PagedWarnings(d: d, range: 0..<min(k, d.warnings.count), pager: pager, count: count, short: true)
+            } else {
+                // No warnings: the wave line sits beside the page number.
+                PagedRow(pager: pager, count: count) {
+                    Label(d.wavesSummary, systemImage: "water.waves").font(.caption2.weight(.medium)).lineLimit(1)
+                        .opacity(d.wavesStale ? 0.45 : 1)
+                }
+            }
+        }
+        .monospacedDigit()
+    }
+
+    private var top: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
+                Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+                RoughBadge(sea: d.seaState, compact: true)
+            }
+            // The tide height never gets cut off: if both don't fit, the ratio is left out (ROUGH still shows).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
+                    Spacer(minLength: 0)
+                    Text("r\(d.ratioText)")
+                        .font(.subheadline.weight(d.seaState.isRough ? .bold : .medium))
+                        .foregroundStyle(d.seaState.isRough ? .red : .secondary)
+                        .opacity(d.wavesStale ? 0.45 : 1)
+                        .fixedSize()
+                }
+                HStack(spacing: 4) {
+                    TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
+                    Spacer(minLength: 0)
+                }
+            }
+            nextTwo
+            Spacer(minLength: 0)
+        }
+        .lineLimit(1)
+    }
+
+    /// Paged page 1: the next two events; the later two are on the last page.
+    private var nextTwo: some View {
+        eventColumns(Array(d.nextEvents.prefix(2)), font: .caption2)
+    }
+
+    /// The one-page layout: header, then four tide times in a column on the left and waves and wind on
+    /// the right (two lines each), then the warning.
+    private func oneColumn(wind: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
+                Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+                RoughBadge(sea: d.seaState, compact: true)
+            }
+            // The tide height never gets cut off: if both don't fit, the ratio is left out (ROUGH still shows).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
+                    Spacer(minLength: 0)
+                    Text("r\(d.ratioText)")
+                        .font(.subheadline.weight(d.seaState.isRough ? .bold : .medium))
+                        .foregroundStyle(d.seaState.isRough ? .red : .secondary)
+                        .opacity(d.wavesStale ? 0.45 : 1)
+                        .fixedSize()
+                }
+                HStack(spacing: 4) {
+                    TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
+                    Spacer(minLength: 0)
+                }
+            }
+            HStack(alignment: .top, spacing: 4) {
+                VStack(alignment: .leading, spacing: 1) {
+                    ForEach(Array(d.nextEvents.prefix(4).enumerated()), id: \.offset) { _, e in CompactEventRow(e: e) }
+                }
+                .fixedSize()
+                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 2) { Image(systemName: "water.waves").frame(width: 14); Text("\(Fmt.num(d.seaState.waveHeightFeet ?? d.waves?.waveHeightFeet?.value, 1)) ft") }
+                        Text(d.seaState.dominantPeriod.map { "@ \(Fmt.num($0)) s" } ?? " ").padding(.leading, 16)
+                    }
+                    .opacity(d.wavesStale ? 0.45 : 1)
+                    if wind { windLines }
+                }
+                .fixedSize()
+            }
+            .font(.caption2.weight(.medium))
+            .monospacedDigit()
+            Spacer(minLength: 0)
+            ForEach(Array(d.warnings.prefix(1))) { ShortWarningRow(w: $0, bold: true) }
+        }
+        .lineLimit(1)
+    }
+
+    /// "≈ G 22 / 15kt NW", or "≈ 12 kt / NE" when the buoy reports no gusts.
+    private var windLines: some View {
+        let m = d.wind
+        return VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 2) {
+                Image(systemName: "wind").frame(width: 14)
+                Text(m?.gustKnots.map { "G \(Fmt.num($0.value))" } ?? "\(Fmt.num(m?.windSpeedKnots?.value)) kt")
+            }
+            Text(m?.gustKnots != nil ? "\(Fmt.num(m?.windSpeedKnots?.value))kt \(Fmt.compass(m?.windDirection?.value))" : Fmt.compass(m?.windDirection?.value))
+                .padding(.leading, 16)
+        }
+        .fixedSize()
+        .opacity(d.windStale ? 0.45 : 1)
+    }
+
+    private var content: some View {
         // As many warning lines as fit (up to 3); the last one shown carries the "+N" for the rest.
         ViewThatFits(in: .vertical) {
             content(warningLines: 3)
@@ -27,31 +171,33 @@ public struct SmallTideView: View {
                 Spacer(minLength: 0)
                 RoughBadge(sea: d.seaState, compact: true)
             }
-            HStack(spacing: 4) {
-                TrendLabel(d: d, font: .subheadline, showWord: false)
-                Spacer(minLength: 0)
-                Text("r\(d.ratioText)")
-                    .font(.subheadline.weight(d.seaState.isRough ? .bold : .medium))
-                    .foregroundStyle(d.seaState.isRough ? .red : .secondary)
-                    .opacity(d.wavesStale ? 0.45 : 1)
+            // The tide height never gets cut off: if both don't fit, the ratio is left out (ROUGH still shows).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) {
+                    TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
+                    Spacer(minLength: 0)
+                    Text("r\(d.ratioText)")
+                        .font(.subheadline.weight(d.seaState.isRough ? .bold : .medium))
+                        .foregroundStyle(d.seaState.isRough ? .red : .secondary)
+                        .opacity(d.wavesStale ? 0.45 : 1)
+                        .fixedSize()
+                }
+                HStack(spacing: 4) {
+                    TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
+                    Spacer(minLength: 0)
+                }
             }
             .minimumScaleFactor(0.8)
-            // Next 4 events: 1–2 in the left column, 3–4 in the right.
-            let events = Array(d.nextEvents.prefix(4))
-            // Steps the font down until nothing is cut off. The last sizes ignore the system text size.
-            ViewThatFits(in: .horizontal) {
-                eventColumns(events, font: .caption2)
-                eventColumns(events, font: .system(size: 11))
-                eventColumns(events, font: .system(size: 10))
-                eventColumns(events, font: .system(size: 9))
-            }
+            // Next 4 events: 1–2 in the left column, 3–4 in the right, at the standard size. If they
+            // don't fit, the widget pages instead (see body).
+            eventColumns(Array(d.nextEvents.prefix(4)), font: .caption2).fixedSize(horizontal: true, vertical: false)
             let shown = Array(d.warnings.prefix(warningLines))
             ForEach(Array(shown.enumerated()), id: \.element.id) { i, w in
                 HStack(spacing: 3) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(i == 0 ? .red : .orange)
+                    SeverityBadge(w)
                     Text(w.kind.shortLabel).fontWeight(i == 0 ? .bold : .semibold)
                     if i == shown.count - 1, d.warnings.count > shown.count {
-                        Text("+\(d.warnings.count - shown.count)").foregroundStyle(.secondary)
+                        Text("+\(d.warnings.count - shown.count)").foregroundStyle(Contrast.secondary)
                     }
                 }
                 .font(.caption2)
@@ -76,7 +222,7 @@ public struct SmallTideView: View {
     }
 
     private func eventColumns(_ events: [TideEvent], font: Font) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        HStack(alignment: .top, spacing: 6) {
             ForEach([0, 2], id: \.self) { start in
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(events.indices.filter { $0 >= start && $0 < start + 2 }, id: \.self) { i in
@@ -93,9 +239,37 @@ public struct SmallTideView: View {
 
 public struct MediumTideView: View {
     let d: Display
-    public init(_ d: Display) { self.d = d }
+    var pager: WidgetPager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(_ d: Display, pager: WidgetPager = .first) {
+        self.d = d
+        self.pager = pager
+    }
 
     public var body: some View {
+        let pages = pager.isDisabled ? [BeachPage.main(d.warnings.count)] : WidgetPlan.beach(warnings: d.warnings.count, size: .medium, type: typeSize)
+        Group {
+            if pages.count == 1 && !pager.isDisabled {
+                // One page with all 4 tide times, Air and Sea. At 100% text it shrinks to fit; otherwise
+                // the warning stays on page 1 and the 4th tide time and temperatures move to page 2.
+                FitOrShrink(shrink: typeSize <= .large) {
+                    layout(compact: false, warningLines: 1)
+                } fallback: {
+                    BeachPageView(d: d, size: .medium, pages: [.main(d.warnings.count), .extras], pager: pager) { k in
+                        layout(compact: true, warningLines: max(k, 1), pages: 2)
+                    }
+                }
+            } else {
+                BeachPageView(d: d, size: .medium, pages: pages, pager: pager) { k in
+                    if pages.count == 1 { content } else { layout(compact: true, warningLines: k, pages: pages.count) }
+                }
+            }
+        }
+        .dynamicTypeSize(...WidgetSize.medium.textCeiling)
+        .spoken(Speech().summary(d, length: .brief))
+    }
+
+    private var content: some View {
         // Medium widgets range from 292×141 pt (iPhone SE/mini) to 364×170 pt. Use the full
         // layout when it fits, with as many warning lines as fit (up to 3); otherwise drop the
         // 4th tide event and the temperature row, preferring warning lines.
@@ -110,17 +284,18 @@ public struct MediumTideView: View {
         }
     }
 
-    private func layout(compact: Bool, warningLines: Int) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 2 : 4) {
+    private func layout(compact: Bool, warningLines: Int, pages: Int = 1) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(d.stationName).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 RoughBadge(sea: d.seaState)
             }
             HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: compact ? 1 : 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     TrendLabel(d: d, font: .subheadline)
-                    ForEach(Array(d.nextEvents.prefix(compact ? 3 : 4).enumerated()), id: \.offset) { _, e in
+                    // Paged: 2 tide times here, the later 2 (with Air and Sea) on the last page.
+                    ForEach(Array(d.nextEvents.prefix(pages > 1 ? 2 : compact ? 3 : 4).enumerated()), id: \.offset) { _, e in
                         EventRow(e: e, now: d.date)
                     }
                 }
@@ -128,7 +303,7 @@ public struct MediumTideView: View {
 
                 Divider()
 
-                VStack(alignment: .leading, spacing: compact ? 1 : 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     BuoySourceLabel(station: d.waveStation, time: d.waveTime, now: d.date)
                     Group {
                         HStack(spacing: 6) {
@@ -153,15 +328,19 @@ public struct MediumTideView: View {
                     .opacity(d.windStale ? 0.45 : 1)
                     if !compact {
                         HStack(spacing: 6) {
-                            Stat(label: "Water", value: Fmt.num(d.waves?.waterTempF?.value ?? d.wind?.waterTempF?.value), unit: "°")
                             Stat(label: "Air", value: Fmt.num(d.wind?.airTempF?.value ?? d.waves?.airTempF?.value), unit: "°")
+                            Stat(label: "Sea", value: Fmt.num(d.waves?.waterTempF?.value ?? d.wind?.waterTempF?.value), unit: "°")
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             Spacer(minLength: 0)
-            BottomSlot(d: d, maxWarningLines: warningLines)
+            if pages > 1 {
+                PagedWarnings(d: d, range: 0..<min(warningLines, d.warnings.count), pager: pager, count: pages, shortTitles: true)
+            } else {
+                BottomSlot(d: d, maxWarningLines: warningLines)
+            }
         }
     }
 }
@@ -170,38 +349,73 @@ public struct MediumTideView: View {
 
 public struct LargeTideView: View {
     let d: Display
-    public init(_ d: Display) { self.d = d }
+    var pager: WidgetPager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(_ d: Display, pager: WidgetPager = .first) {
+        self.d = d
+        self.pager = pager
+    }
 
     public var body: some View {
+        let pages = pager.isDisabled ? [BeachPage.main(d.warnings.count)] : WidgetPlan.beach(warnings: d.warnings.count, size: .large, type: typeSize)
+        Group {
+            if pages.count == 1 && !pager.isDisabled {
+                // Up to 110% text everything fits on one page; at 120–135% tide and warnings go on
+                // page 1 and the buoy readings on page 2 (user: "one or two pages", session 6).
+                if typeSize <= .xLarge {
+                    // One page if the chart keeps a readable height (always on iPhone); the shorter
+                    // iPad mini widget goes to two pages instead of crushing the chart.
+                    FirstFitting {
+                        content(d.warnings.count, pages: 1)
+                        BeachPageView(d: d, size: .large, pages: [.main(d.warnings.count), .buoys], pager: pager) { k in
+                            content(k, pages: 2, buoys: false)
+                        }
+                    }
+                } else {
+                    BeachPageView(d: d, size: .large, pages: [.main(d.warnings.count), .buoys], pager: pager) { k in
+                        content(k, pages: 2, buoys: false)
+                    }
+                }
+            } else {
+                BeachPageView(d: d, size: .large, pages: pages, pager: pager) { k in content(k, pages: pages.count) }
+            }
+        }
+        .dynamicTypeSize(...WidgetSize.large.textCeiling)
+            .spoken(Speech().summary(d, length: .brief), chart: TideChartDescriptor(d: d))
+    }
+
+    private func content(_ k: Int, pages: Int, buoys: Bool = true) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Text(d.stationName).font(.headline).lineLimit(1)
-                TrendLabel(d: d, font: .subheadline)
+                // The tide height is never cut off; above 120% "falling" is left out so the name fits.
+                TrendLabel(d: d, font: .subheadline, showWord: typeSize < .xxLarge).fixedSize()
+                    .layoutPriority(1)
                 Spacer(minLength: 0)
                 RoughBadge(sea: d.seaState)
             }
 
+            // A minimum height: a page that would crush the chart counts as not fitting.
             TideChart(d: d)
-                .frame(maxHeight: .infinity)
+                .frame(minHeight: 60, maxHeight: .infinity)
 
-            HStack(spacing: 8) {
-                ForEach(Array(d.nextEvents.prefix(4).enumerated()), id: \.offset) { _, e in
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("\(e.kind == .high ? "H" : "L") \(Fmt.time(e.time))")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(e.kind == .high ? Color.teal : Color.blue)
-                        Text("\(Fmt.feet(e.height)) ft").font(.caption2).foregroundStyle(e.height < 0 ? .orange : .primary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
+            // Four tide times across, or two to a row on one line each ("L 17:22 2.8 ft").
+            ViewThatFits(in: .horizontal) {
+                EventGrid(events: Array(d.nextEvents.prefix(4)), perRow: 4)
+                EventGrid(events: Array(d.nextEvents.prefix(4)), perRow: 2, inline: true)
+                EventGrid(events: Array(d.nextEvents.prefix(4)), perRow: 2)
             }
-            .monospacedDigit()
-            .lineLimit(1)
 
             Divider()
-            BuoyPanel(d: d)
-            Divider()
-            BottomSlot(d: d, maxWarningLines: 3)
+            if buoys {
+                BuoyPanel(d: d)
+                Divider()
+            }
+            if pages > 1 {
+                PagedWarnings(d: d, range: 0..<min(k, d.warnings.count), pager: pager, count: pages)
+            } else {
+                BottomSlot(d: d, maxWarningLines: 3)
+            }
         }
     }
 }
@@ -210,14 +424,37 @@ public struct LargeTideView: View {
 
 public struct ExtraLargeTideView: View {
     let d: Display
-    public init(_ d: Display) { self.d = d }
+    var pager: WidgetPager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(_ d: Display, pager: WidgetPager = .first) {
+        self.d = d
+        self.pager = pager
+    }
 
     public var body: some View {
+        let pages = pager.isDisabled ? [BeachPage.main(d.warnings.count)] : WidgetPlan.beach(warnings: d.warnings.count, size: .extraLarge, type: typeSize)
+        Group {
+            if pages.count == 1 && !pager.isDisabled && typeSize > .xLarge {
+                // 120–135% text: tide and warnings on page 1, buoy readings on page 2.
+                BeachPageView(d: d, size: .extraLarge, pages: [.main(d.warnings.count), .buoys], pager: pager) { k in
+                    content(k, pages: 2, buoys: false)
+                }
+            } else {
+                BeachPageView(d: d, size: .extraLarge, pages: pages, pager: pager) { k in content(k, pages: pages.count) }
+            }
+        }
+        .dynamicTypeSize(...WidgetSize.extraLarge.textCeiling)
+            .spoken(Speech().summary(d, length: .brief), chart: TideChartDescriptor(d: d))
+    }
+
+    private func content(_ k: Int, pages: Int, buoys: Bool = true) -> some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     Text(d.stationName).font(.headline).lineLimit(1)
-                    TrendLabel(d: d, font: .subheadline)
+                    // The tide height is never cut off; above 110% "falling" is left out.
+                    TrendLabel(d: d, font: .subheadline, showWord: typeSize < .xLarge).fixedSize()
+                        .layoutPriority(1)
                     Spacer(minLength: 0)
                     RoughBadge(sea: d.seaState)
                 }
@@ -228,7 +465,7 @@ public struct ExtraLargeTideView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             Text("\(e.kind == .high ? "H" : "L") \(Fmt.time(e.time))")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(e.kind == .high ? Color.teal : Color.blue)
+                                .foregroundStyle(e.kind == .high ? Contrast.teal : Color.blue)
                             Text("\(Fmt.feet(e.height)) ft").font(.caption2).foregroundStyle(e.height < 0 ? .orange : .primary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -242,18 +479,122 @@ public struct ExtraLargeTideView: View {
 
             Divider()
 
-            // As many warning lines as fit, up to 6.
-            ViewThatFits(in: .vertical) {
-                ForEach([6, 5, 4, 3, 2, 1], id: \.self) { n in
-                    VStack(alignment: .leading, spacing: 5) {
+            if pages > 1 {
+                VStack(alignment: .leading, spacing: 5) {
+                    if buoys {
                         BuoyPanel(d: d)
                         Divider()
-                        BottomSlot(d: d, maxWarningLines: n)
-                        Spacer(minLength: 0)
+                    }
+                    Spacer(minLength: 0)
+                    PagedWarnings(d: d, range: 0..<min(k, d.warnings.count), pager: pager, count: pages)
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                // As many warning lines as fit, up to 6.
+                ViewThatFits(in: .vertical) {
+                    ForEach([6, 5, 4, 3, 2, 1], id: \.self) { n in
+                        VStack(alignment: .leading, spacing: 5) {
+                            BuoyPanel(d: d)
+                            Divider()
+                            BottomSlot(d: d, maxWarningLines: n)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+/// The large widget's next tide times: H/L and time above the height.
+struct EventGrid: View {
+    let events: [TideEvent]
+    let perRow: Int
+    /// Time and height on one line.
+    var inline = false
+
+    var body: some View {
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 3) {
+            ForEach(Array(stride(from: 0, to: events.count, by: perRow)), id: \.self) { start in
+                GridRow {
+                    ForEach(Array(events[start..<min(start + perRow, events.count)].enumerated()), id: \.offset) { _, e in
+                        let layout = inline ? AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 5)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                        layout {
+                            Text("\(e.kind == .high ? "H" : "L") \(Fmt.time(e.time))")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(e.kind == .high ? Contrast.teal : Color.blue)
+                            Text("\(Fmt.feet(e.height)) ft").font(.caption2).foregroundStyle(e.height < 0 ? .orange : .primary)
+                        }
+                        .fixedSize()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }
-            .frame(maxWidth: .infinity)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+}
+
+/// Buoy readings two to a row, for the large widget's second page at larger text.
+struct BuoyPanelTwoColumn: View {
+    let d: Display
+    /// Leaves out MWD, VIS and dew point, for short widgets (iPad mini).
+    var compact = false
+
+    var body: some View {
+        let w = d.waves, m = d.wind
+        let p = m?.pressureHPa ?? w?.pressureHPa, t = m?.pressureTendency ?? w?.pressureTendency
+        VStack(alignment: .leading, spacing: 3) {
+            BuoySourceLabel(station: d.waveStation, time: d.waveTime, now: d.date)
+            if let ws = d.windStation, ws.id != d.waveStation?.id { BuoySourceLabel(station: ws, time: d.windTime, now: d.date) }
+            Text("DPD÷WVHT \(d.ratioText)")
+                .font(.caption.weight(d.seaState.isRough ? .bold : .regular))
+                .foregroundStyle(d.seaState.isRough ? .red : .secondary)
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
+                GridRow {
+                    Stat(label: "WVHT", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true)
+                    Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true)
+                }
+                .opacity(d.wavesStale ? 0.45 : 1)
+                GridRow {
+                    Stat(label: "APD", value: Fmt.num(w?.averagePeriod?.value, 1), unit: "s")
+                    if !compact { Stat(label: "MWD", value: Fmt.compass(w?.meanWaveDirection?.value).isEmpty ? "—" : Fmt.compass(w?.meanWaveDirection?.value)) }
+                }
+                .opacity(d.wavesStale ? 0.45 : 1)
+                if w?.swellHeightFeet != nil {
+                    Stat(label: "Swell", value: "\(Fmt.num(w?.swellHeightFeet?.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s", unit: w?.swellDirection ?? "")
+                        .gridCellColumns(2)
+                }
+                if w?.windWaveHeightFeet != nil {
+                    Stat(label: "Wind waves", value: "\(Fmt.num(w?.windWaveHeightFeet?.value, 1))ft \(Fmt.num(w?.windWavePeriod?.value))s", unit: w?.windWaveDirection ?? "")
+                        .gridCellColumns(2)
+                }
+                GridRow {
+                    Stat(label: "GST", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true)
+                    Stat(label: "WSPD", value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt")
+                }
+                .opacity(d.windStale ? 0.45 : 1)
+                GridRow {
+                    Stat(label: "WDIR", value: Fmt.compass(m?.windDirection?.value).isEmpty ? "—" : Fmt.compass(m?.windDirection?.value))
+                    if compact {
+                        Stat(label: "PRES", value: Fmt.num(p?.value), unit: t.map { ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? "")
+                    } else {
+                        Stat(label: "VIS", value: Fmt.num(m?.visibilityNM?.value, 1))
+                    }
+                }
+                .opacity(d.windStale ? 0.45 : 1)
+                if !compact {
+                    Stat(label: "PRES", value: Fmt.num(p?.value), unit: t.map { ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? "")
+                        .gridCellColumns(2)
+                }
+                GridRow {
+                    Stat(label: "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F")
+                    Stat(label: "Sea", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°F")
+                }
+                if !compact { Stat(label: "Dew", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F") }
+            }
         }
     }
 }
@@ -271,7 +612,7 @@ struct BuoyPanel: View {
                 }
                 if let steep = w?.steepness, steep != "N/A" {
                     Text(steep.replacingOccurrences(of: "_", with: " ").lowercased())
-                        .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.caption2).foregroundStyle(Contrast.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 Text("DPD÷WVHT \(d.ratioText)")
@@ -311,7 +652,7 @@ struct BuoyPanel: View {
                         Stat(label: "PRES", value: Fmt.num(p?.value))
                     }
                     Stat(label: "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F")
-                    Stat(label: "Water", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°F")
+                    Stat(label: "Sea", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°F")
                     Stat(label: "Dew", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F")
                 }
             }
@@ -334,14 +675,18 @@ struct TideChart: View {
         Chart {
             ForEach(pts, id: \.time) { p in
                 AreaMark(x: .value("Time", p.time), yStart: .value("Base", minY), yEnd: .value("Height", p.height))
-                    .foregroundStyle(.linearGradient(colors: [.teal.opacity(0.35), .blue.opacity(0.05)], startPoint: .top, endPoint: .bottom))
+                    .foregroundStyle(.linearGradient(colors: [Contrast.teal.opacity(0.5), .blue.opacity(0.08)], startPoint: .top, endPoint: .bottom))
                 LineMark(x: .value("Time", p.time), y: .value("Height", p.height))
-                    .foregroundStyle(.teal)
+                    .foregroundStyle(Contrast.teal)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
             }
             RuleMark(y: .value("Minus tide", MinusTideFinder.defaultThreshold))
-                .foregroundStyle(.orange.opacity(0.6))
+                .foregroundStyle(.orange.opacity(0.8))
                 .lineStyle(StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
+                // Labeled, so the line doesn't rely on its orange color.
+                .annotation(position: .top, alignment: .trailing, spacing: 1) {
+                    Text("−2 ft").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                }
             RuleMark(x: .value("Now", d.date))
                 .foregroundStyle(Color.gray.opacity(0.5))
                 .lineStyle(StrokeStyle(lineWidth: 0.75))
@@ -351,9 +696,13 @@ struct TideChart: View {
                     .symbolSize(30)
             }
             ForEach(events, id: \.time) { e in
+                // ▲ highs, ▼ lows: shape as well as color.
                 PointMark(x: .value("Time", e.time), y: .value("Height", e.height))
-                    .foregroundStyle(e.kind == .high ? Color.teal : Color.blue)
-                    .symbolSize(14)
+                    .symbol {
+                        Image(systemName: e.kind == .high ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                            .font(.system(size: 7, weight: .bold))
+                            .foregroundStyle(e.kind == .high ? Contrast.teal : Color.blue)
+                    }
             }
         }
         .chartYScale(domain: minY...maxY)
@@ -372,7 +721,7 @@ struct TideChart: View {
         }
         .overlay(alignment: .topTrailing) {
             if d.tideIsInterpolated {
-                Text("interpolated from hi/lo").font(.system(size: 8)).foregroundStyle(.secondary)
+                Text("interpolated from hi/lo").font(.caption2).foregroundStyle(Contrast.secondary)
             }
         }
     }

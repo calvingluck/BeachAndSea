@@ -17,8 +17,13 @@ import TideKit
             .environment(\.colorScheme, dark ? .dark : .light)
         let r = ImageRenderer(content: framed)
         r.scale = 2
+        // On the iPhone simulator, text follows Dynamic Type (macOS has none).
+        #if canImport(UIKit)
+        guard let png = r.uiImage?.pngData() else { return }
+        #else
         guard let img = r.nsImage, let tiff = img.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return }
+        #endif
         try? png.write(to: dir.appendingPathComponent("\(name)-\(dark ? "dark" : "light").png"))
     }
 
@@ -79,5 +84,86 @@ import TideKit
         }
         render(LargeSeaView(d, boat: boat), CGSize(width: 364, height: 382), "live-large", dark: true)
         render(ExtraLargeSeaView(d, boat: boat), CGSize(width: 715.5, height: 337.5), "live-xl", dark: false)
+    }
+
+    /// Text-size check: each widget at the default size, the largest standard size and two accessibility sizes.
+    @Test func renderTextSizes() {
+        let now = Date.now
+        let d = StationSnapshot.preview(now: now).display(at: now)
+        let sea = StationSnapshot.seaPreview(now: now).display(at: now)
+        let boat = Boat.Preset.cruiser.boat
+        for (name, size) in [("L", DynamicTypeSize.large), ("XL", .xLarge), ("XXL", .xxLarge), ("XXXL", .xxxLarge), ("AX1", .accessibility1), ("AX2", .accessibility2), ("AX5", .accessibility5)] {
+            func r<V: View>(_ v: V, _ s: CGSize, _ n: String, pad: CGFloat = 16) {
+                render(v.environment(\.dynamicTypeSize, size), s, "type-\(n)-\(name)", dark: false, padding: pad)
+            }
+            r(SmallTideView(d), CGSize(width: 158, height: 158), "small", pad: SmallTideView.margin)
+            r(MediumTideView(d), CGSize(width: 364, height: 170), "medium")
+            r(LargeTideView(d), CGSize(width: 364, height: 382), "large")
+            r(SmallSeaView(sea, graph: .waves, boat: boat), CGSize(width: 158, height: 158), "seasmall", pad: SmallTideView.margin)
+            r(MediumSeaView(sea, graph: .wind, boat: boat), CGSize(width: 364, height: 170), "seamedium")
+        }
+    }
+
+    /// Every page of each widget, at normal text (5 warnings) and very large text.
+    @Test func renderPages() {
+        let now = Date.now
+        let d = StationSnapshot.preview(now: now).display(at: now)
+        let sea = StationSnapshot.seaPreview(now: now).display(at: now)
+        let boat = Boat.Preset.cruiser.boat
+        let small = CGSize(width: 158, height: 158), medium = CGSize(width: 364, height: 170), large = CGSize(width: 364, height: 382)
+        for (tag, type) in [("L", DynamicTypeSize.large), ("XL", .xLarge), ("XXXL", .xxxLarge), ("AX5", .accessibility5)] {
+            func r<V: View>(_ v: (WidgetPager) -> V, _ size: WidgetSize, _ s: CGSize, _ name: String, pages: Int, pad: CGFloat = 16) {
+                for i in 0..<pages {
+                    render(v(WidgetPager(page: i) { p, n in AnyView(PageNumber(page: p, count: n)) }).environment(\.dynamicTypeSize, type),
+                           s, "pages-\(name)-\(tag)-\(i + 1)", dark: false, padding: pad)
+                }
+            }
+            let w = d.warnings.count
+            r({ SmallTideView(d, pager: $0) }, .small, small, "small", pages: WidgetPlan.beach(warnings: w, size: .small, type: type).count, pad: SmallTideView.margin)
+            r({ MediumTideView(d, pager: $0) }, .medium, medium, "medium", pages: WidgetPlan.beach(warnings: w, size: .medium, type: type).count)
+            r({ LargeTideView(d, pager: $0) }, .large, large, "large", pages: WidgetPlan.beach(warnings: w, size: .large, type: type).count)
+            r({ SmallSeaView(sea, graph: .wind, boat: boat, pager: $0) }, .small, small, "seasmall", pages: WidgetPlan.sea(graph: .wind, size: .small, type: type).count, pad: SmallTideView.margin)
+            r({ MediumSeaView(sea, graph: .waves, boat: boat, pager: $0) }, .medium, medium, "seamedium", pages: WidgetPlan.sea(graph: .waves, size: .medium, type: type).count)
+        }
+    }
+
+    /// iPhone 15 (small 158, medium 338×158) and iPhone SE (148, 321×148) with one warning, as in the
+    /// user's screenshots, at 100% and one size larger.
+    @Test func renderIPhone15() {
+        let now = Date.now
+        var d = StationSnapshot.preview(now: now).display(at: now)
+        d.stationName = "Lincoln City, OR"
+        d.warnings = d.warnings.filter { $0.kind == .bar }
+        for (tag, type) in [("L", DynamicTypeSize.large), ("XL", .xLarge)] {
+            for (dev, sm, md) in [("iphone15", CGSize(width: 158, height: 158), CGSize(width: 338, height: 158)),
+                                  ("se", CGSize(width: 148, height: 148), CGSize(width: 321, height: 148))] {
+                for i in 0..<2 {
+                    let pager = WidgetPager(page: i) { p, n in AnyView(PageNumber(page: p, count: n)) }
+                    render(SmallTideView(d, pager: pager).environment(\.dynamicTypeSize, type), sm, "p15-small-\(dev)-\(tag)-\(i + 1)", dark: true, padding: SmallTideView.margin)
+                    render(MediumTideView(d, pager: pager).environment(\.dynamicTypeSize, type), md, "p15-medium-\(dev)-\(tag)-\(i + 1)", dark: true)
+                }
+            }
+        }
+    }
+
+    /// Large Beach at 110–135% text, every page: Pro Max (364×382) and iPad mini (about 305×305).
+    @Test func renderLargeLargerText() {
+        let now = Date.now
+        var d = StationSnapshot.preview(now: now).display(at: now)
+        d.stationName = "Southbeach"
+        d.warnings = d.warnings.filter { $0.kind == .bar }
+        for (tag, type) in [("XL", DynamicTypeSize.xLarge), ("XXL", .xxLarge), ("XXXL", .xxxLarge)] {
+            for (dev, size) in [("promax", CGSize(width: 364, height: 382)), ("ipad", CGSize(width: 305, height: 305))] {
+                for i in 0..<2 {
+                    let pager = WidgetPager(page: i) { p, c in AnyView(PageNumber(page: p, count: c)) }
+                    render(LargeTideView(d, pager: pager).environment(\.dynamicTypeSize, type), size, "lg-\(dev)-\(tag)-\(i + 1)", dark: true)
+                    if dev == "ipad" {
+                        render(ExtraLargeTideView(d, pager: pager).environment(\.dynamicTypeSize, type), CGSize(width: 634, height: 305), "xl-ipad-\(tag)-\(i + 1)", dark: true)
+                        let sea = StationSnapshot.seaPreview(now: now).display(at: now)
+                        render(LargeSeaView(sea, boat: Boat.Preset.cruiser.boat, pager: pager).environment(\.dynamicTypeSize, type), size, "sealg-ipad-\(tag)-\(i + 1)", dark: true)
+                    }
+                }
+            }
+        }
     }
 }

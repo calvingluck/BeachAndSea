@@ -31,7 +31,7 @@ struct AlertsSection: View {
         let zones = snap.sources?.alertZones ?? []
         let alerts = sorted(snap.warnings?.alerts ?? [])
         let bar = snap.warnings?.bar.flatMap { $0.isRestricted(now: .now) ? $0 : nil }
-        GroupBox("Active alerts") {
+        HeadedBox("Active alerts") {
             VStack(alignment: .leading, spacing: 14) {
                 if snap.warnings?.alerts == nil {
                     Text(snap.warnings == nil ? "Loading alerts…" : "Refresh to load the full alert text.")
@@ -63,24 +63,7 @@ struct AlertsSection: View {
     private func sorted(_ alerts: [NWSAlert]) -> [NWSAlert] { snap.ordered(alerts) }
 }
 
-extension StationSnapshot {
-    /// The widget warning type of an alert, or nil if the widgets don't count it.
-    func widgetKind(_ a: NWSAlert) -> BeachWarning.Kind? {
-        a.isIn(sources?.widgetZones ?? []) ? BeachWarning.Kind.from(alert: a) : nil
-    }
-
-    /// Widget (beach-safety) alerts first in widget priority order, then the rest by type and start time.
-    func ordered(_ alerts: [NWSAlert], now: Date = .now) -> [NWSAlert] {
-        alerts
-            .filter { ($0.ends ?? .distantFuture) > now }
-            .sorted { a, b in
-                let ka = widgetKind(a)?.priority ?? Int.max, kb = widgetKind(b)?.priority ?? Int.max
-                if ka != kb { return ka < kb }
-                if ka == Int.max, a.typeRank != b.typeRank { return a.typeRank < b.typeRank }
-                return (a.onset ?? .distantPast) < (b.onset ?? .distantPast)
-            }
-    }
-}
+// widgetKind(_:) and ordered(_:now:) live in TideKit (Snapshot.swift).
 
 /// Top of the location screen: just the title and time of each active alert. The full text is in Active alerts.
 struct AlertTitles: View {
@@ -90,6 +73,10 @@ struct AlertTitles: View {
         let now = Date.now
         let alerts = snap.ordered(snap.warnings?.alerts ?? [], now: now)
         let bar = snap.warnings?.bar.flatMap { $0.isRestricted(now: now) ? $0 : nil }
+        // "Right now" (user-approved, session 6): the alerts, then one line each for seas, sea
+        // temperature, tide and wind.
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Right now").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader).tvFocusable()
         VStack(alignment: .leading, spacing: 4) {
             if alerts.isEmpty && bar == nil {
                 Label(snap.warnings == nil ? "Loading alerts…" : "No active alerts", systemImage: "checkmark.circle")
@@ -98,21 +85,115 @@ struct AlertTitles: View {
             ForEach(alerts) { a in
                 let onWidget = snap.widgetKind(a) != nil
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(onWidget ? .red : .orange)
-                    Text(a.event).fontWeight(onWidget ? .semibold : .regular).foregroundStyle(onWidget ? .red : .primary)
-                    Text(Fmt.span(a.onset, a.ends, now: now)).font(.callout).foregroundStyle(.secondary)
+                    badge(a)
+                    // One run of text, so at large sizes the time wraps after the name instead of
+                    // squeezing it into a narrow column ("Advi-sory").
+                    Text("\(Text(a.event).fontWeight(onWidget ? .semibold : .regular).foregroundColor(onWidget ? .red : .primary)) \(Text(Fmt.span(a.onset, a.ends, now: now)).font(.callout).foregroundColor(.secondary))")
                 }
+                // One VoiceOver stop per alert: "Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(spokenLine(a, now: now)))
             }
             if let bar {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                    SeverityBadge(bar.isClosed ? .warning : .advisory, red: bar.isClosed)
                     Text("\(bar.name) bar: \(bar.status)").fontWeight(.semibold).foregroundStyle(.red)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("\(bar.name) bar \(bar.status.lowercased())."))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tvFocusable()
+            Divider()
+            RightNowRows(d: snap.display(at: now))
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
         SafetyNote()
+    }
+
+    /// Same shapes as the widgets: widget alerts use their warning type, the rest go by the NWS event name.
+    private func badge(_ a: NWSAlert) -> SeverityBadge {
+        if let kind = snap.widgetKind(a) { return SeverityBadge(BeachWarning(id: a.id, kind: kind, title: a.event)) }
+        return SeverityBadge(AlertSeverity(event: a.event))
+    }
+
+    /// Sneaker-wave alerts are titled the way the widgets show them before being spoken.
+    private func spokenLine(_ a: NWSAlert, now: Date) -> String {
+        var named = a
+        if snap.widgetKind(a) == .sneakerWave, !a.event.lowercased().contains("sneaker") {
+            named.event = "Sneaker waves (\(a.event))"
+        }
+        return Speech().alertLine(named, now: now)
+    }
+}
+
+/// The "Right now" condition lines; each is one VoiceOver stop with the approved spoken sentence.
+private struct RightNowRows: View {
+    let d: StationSnapshot.Display
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let spoken = Speech().rightNow(d)
+        let s = d.seaState
+        VStack(alignment: .leading, spacing: 8) {
+            row("water.waves", "Seas", spoken.seas) {
+                // At accessibility sizes the badge sits above the numbers so they use the full width.
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                                          : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
+                layout {
+                    if s.isRough { RoughBadge(sea: s) }
+                    if let h = s.waveHeightFeet ?? d.waves?.waveHeightFeet?.value {
+                        Text("\(Fmt.num(h, 1)) ft" + (s.dominantPeriod.map { " every \(Fmt.num($0)) s" } ?? ""))
+                    } else {
+                        Text("No wave data").foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let sea = d.seaTempF, let line = spoken.seaTemperature {
+                row("thermometer.medium", "Sea", line) {
+                    Text("\(Fmt.num(sea.value))°F") + Text(SeaTempRisk(seaF: sea.value).map { " · \($0.note)" } ?? "").foregroundColor(.orange)
+                }
+            }
+            row(d.rising == true ? "arrow.up" : "arrow.down", "Tide", spoken.tide) {
+                let next = d.nextEvents.first
+                Text(d.height.map { "\(Fmt.feet($0)) ft \(d.rising == true ? "rising" : "falling")" } ?? "—")
+                    + Text(next.map { " · \($0.kind == .high ? "high" : "low") \(Fmt.time($0.time)), " } ?? "").foregroundColor(.secondary)
+                    + Text(next.map { "\(Fmt.feet($0.height)) ft" } ?? "").foregroundColor(next.map { $0.height < 0 } == true ? .orange : .secondary)
+            }
+            if let m = d.wind, let speed = m.windSpeedKnots?.value, let line = spoken.wind {
+                row("wind", "Wind", line) {
+                    Text("\(Fmt.compass(m.windDirection?.value)) \(Fmt.num(speed)) kt" + (m.gustKnots.map { ", gusts \(Fmt.num($0.value))" } ?? ""))
+                }
+            }
+        }
+        .monospacedDigit()
+    }
+
+    /// Icon and label beside the value; at accessibility sizes, the value goes on the next line.
+    @ViewBuilder private func row<V: View>(_ icon: String, _ label: String, _ spoken: String, @ViewBuilder value: () -> V) -> some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 6) {
+                        Image(systemName: icon).foregroundStyle(Contrast.teal)
+                        Text(label).foregroundStyle(.secondary)
+                    }
+                    value().fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: icon).frame(width: 24).foregroundStyle(Contrast.teal)
+                    Text(label).foregroundStyle(.secondary).frame(minWidth: 44, alignment: .leading)
+                    value().fontWeight(.semibold)
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(spoken))
+        .tvFocusable()
     }
 }
 
@@ -124,19 +205,19 @@ private struct AlertText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(alert.event).font(.headline).foregroundStyle(onWidget ? .red : .primary)
-                if !onWidget { Text("not shown on widget").font(.caption).foregroundStyle(.secondary) }
-            }
+            // The alert's name is in the same block as its headline, so the Apple TV reads them in order.
             VStack(alignment: .leading, spacing: 6) {
-                Text(alert.headline).font(.subheadline).foregroundStyle(.secondary)
-                if let h = alert.nwsHeadline { Text("...\(h)...").font(.callout.weight(.semibold)) }
+                HStack(alignment: .firstTextBaseline) {
+                    Text(alert.event).font(.headline).foregroundStyle(onWidget ? .red : .primary)
+                    if !onWidget { Text("not shown on widget").font(.caption).foregroundStyle(.secondary) }
+                }
+                SpokenText(alert.headline).font(.subheadline).foregroundStyle(.secondary)
+                if let h = alert.nwsHeadline { SpokenText("...\(h)...").font(.callout.weight(.semibold)) }
             }
             .tvFocusable()
             Paragraphs(text: alert.description).font(.callout)
             if let i = alert.instruction, !i.isEmpty {
-                Text("PRECAUTIONARY/PREPAREDNESS ACTIONS").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                Paragraphs(text: i).font(.callout)
+                Paragraphs(text: i, heading: "PRECAUTIONARY/PREPAREDNESS ACTIONS").font(.callout)
             }
             if let zone { SourceLink(title: "Alerts for \(zone) on weather.gov", url: url) }
         }
@@ -152,8 +233,8 @@ private struct BarText: View {
             if let t = report.time {
                 Text("Reported \(t.formatted(date: .abbreviated, time: .shortened))").font(.subheadline).foregroundStyle(.secondary)
             }
-            if !report.restrictions.isEmpty { Text("Restrictions: \(report.restrictions)").font(.callout) }
-            if !report.conditions.isEmpty { Text("Conditions: \(report.conditions)").font(.callout) }
+            if !report.restrictions.isEmpty { SpokenText("Restrictions: \(report.restrictions)").font(.callout) }
+            if !report.conditions.isEmpty { SpokenText("Conditions: \(report.conditions)").font(.callout) }
             SourceLink(title: "Bar observations (NWS Portland)", url: Links.bars)
         }
     }
@@ -165,7 +246,7 @@ struct BuoyReadingsSection: View {
     let snap: StationSnapshot
 
     var body: some View {
-        GroupBox("Buoy readings") {
+        HeadedBox("Buoy readings") {
             VStack(alignment: .leading, spacing: 14) {
                 let b = snap.buoy
                 if b?.waves == nil && b?.wind == nil {
@@ -198,9 +279,9 @@ private struct StationReadings: View {
         let newest = obs.newestTime
         VStack(alignment: .leading, spacing: 3) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(header).font(.headline)
+                SpokenText(header).font(.headline)
                 if let newest {
-                    Text("Observed \(newest.formatted(date: .omitted, time: .shortened)) (\(Fmt.age(newest, now: .now)))")
+                    SpokenText("Observed \(newest.formatted(date: .omitted, time: .shortened)) (\(Fmt.age(newest, now: .now)))")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
@@ -216,6 +297,10 @@ private struct StationReadings: View {
                         Text(Fmt.age(l.time, now: .now)).font(.caption).foregroundStyle(.orange)
                     }
                 }
+                // Long form, no codes: "Wave height, 6.2 feet".
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(Speech.reading(l.code, value: l.value, unit: l.unit)
+                    + (newest.map { $0.timeIntervalSince(l.time) > 3600 } == true ? ", \(Speech().updated(l.time, now: .now))" : "")))
                 .font(.callout)
                 .monospacedDigit()
                     }
@@ -241,7 +326,7 @@ struct RatioSection: View {
 
     var body: some View {
         let s = snap.buoy?.seaState ?? SeaState(waveHeightFeet: nil, dominantPeriod: nil)
-        GroupBox("DPD÷WVHT ratio") {
+        HeadedBox("DPD÷WVHT ratio", spoken: "Dominant wave period divided by wave height ratio") {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(s.ratio.map { String(format: "%.2f", $0) } ?? "—")
@@ -253,6 +338,8 @@ struct RatioSection: View {
                     Text(verdict(s)).fontWeight(.semibold).foregroundStyle(s.isRough ? .red : .secondary)
                 }
                 .monospacedDigit()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(Speech().ratio(s)))
                 .tvFocusable()
                 Text("""
                 The ratio compares how far apart waves are in time (dominant period, seconds) with how tall they are \
@@ -295,16 +382,17 @@ struct ForecastSection: View {
     var body: some View {
         let zone = snap.sources?.marineZone
         let f = snap.forecast?.marine
-        GroupBox("Detailed Forecast\(zone.map { " — \($0)" } ?? "")") {
+        HeadedBox("Detailed Forecast\(zone.map { " — \($0)" } ?? "")", spoken: "Detailed forecast") {
             VStack(alignment: .leading, spacing: 8) {
                 if let f {
                     if let u = f.updated {
                         Text("Updated \(u.formatted(date: .abbreviated, time: .shortened))").font(.subheadline).foregroundStyle(.secondary)
+                            .tvFocusable()
                     }
                     ForEach(Array(f.periods.enumerated()), id: \.offset) { _, p in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(p.name).fontWeight(.semibold)
-                            Text(p.text)
+                            SpokenText(p.text)
                         }
                         .tvFocusable()
                     }
@@ -356,6 +444,7 @@ private struct RunUpIndexView: View {
             Text("For reference: 6 ft @ 9 s = 22 · 3 ft @ 20 s = 35 · 6 ft @ 17 s = 42 · 10 ft @ 18 s = 57.")
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
+                .tvFocusable()
             Text("""
             This is our own estimate with no thresholds yet, not an official measure. It never replaces an NWS \
             alert: a low index does not mean the beach is safe.
@@ -392,14 +481,16 @@ private struct RunUpLogView: View {
         let store = SharedStore.shared
         let rows = store.runUpLogRows(for: stationID)
         VStack(alignment: .leading, spacing: 4) {
-            Text("Log").font(.headline).padding(.top, 6)
-            if rows.isEmpty {
-                Text("Nothing saved yet. A row is added after each refresh that brings new buoy readings or a change in NWS alerts.")
+            // The "Log" heading and its summary are one block, so the Apple TV reads them in order.
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Log").font(.headline).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                Text(rows.isEmpty
+                     ? "Nothing saved yet. A row is added after each refresh that brings new buoy readings or a change in NWS alerts."
+                     : "\(rows.count) readings since \(rows.first?["logged_at"] ?? "—") on this device. A row is added after each refresh (app or widget) that brings new buoy readings or a change in NWS alerts.")
                     .foregroundStyle(.secondary)
-                    .tvFocusable()
-            } else {
-                Text("\(rows.count) readings since \(rows.first?["logged_at"] ?? "—") on this device. A row is added after each refresh (app or widget) that brings new buoy readings or a change in NWS alerts.")
-                    .foregroundStyle(.secondary)
+            }
+            .tvFocusable()
+            if !rows.isEmpty {
                 ForEach(Array(rows.suffix(5).reversed().enumerated()), id: \.offset) { _, r in
                     HStack(spacing: 8) {
                         Text(r["logged_at"] ?? "")
