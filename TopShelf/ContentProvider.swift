@@ -30,7 +30,7 @@ final class ContentProvider: TVTopShelfContentProvider {
                 item.setImageURL(url, for: .screenScale2x)
                 status.cards = 1
             }
-            if let open = URL(string: "beachcast://") {
+            if let open = URL(string: "beachandsea://") {
                 item.displayAction = TVTopShelfAction(url: open)
                 item.playAction = TVTopShelfAction(url: open)
             }
@@ -124,7 +124,7 @@ enum TopShelfCard {
 
     static func openURL(_ id: String) -> URL? {
         var c = URLComponents()
-        c.scheme = "beachcast"
+        c.scheme = "beachandsea"
         c.host = "location"
         c.queryItems = [.init(name: "id", value: id)]
         return c.url

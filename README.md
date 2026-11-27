@@ -1,83 +1,411 @@
 # Beach & Sea
 
-Beach & Sea is a free, open-source app to plan your beach and sea activities by viewing available data and warnings from the NOAA related to the nearest shore zone, marine zone, wave buoys and wind stations and display in widgets and apps for Apple devices.
+**Beach & Sea is a free, open-source app** (MIT license) for iPhone, iPad, Mac and Apple TV that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA. It was built for three things: knowing the tide, planning tide-pool visits, and knowing when the sea is rough. **Beach-walking safety comes first.**
 
-The app is **Beach & Sea** on the device. In Xcode the project, scheme and most targets are still named `Sea`. The GitHub repository is `BeachAndSea`.
+Add a location with your current position or a city, state or ZIP code. The app finds the nearest beach, then its tide station, the nearest wave buoy and wind station, the marine and shore forecast zones, and the nearest harbor bar.
 
-Runs on iPhone, iPad and Mac (iOS/iPadOS 17+, macOS 14+) with Home Screen widgets, and on Apple TV (tvOS 18+). Apple TV has no widgets, so it gets a **Top Shelf**: a card for each location when Beach & Sea is in the top row of the Home Screen.
+- [What it shows](#what-it-shows)
+- [Widgets](#widgets)
+- [Beach-safety warnings](#beach-safety-warnings)
+- [Rules the app uses](#rules-the-app-uses)
+- [Your boat](#your-boat)
+- [The app](#the-app)
+- [Apple TV](#apple-tv)
+- [Data sources](#data-sources)
+- [Support](#support)
+- [Privacy](#privacy)
+- [Disclaimers](#disclaimers)
+- [Accessibility](#accessibility)
+- [For developers](#for-developers)
 
-Widgets (extra-large is iPad and Mac only):
+## What it shows
 
-| Widget | Sizes |
+- **Beach widgets:** the tide now and the next highs and lows, the nearest buoy's wave height and period, wind and gusts, beach-safety warnings and the next daylight minus tide.
+- **Sea widgets:** 24 hours of measured waves, wind and weather from the nearest buoys beside the National Weather Service forecast for the next 24 hours, with each topic's own alerts and a check of the conditions against your boat.
+- **The app:** a "Right now" summary, the full text of every active alert, minus tides, a boat guide based on published yacht-capsize research, the marine forecast, every buoy reading, and an experimental sneaker-wave run-up index. It can read the whole page aloud.
+- **Apple TV:** an app with the same information, and Top Shelf cards for each saved location.
+
+Units are feet (tide heights above MLLW, mean lower low water), knots, °F, and hPa for pressure in the widgets.
+
+## Widgets
+
+Every widget is chosen and set to a location the same way: add it, then pick the location with *Edit Widget*. Extra-large sizes are for iPad and Mac only.
+
+| Widget | Gallery name | Sizes | What it shows |
+|---|---|---|---|
+| Beach | Beach | small, medium, large, extra-large | Tide, waves, wind and beach-safety warnings |
+| Sea Waves | Sea Waves | small, medium | Wave graph, wave alerts, your boat check |
+| Sea Wind | Sea Wind | small, medium | Wind graph, wind alerts, gust check for your boat |
+| Sea Weather | Sea Weather | small, medium | Air and sea temperature and pressure; weather alerts |
+| Sea | Sea | large, extra-large | All three graphs, a key and the boat check |
+
+### Beach widget
+
+| Size | Layout at 100% text |
 |---|---|
-| **Beach** | small, medium, large, extra-large |
-| **Sea Waves**, **Sea Wind**, **Sea Weather** | small, medium |
-| **Sea** (all three graphs + boat check) | large, extra-large |
+| Small | Place name and ROUGH badge; tide height and trend with the ratio ("r1.44"); the next four tide times in a column on the left; waves ("6.2 ft / @ 9 s") and wind ("G 22 / 15kt NW") on the right; the most important warning at the bottom. |
+| Medium | Tide height and trend and the next four tide times on the left; the buoy's readings and the ratio on the right, ending with "Air 61° Sea 56°"; the most important warning across the bottom. |
+| Large | A 36-hour tide curve with the next four highs and lows, the buoy panel (wave, swell, wind, pressure and temperature readings) and up to three warnings. |
+| Extra-large | The large layout side by side: tide curve on the left, buoy panel and up to six warnings on the right. |
 
-The Apple TV Top Shelf has a Beach row and a Sea row.
+The ratio is shown in red and bold when the sea is rough, grey otherwise. When there are no warnings, the bottom line shows the next daylight minus tide instead.
 
-**Beach** shows:
+### Sea widgets
 
-- **Tide**: current height (ft, MLLW) and trend, next highs/lows; the large size has a 36-hour curve.
-- **Buoy**: WVHT, DPD, GST plus every other sensor the nearest NDBC stations report, with each reading's age.
-- **ROUGH** badge: `DPD (s) ÷ WVHT (ft) < 2` **or** `WVHT > 8 ft`. This is the BD Outdoors rule of thumb. Wind gusts never trigger it.
-- **Beach-safety warnings**, most important first: Tsunami → Sneaker waves → Beach Hazards → Coastal Flood Warning → High Surf Warning → Hurricane-force/Storm/Gale → High Wind → nearest bar restricted or closed (within 40 nm) → Rip Current → Coastal Flood Advisory → High Surf Advisory → Coastal Flood Watch → Coastal Flood Statement.
-- **Daylight minus tide**: the next time within 3 months the tide is **≤ −2.0 ft while the sun is above the horizon**. It only appears when there are no warnings.
+The graphs show 24 hours measured (solid line, from the buoy's history) and 24 hours of NWS forecast (dashed, whole hours), with a line for "now". Labels are colored to match their lines, wind arrows point downwind every 6 hours, and both axes have fixed widths so stacked graphs line up. The small Weather widget shows air temperature only.
 
-**Sea** graphs 24 hours measured (solid) and 24 hours of NWS forecast (dashed). Sea Waves, Sea Wind and Sea Weather show one graph each; Sea (large and extra-large) shows all three:
+| Graph | Lines | Values beside the graph (medium, two to a row) |
+|---|---|---|
+| Waves | Wave height (WVHT), dominant period (DPD, ○ markers), average period (APD, dotted) | WVHT, DPD, APD, swell, wind waves, sea temperature with its risk note |
+| Wind | Wind speed (WSPD), gusts (GST, ▲ markers), wind speed at 10 m and 20 m above sea level (dotted) | WSPD, GST, direction, wind speed at 10 m and 20 m above sea level |
+| Weather | Air temperature (○ markers), sea temperature, pressure (dotted) | Sea temperature with its risk note, air, dew point, pressure and its 3-hour change |
 
-- **Waves**: WVHT, DPD, APD.
-- **Wind**: WSPD and GST, direction arrows (pointing downwind), and WSPD10M/WSPD20M on medium and up.
-- **Weather**: water and air temperature, pressure.
-- **My boat** check, set once in the app for all locations (typical sizes from a 12 ft dinghy to an 80 ft yacht, or exact length, beam and displacement):
-  - Largest wave ≈ 1.86 × WVHT (the biggest of about 1,000 waves).
-  - Southampton model tests (Claughton & Handley 1984): a breaking wave 30% of a yacht's length capsized some of the boats tested, and 60% capsized all of them. So the widget shows **OK** below 30%, **CAUTION** from 30% and **DANGER** from 60%, by height alone, and "need ≥ N ft" (largest wave ÷ 0.3).
-  - The app's Boat guide adds NDBC steepness (whether breaking is likely), the forecast peak, the IMO following-sea band (MSC.1/Circ.1228: wave length 0.6–2.3 × boat length) and the capsize screening formula (USYRU/SNAME 1985), with links to the sources.
+When there isn't room for every value, the least important are dropped first: dew point, then the wind speed at 10 m and 20 m above sea level.
 
-Website, support and privacy policy: <https://calvingluck.github.io/BeachAndSea/> (published from `docs/`). App Store listing text: `AppStore/metadata.md`. Icons: `python3 Tools/make_icons.py` (needs Pillow).
+**The medium Sea widgets' bottom line** starts with the graph's name, then a status word only when something is dangerous, then that topic's alerts. On the iPhone 15 and larger, alerts can run onto a second line; on smaller phones the rest are counted ("+2"). With no alerts, it shows the topic's forecast instead:
 
-## Setup
+| Widget | Status word | With alerts | With no alerts |
+|---|---|---|---|
+| Waves | CAUTION or DANGER from the boat check (nothing when OK) | `Waves DANGER ▲ Sneaker Waves ⬣ High Surf Warning` | `Waves DANGER need ≥39ft` |
+| Wind | REEF, LOWER SAILS or DANGER from the forecast peak gust, for your boat | `Wind DANGER ⬣ Gale Warning 17:39 ▲ Small Craft Advisory` | `Wind REEF peak G 22 kt 16:39` |
+| Weather | The NWS heat-index category, from 80°F | `Weather ▲ Dense Fog Advisory 13:26` | `Weather next 24 h 54–57°F` |
 
-1. Open `Sea.xcodeproj` in Xcode 16 or later.
-2. Xcode → Settings → Accounts → **+** → Apple ID. A free account works; you'll get a "Personal Team".
-3. For **both** targets (Sea, SeaWidgetExtension): Signing & Capabilities → Team → your Personal Team.
+**Which alerts go on which widget** (a tsunami alert goes on all three):
 
-IDs: the app is `cc.gluck.sea`, the widget is `cc.gluck.sea.widget`, and the App Group is `group.cc.gluck.sea`. The group is set in `Config/*.entitlements` and in `SharedStore.appGroup`. The app and widget share favorites and cached data through this group; without it, the widget can't see your favorites. On macOS 14, the group must be Team-ID-prefixed instead (`ABCDE12345.cc.gluck.sea`); macOS 15+ accepts `group.` IDs.
+| Widget | Alerts |
+|---|---|
+| Waves | Sneaker waves, Beach Hazards, High Surf, Coastal Flood, bar restricted or closed, Rip Current, Hazardous Seas |
+| Wind | Hurricane Force, Storm, Gale, High Wind, Small Craft Advisory, Wind Advisory, Special Marine Warning |
+| Weather | Everything else, for example Dense Fog, Winter Storm, Heat, Freeze, Red Flag, Air Quality, Special Weather Statement, and Special Marine Warning |
 
-With a free account, apps on iPhone stop launching after 7 days. Reconnect the phone and press Run again to renew.
-4. Run the **Sea** scheme on an iPhone, an iPad or "My Mac". Add a location (GPS, or city/state/ZIP), then add any of the Beach & Sea widgets and pick the location via *Edit Widget*.
+**Heat index** (Weather widget). The word comes from the NWS heat-index categories ([weather.gov/ama/heatindex](https://www.weather.gov/ama/heatindex)), using the higher of the buoy's current heat index (from air temperature and dew point) and the NWS forecast heat index for the next 24 hours. Values are for shade; direct sun can add up to 15°F, which the widget does not add.
 
-## Layout
+| Heat index | Word | NWS: effect with prolonged exposure or activity |
+|---|---|---|
+| under 80°F | none | — |
+| 80–89°F | CAUTION | Fatigue possible |
+| 90–102°F | EXTREME CAUTION | Heat stroke, heat cramps or heat exhaustion possible |
+| 103–124°F | DANGER | Heat cramps or exhaustion likely; heat stroke possible |
+| 125°F and up | EXTREME DANGER | Heat stroke highly likely |
 
-```
-Sea/                    App: favorites, location search, previews, source overrides
-SeaWidget/              Widget extension (iPhone, iPad, Mac): App Intent location picker, timeline provider
-TopShelf/               Apple TV Top Shelf extension: renders the extra-large layout as a card per location
-Config/                 Entitlements (per platform) and widget Info.plist
-Packages/TideKit/
-  Sources/TideKit/      Data layer (no UI): API clients, parsers, rules
-  Sources/TideUI/       SwiftUI views for the three widget sizes (shared with the app)
-  Tests/
-```
+**Sea-temperature risk.** The sea temperature carries a short note about the risk to someone who ends up in the water without a survival suit. It is a note, never a warning word: seas in the north are around 48–56°F all year, so a word would show every day and stop being noticed. The levels are our reading of the NWS cold-water page (gasping can start in water as warm as 77°F; cold shock at 50–60°F can be as dangerous as at 35°F) and the survival times in NOAA's U.S. Coast Pilot 7. The NWS has no official levels for sea temperature.
+
+| Sea temperature | Note on the widget | Spoken |
+|---|---|---|
+| 77°F and up | none | "Sea temperature 78 degrees" |
+| 70–76°F | gasp risk | "…, risk of gasping if you fall in" |
+| 60–69°F | cold water | "…, cold water: risk of cold shock" |
+| 50–59°F | cold shock | "…, cold shock: swimming impossible within minutes" |
+| under 50°F | severe cold shock | "…, severe cold shock: swimming impossible within minutes" |
+
+How widgets handle larger text sizes is described under [Larger text in widgets](#larger-text-in-widgets) in the Accessibility section.
+
+## Beach-safety warnings
+
+Widgets show warnings in this order, most important first. The app shows and reads every active alert, including the ones the widgets leave out.
+
+| # | Warning | Shape |
+|---|---|---|
+| 1 | Tsunami Warning, Advisory, Watch | ⬣ ▲ ■ by type |
+| 2 | Sneaker waves (found in the text of Beach Hazards Statements and other alerts; there is no "Sneaker Wave" alert type) | red ▲ |
+| 3 | Beach Hazards Statement | ■ |
+| 4 | Coastal Flood Warning, High Surf Warning | ⬣ |
+| 5 | Hurricane Force Wind, Storm, Gale and High Wind Warnings | ⬣ |
+| 6 | Harbor bar restricted or closed (bars within 40 nm, report under 24 hours old) | ⬣ closed, ▲ restricted |
+| 7 | Rip Current Statement | ■ |
+| 8 | Then advisories (Coastal Flood, High Surf), watches and statements | ▲ / ■ |
+
+Small Craft Advisory, Hazardous Seas and every other alert type (including county and fire-weather-zone alerts) appear in the app and the spoken summaries, and Small Craft Advisory and Hazardous Seas also on the Sea widgets, but not on the Beach widget.
+
+## Rules the app uses
+
+| Rule | Definition | Notes |
+|---|---|---|
+| ROUGH | Dominant period (s) ÷ wave height (ft) **under 2**, or wave height **over 8 ft** | A boater's rule of thumb (BD Outdoors). It measures risk to boats, not to people on the beach. Wind gusts never trigger it. |
+| DPD÷WVHT ratio | Dominant period ÷ wave height | Low is rough. Sneaker waves come from the opposite condition (long-period swell, a high ratio), so a "good" ratio does not mean the beach is safe. |
+| Daylight minus tide | A low tide of **−2.0 ft or lower while the sun is above the horizon**, searching 3 months ahead | For tide-pool planning. Shown when there are no warnings, and always in the app. |
+| Old data | Readings **3 hours or more** old | Dimmed on widgets and said in words when spoken. Opening a location with old data announces it once. |
+| Sneaker-wave run-up index | Period × √height, for the swell (from the swell buoy) and the whole sea | **Experimental and not official.** It rises with long-period swell, when sneaker waves happen. It has no thresholds yet and never replaces an NWS alert. Each refresh is logged on the device for comparison with NWS alerts over the 2026–27 winter. |
+
+## Your boat
+
+Set your boat once, in Add Location or in the Boat guide's "Change…"; it applies to every location and every widget. Choose a typical size or enter exact figures (editing any figure switches to Custom). It is stored on the device only.
+
+| Preset | Length | Beam | Displacement |
+|---|---|---|---|
+| Dinghy / kayak | 12 ft | 4.5 ft | 250 lb |
+| Daysailer | 20 ft | 7 ft | 2,000 lb |
+| Cruiser | 30 ft | 10 ft | 9,000 lb |
+| Bluewater cruiser | 45 ft | 13.5 ft | 28,000 lb |
+| Large sailing yacht | 80 ft | 19 ft | 110,000 lb |
+
+**Wave check** (Waves widgets and the Boat guide). The largest wave is about 1.86 × the significant wave height (WVHT): the biggest of roughly 1,000 waves, 2–3 hours at sea. In model tests at Southampton University after the 1979 Fastnet race (Claughton & Handley 1984), a breaking wave 30% of a yacht's length capsized some of the boats tested, and one 60% of the length capsized all of them.
+
+| Largest wave as a share of your boat's length | Status |
+|---|---|
+| under 30% | OK |
+| 30% to 59% | CAUTION |
+| 60% and over | DANGER |
+
+"need ≥ N ft" is the boat length at which the largest wave is 30%. The widgets use height alone, because waves can break near shore whatever the offshore buoy says. The app's Boat guide adds NDBC's wave steepness (whether breaking is likely), the forecast peak over 24 hours, the IMO following-sea band (MSC.1/Circ.1228: wave length 0.6–2.3 × boat length, wave length = 5.12 × period² ft) and the capsize screening value (beam ÷ (displacement ÷ 64)^⅓, 2.0 or less for offshore; US Sailing/SNAME 1985), with links to the sources.
+
+**Gust check** (Wind widgets). It is meant to help sailors decide, before setting out, how much sail to carry when the strongest forecast gust arrives:
+
+| Word | Meaning | Sails |
+|---|---|---|
+| REEF | The gusts would overpower the boat under full sail. | Reef the mainsail (lower it partway and tie it down to make it smaller) and roll in part of the headsail (jib or genoa). |
+| LOWER SAILS | The gusts are too strong even for a reefed mainsail. | Take the mainsail down and use only a small storm jib or a scrap of headsail, or motor. |
+| DANGER | Gale force for a boat of this size. | Stay in port. If already out, head for shelter. |
+
+There is no capsize research for wind like the Southampton tests for waves, so these are seamanship rules of thumb, anchored on a 30 ft cruiser reefing at about 18 kt, lowering sail at 27 kt and staying in port at gale force, 34 kt. Heeling force grows with gust² × length³ and stability with length⁴, so each limit scales with √(length ÷ 30); custom boats use the same formula. The word uses the forecast's highest gust in the next 24 hours.
+
+| Boat | REEF from | LOWER SAILS from | DANGER from |
+|---|---|---|---|
+| Dinghy / kayak 12 ft | 11 kt | 17 kt | 22 kt |
+| Daysailer 20 ft | 15 kt | 22 kt | 28 kt |
+| Cruiser 30 ft | 18 kt | 27 kt | 34 kt |
+| Bluewater cruiser 45 ft | 22 kt | 33 kt | 42 kt |
+| Large sailing yacht 80 ft | 29 kt | 44 kt | 56 kt |
+
+These are rules of thumb from research on sailing yachts, not a safety rating. Seamanship, boat design, crew and the bar report matter more.
+
+## The app
+
+Each location's page reads top to bottom, everyday information first and technical detail last:
+
+| # | Section | What it shows | Read aloud |
+|---|---|---|---|
+| 1 | Right now | Alert names, then one line each for seas, sea temperature, tide and wind | Yes |
+| 2 | Widget previews | Every widget, as it looks on this device | No (repeats Right now) |
+| 3 | Active alerts | The full NWS text of every alert, verbatim, and the bar report | Yes |
+| 4 | Daylight minus tides | The next ones, or "None before …" | Yes |
+| 5 | Boat guide | Your boat's status and the research behind it | Yes |
+| 6 | Detailed forecast | The marine zone's NWS forecast, verbatim | Yes |
+| 7 | Buoy readings | Every reading from the wave buoy, wind station and swell buoy | Yes |
+| 8 | Ratio and run-up index | Both experimental measures, with explanations | Yes |
+| 9 | Data sources | The stations, zones and bar used, with links | Yes |
+| 10 | Override sources | Choose a different tide station, buoy or zone | No |
+
+**Right now** example:
+
+| | |
+|---|---|
+| Seas | **ROUGH** 6.2 ft every 9 s |
+| Sea | 56°F · cold shock |
+| Tide | 5.9 ft falling · low 18:15, 2.8 ft |
+| Wind | NW 15 kt, gusts 22 |
+
+**NOAA's text is shown verbatim.** Alert, statement and forecast text and NDBC's field names are exactly as published; only formatting and color are changed.
+
+**Read aloud.** The speaker button beside Refresh reads the page in the order above, using the voice and speed from Settings › Accessibility › Spoken Content. The part being read is outlined and the page scrolls with it, through long alerts too. A floating **Pause** button appears (it becomes **Resume**), with **■** to stop; stop whenever you've heard enough. On Apple TV, the remote's Play/Pause button starts and pauses it. The buttons are hidden while VoiceOver is on.
+
+**New-alert sound and vibration.** While the app is open, a refresh that finds an alert you haven't been told about gives this feedback once per alert and location (on by default; switch it off in About & Disclaimers):
+
+| What happens | iPhone and iPad | Mac | Apple TV |
+|---|---|---|---|
+| New red alert (tsunami, sneaker waves, any Warning) or bar **closed** | Strong vibration and an alert sound | Alert sound | Nothing |
+| New advisory, watch or statement, or bar **restricted** | One light vibration | Nothing | Nothing |
+
+Silent mode is respected, and VoiceOver announces each new alert ("New alert: Gale Warning, from 17:00 until tomorrow at 11:00").
+
+The **DPD÷WVHT ratio** and **sneaker-wave run-up index** sections are marked "EXPERIMENTAL AND NOT OFFICIAL! Please share feedback." — feedback is welcome through [Support](#support).
+
+## Apple TV
+
+The Apple TV app has every section of the location page, with the widget previews at the bottom as Top Shelf cards. Each block can be selected with the remote, and VoiceOver reads each block in order. The **Top Shelf** row (when Beach & Sea is in the top row of the Home Screen) shows each location's Beach card and Sea card side by side ("Southbeach · Beach", "Southbeach · Sea"); select one to open that location. The Apple TV redraws the row when it chooses; highlighting Beach & Sea in the top row for a few seconds prompts it.
 
 ## Data sources
 
+All data is public and comes from NOAA:
+
+- **Tide predictions:** NOAA Center for Operational Oceanographic Products and Services (CO-OPS), [tidesandcurrents.noaa.gov](https://tidesandcurrents.noaa.gov)
+- **Buoys and coastal stations:** NOAA National Data Buoy Center (NDBC), [ndbc.noaa.gov](https://www.ndbc.noaa.gov)
+- **Alerts, forecast zones and forecasts:** NOAA National Weather Service, [weather.gov](https://www.weather.gov)
+- **Bar reports:** NWS Portland and the US Coast Guard, [weather.gov/pqr/allbars](https://www.weather.gov/pqr/allbars)
+
 | What | Source | Refresh |
 |---|---|---|
-| Tide predictions | NOAA CO-OPS `api.tidesandcurrents.noaa.gov` (hi/lo; 6-minute for reference stations, cosine-interpolated hi/lo for subordinate stations) | 12 h |
-| Buoys | NDBC `realtime2/{id}.txt` + `.spec` (swell/wind-wave split) + `derived2/{id}.dmv` (WSPD10, WSPD20); 48 h kept for graphs | 30 min |
-| Sea forecast | NWS grid forecast `api.weather.gov/gridpoints/…` at the wave buoy's position: wave height and period, wind, gusts, direction, air temperature (no APD, pressure or water temperature forecast) | 1 h |
-| Nearest buoys | NDBC `activestations.xml`. The wave buoy is the nearest one with WVHT+DPD in the last 6 h; the wind station is the nearest with WSPD/GST. | daily |
-| Alerts | NWS `api.weather.gov/alerts/active` for the marine zone **and** the shore zone (beach alerts are issued for land zones). The app, but not the widgets, also shows county and fire-zone alerts | 30 min |
-| Bar status | `weather.gov/source/pqr/barcams/AllBars.xml` (behind weather.gov/pqr/allbars). It covers WA to central CA only, and NWS says it may go away. | 30 min |
+| Tide predictions | CO-OPS (6-minute for reference stations; high and low only, cosine-interpolated, for subordinate stations) | 12 h |
+| Buoys | NDBC real-time readings, spectral data (swell and wind waves) and derived wind speed at 10 m and 20 m above sea level; 48 hours kept for graphs | 30 min |
+| Sea forecast | NWS grid forecast at the wave buoy's position: wave height and period, wind, gusts, direction, air temperature, heat index | 1 h |
+| Nearest stations | NDBC active stations: the wave buoy is the nearest with wave height and period in the last 6 hours; the wind station the nearest with wind and gusts | 24 h |
+| Alerts | NWS active alerts for the marine zone and the shore zone (beach alerts are issued for land zones); the app also checks county and fire-weather zones | 30 min |
+| Marine forecast text | NWS zone forecast | 30 min |
+| Bar status | NWS Portland bar report (Washington to central California; NWS says it may go away) | 30 min |
 
-Every source can be overridden per station in the app (wave buoy, wind station, marine zone, shore zone).
+The tide station is the nearest one, but each mile a station sits inland (up a river, where tides run late and small) counts as three more, to prioritize tide stations near the open ocean. Every source can be overridden per location in the app.
 
-## Tests
+## Support
+
+- Email: [BeachAndSea@gluck.cc](mailto:BeachAndSea@gluck.cc)
+- Report a problem or suggest a feature: [GitHub issues](https://github.com/calvingluck/BeachAndSea/issues)
+- Source code (MIT license): [github.com/calvingluck/BeachAndSea](https://github.com/calvingluck/BeachAndSea)
+
+## Privacy
+
+Beach & Sea collects nothing: no account, tracking, ads or analytics. Your locations and boat stay on your device. Read the [privacy policy](https://calvingluck.github.io/BeachAndSea/privacy.html).
+
+## Disclaimers
+
+- **Not official.** Beach & Sea is not affiliated with or endorsed by NOAA or the National Weather Service. It shows their public data; it is not a source of official warnings.
+- **Not for navigation.** Tide times and heights are predictions. Conditions at your beach can differ from the nearest buoy, tide station or forecast point.
+- **Data can be late, missing or wrong.** Buoy readings get only automated checks before they are published, and stations go offline.
+- **Always check official sources.** Read the National Weather Service's alerts, obey beach signs and lifeguards, and check Coast Guard bar reports before crossing a bar. Never turn your back on the ocean.
+- **Rules of thumb.** The DPD÷WVHT ratio, the run-up index, the boat guide, the gust words and the sea-temperature notes are rules of thumb from published research, not safety ratings.
+- **US coasts only.**
+- **No warranty.** The app is provided as is, without warranty of any kind. Use it at your own risk.
+
+## Accessibility
+
+Accessibility was built in before porting to other platforms, because a port copies the gaps. Every spoken word comes from one shared source (`Speech` in TideKit), so VoiceOver, read aloud and, later, Siri, CarPlay and Android say exactly the same thing, and tests check it word for word.
+
+### Spoken text
+
+| Decision | Example |
+|---|---|
+| Safety first | Warnings and the bar, then seas, wind, tide, data age |
+| Every alert is read, never "and 2 more" | Including alerts the widgets leave out, so drivers and VoiceOver users never have to open the app |
+| No acronyms; units in words | "Wave height, 6.2 feet", not "WVHT 6.2 ft" |
+| A range says its unit once | "rose from 4.6 to 6.2 feet" |
+| Exact times that follow the 12/24-hour setting | "at 18:05" or "at 6:05 PM" |
+| Alert titles in plain words | "Sneaker waves, from a Beach Hazards Statement, until …" |
+| The ratio in full | "Dominant wave period divided by wave height ratio, 1.44, rough" |
+| Old data in words | "Buoy readings are 4 hours old and may be out of date" |
+
+Two lengths are used: **full** (read aloud and VoiceOver in the app) and **brief** (widgets, and later Siri and drivers), which leaves out the second tide event, the minus tide and the age of fresh data.
+
+Abbreviations that speech engines misread are spelled out for listening only; the screen still shows NOAA's text exactly:
+
+| On screen | Spoken |
+|---|---|
+| kt, KT, 15kt | knots |
+| nm, NM, 20NM | nautical miles |
+| 51m ago, 3h ago | 51 minutes ago, 3 hours ago |
+| WSW, NW, N … | west-southwest, northwest, north … |
+| 13s, 9 s | 13 seconds |
+| 250°T | 250 degrees true |
+| hPa | hectopascals |
+
+### VoiceOver
+
+| Where | Behavior |
+|---|---|
+| Each widget | One VoiceOver stop. Beach: the brief summary. Each Sea widget: its own topic, its alerts first, then its status sentence (for example "For your 30 ft cruiser: danger, gusts up to 40 knots at 18:00" or "Heat index: extreme caution, up to 96 degrees at 15:00"). |
+| Charts | Audio Graphs: the tide curve and the Sea graphs can be heard as tones |
+| App sections | Each section title is a heading, so the rotor can jump between them |
+| Right now | One stop per line, using the sentences above |
+| New alerts | Announced once while the app is open |
+| Apple TV | Every block, heading and label is selectable so VoiceOver reads it in order |
+
+### Color is never the only signal
+
+| Meaning | Shape or words as well as color |
+|---|---|
+| Warning | Red octagon ⬣ with a dark outline and white glyph |
+| Advisory | Orange triangle ▲ |
+| Watch or statement | Blue square ■ with "i" (a square, not a circle, so it can't be confused with the octagon) |
+| Sneaker waves | Red triangle |
+| Bar | Octagon when closed, triangle when restricted |
+| High and low tide | ▲ and ▼, in tide lists and on the chart |
+| Minus-tide line | Labeled "−2 ft" |
+| Graph lines | ○ markers for DPD and air, ▲ for gusts; dotted APD, wind speed at 10 m and 20 m above sea level, and pressure; dashed forecast; a key on the large Sea widgets |
+| Small-widget warnings | The type is in the words ("GALE WARNING", "RIP CURRENT STMT") |
+| ROUGH, boat status, severity | Marked for tinted and clear Home Screens and StandBy |
+
+Every shape has a dark outline so it survives red color filters, and light mode uses darker secondary text and a deeper teal for reading in sunlight.
+
+### Text size
+
+- The app has no text-size limit. At accessibility sizes, labels move above their values, names and times wrap instead of squeezing, and the "Right now" ROUGH badge sits above its numbers.
+- Widgets are capped so text still fits: small widgets at the largest standard size, medium and larger at Accessibility 2. Within that, they shrink or page as described below.
+- Widget previews in the app are drawn at the device's real widget sizes.
+
+### Larger text in widgets
+
+Widgets have a fixed size, so larger text can't simply make them taller. At the default size everything fits on one page, shrinking slightly on small phones if needed. Above the default, a widget that runs out of room splits into pages instead of hiding anything: tap the page number ("1/2") in the bottom-right corner to see the next page. Warnings always come first, and widgets go back to page 1 after 10 minutes.
+
+| Text size | Small and medium Beach | Large and extra-large Beach | Sea widgets |
+|---|---|---|---|
+| Default (100%) | One page. On narrow phones (iPhone SE) the whole layout is drawn up to 18% smaller rather than paging. | One page | One page |
+| One and two sizes larger (about 110–120%) | Page 1: tide and warnings. Page 2: the later tide times, waves and wind (small) or Air and Sea (medium). Warning names switch to mixed case, which is narrower. | One page at 110%. At 120%: page 1 tide chart, tide times and warnings; page 2 the buoy readings. The iPad mini's shorter widget uses two pages from 110% rather than squash the chart. | Small and medium: one page. Large: large-text pages from 120%. |
+| Largest standard size (about 135%) | Large-text pages: one or two warnings per page, then tide, seas and wind on pages of their own | Two pages, as at 120% | Large-text pages: each graph's values, then its chart |
+| Accessibility sizes | Large-text pages, capped as described above | Large-text pages | Large-text pages |
+
+On large-text pages, a warning already in effect shows no time; one starting later shows its start time today, or its start day.
+
+### Other
+
+| Feature | Decision |
+|---|---|
+| Voice Control | Buttons answer to their names and common alternatives: "Next page" or "More" (widget page number), "Reload" or "Update" (Refresh), "Add" (Add Location), "About", "Info" or "Disclaimers", "Change boat" or "Boat settings", "Apply overrides" or "Save", "Read aloud" |
+| Read aloud | For listeners who don't use VoiceOver; hidden while VoiceOver is on |
+| Sound and vibration | Distinct patterns for red alerts and bar closures versus advisories (see [The app](#the-app)) |
+| Bold Text | Tested on the largest text size; layouts hold |
+
+## For developers
+
+The app is **Beach & Sea** on the device. In Xcode the project, scheme and most targets are named `Sea`; the Apple TV Top Shelf target is `BeachAndSeaTopShelf`, and the Top Shelf opens locations with `beachandsea://location?id=…` links. The GitHub repository is `BeachAndSea`.
+
+Requirements: iOS and iPadOS 17+, macOS 14+, tvOS 18+. Xcode 16 or later.
+
+### Setup
+
+1. Open `Sea.xcodeproj` in Xcode.
+2. Xcode → Settings → Accounts → **+** → Apple ID. A free account works; you'll get a "Personal Team".
+3. For each target (Sea, SeaWidgetExtension, BeachAndSeaTopShelf): Signing & Capabilities → Team → your team.
+4. Run the **Sea** scheme on an iPhone, an iPad, "My Mac" or an Apple TV. Add a location, then add the widgets and pick the location with *Edit Widget*.
+
+IDs: the app is `cc.gluck.sea`, the widget `cc.gluck.sea.widget`, the Top Shelf `cc.gluck.sea.topshelf`, and the App Group `group.cc.gluck.sea`. The group is set in `Config/*.entitlements` and `SharedStore.appGroup`; the app, widgets and Top Shelf share locations and cached data through it. On macOS 14 the group must be Team-ID-prefixed (`ABCDE12345.cc.gluck.sea`); macOS 15+ accepts `group.` IDs. With a free account, apps on iPhone stop launching after 7 days; run again to renew.
+
+### Layout
+
+```
+Sea/                    App: locations, Right now, sections, read aloud, alert feedback, boat guide, overrides
+SeaWidget/              Widget extension: 5 widget kinds, timeline provider, location and next-page intents
+TopShelf/               Apple TV Top Shelf extension: a Beach and a Sea card per location
+Config/                 Entitlements (per platform) and Info.plists
+Packages/TideKit/
+  Sources/TideKit/      Data and rules, no UI: API clients, parsers, Speech (all spoken text), Topics,
+                        warnings, boat math, shared store
+  Sources/TideUI/       SwiftUI views shared by the widgets, the app previews and the Top Shelf
+  Tests/                Offline tests (spoken text word for word), render tests and mockups
+docs/ (being retired)   The website now publishes this README; privacy.md is at the root
+AppStore/metadata.md    App Store listing text
+Tools/                  make_coast.py (needs shapely), make_icons.py (needs Pillow)
+.claude/skills/         The /accessibility skill: process and lessons learned
+```
+
+### Data endpoints
+
+| What | Endpoint |
+|---|---|
+| Tides | `api.tidesandcurrents.noaa.gov/api/prod/datagetter` (retries once on a spurious "No Predictions data") |
+| Buoys | NDBC `realtime2/{id}.txt`, `realtime2/{id}.spec`, `data/derived2/{id}.dmv`, `activestations.xml` (`MM` means missing) |
+| Forecast grid | `api.weather.gov/points/{lat},{lon}` → `forecastGridData`; `validTime` is an ISO start plus a duration |
+| Alerts | `api.weather.gov/alerts/active` by zone |
+| Bars | `weather.gov/source/pqr/barcams/AllBars.xml` (coordinates are hand-entered in `Bar.all`) |
+
+NWS asks for a User-Agent with the app name and a contact; it is set in `HTTPClient.defaultUserAgent`. NOAA data is public domain; NOAA and NWS logos are trademarks and are not used.
+
+### Tests
 
 ```sh
 cd Packages/TideKit
-swift test                                   # offline, uses recorded fixtures
-LIVE=1 swift test --filter LiveTests         # hits the real services
-RENDER_DIR=/tmp/render swift test --filter RenderTests   # PNGs of each widget size
+swift test                                              # offline tests
+LIVE=1 swift test --filter LiveTests                    # the real services
+RENDER_DIR=/tmp/render swift test --filter RenderTests  # PNGs of every widget size (macOS ignores text size)
+TEST_RUNNER_RENDER_DIR=/tmp/render xcodebuild test -scheme TideKit-Package \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:TideUITests   # with Dynamic Type
 ```
+
+Debug builds accept launch options for simulator testing: `-seedLocation <lat> <lon> <name>` adds and opens a location, `-scrollTo <0…1>` opens the page part way down, `-openBoatEditor` opens the boat dialog, and `-readAloud` starts reading.
+
+### Notes
+
+- Raise `CURRENT_PROJECT_VERSION` whenever widget kinds or names change: the macOS widget gallery caches descriptions per build number.
+- `BeachWarning.Kind` raw values are saved in cached data; never change one. Order comes from declaration order.
+- Formatted times contain a narrow no-break space before AM/PM; `Speech` replaces it with a plain space so spoken text matches everywhere.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

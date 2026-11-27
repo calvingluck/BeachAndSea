@@ -120,16 +120,39 @@ struct Paragraphs: View {
     }
 }
 
+/// The user's notice on experimental figures (session 6).
+struct ExperimentalNote: View {
+    static let text = "EXPERIMENTAL AND NOT OFFICIAL! Please share feedback."
+
+    var body: some View {
+        #if os(tvOS)
+        // Apple TV has no web browser.
+        let text = Text(Self.text)
+        #else
+        // "Please share feedback." opens the website's Support section.
+        let text = Text((try? AttributedString(markdown: "EXPERIMENTAL AND NOT OFFICIAL! [Please share feedback.](\(AppLinks.support.absoluteString))")) ?? AttributedString(Self.text))
+        #endif
+        Label { text } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+            .font(.callout.weight(.bold))
+            .foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
+            .tvFocusable()
+    }
+}
+
 /// A titled section box whose title is a VoiceOver heading, so the rotor can jump between sections.
 /// `spoken` replaces a title with symbols or codes ("DPD÷WVHT ratio" → "Dominant wave period divided by wave height ratio").
 struct HeadedBox<Content: View>: View {
     let title: String
     var spoken: String?
+    /// Shown above the title, e.g. the experimental notice.
+    var experimental = false
     let content: Content
 
-    init(_ title: String, spoken: String? = nil, @ViewBuilder content: () -> Content) {
+    init(_ title: String, spoken: String? = nil, experimental: Bool = false, @ViewBuilder content: () -> Content) {
         self.title = title
         self.spoken = spoken
+        self.experimental = experimental
         self.content = content()
     }
 
@@ -142,6 +165,7 @@ struct HeadedBox<Content: View>: View {
     var body: some View {
         #if os(tvOS)
         VStack(alignment: .leading, spacing: 12) {
+            if experimental { ExperimentalNote() }
             // Selectable, so VoiceOver on the Apple TV stops on it and reads it as a heading.
             heading.font(.headline).foregroundStyle(.secondary).tvFocusable()
             content
@@ -150,7 +174,16 @@ struct HeadedBox<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 20).fill(Color.white.opacity(0.06)))
         #else
-        GroupBox { content } label: { heading }
+        GroupBox { content } label: {
+            if experimental {
+                VStack(alignment: .leading, spacing: 6) {
+                    ExperimentalNote()
+                    heading
+                }
+            } else {
+                heading
+            }
+        }
         #endif
     }
 }

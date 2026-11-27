@@ -172,43 +172,13 @@ struct BoatGuideSection: View {
             }
             .tvFocusable()
         }
-        Text(String(format: """
-            Largest wave ≈ %.1f ft: about 1.86 × the significant wave height (WVHT %.1f ft), which is \
-            the biggest of roughly 1,000 waves, 2–3 hours at sea.
-            """, g.largestWaveFeet, g.waveHeightFeet))
-            .tvFocusable()
-        Text(String(format: """
-            In model tests at Southampton University after the 1979 Fastnet race, a breaking wave 30%% of a \
-            yacht's length (trough to crest) capsized some of the boats tested, and one 60%% of the length \
-            capsized all of them. If waves this size break: boats under %.0f ft are at risk; boats under \
-            %.0f ft would be overwhelmed.
-            """, g.minimumLengthFeet, g.overwhelmedLengthFeet))
-            .tvFocusable()
+        Text(BoatText.largestWave(g)).tvFocusable()
+        Text(BoatText.capsizeTests(g)).tvFocusable()
         steepness(g).tvFocusable()
-        if let peak = snap.display(at: .now).forecastPeak {
-            let f = BoatGuide(waveHeightFeet: peak.value)
-            Text(String(format: "Forecast peak in the next 24 h: WVHT %.1f ft at %@ → boats under %.0f ft at risk if breaking%@.",
-                        peak.value, Fmt.dayTime(peak.time, relativeTo: .now), f.minimumLengthFeet,
-                        boat.map { " (\(f.status(for: $0).label) for your boat)" } ?? ""))
-                .tvFocusable()
-        }
-        if let band = g.followingSeaBoatLengths, let L = g.bandWaveLengthFeet, let T = g.bandPeriod {
-            Text(String(format: """
-                Following seas: %@ %.0f s apart are about %.0f ft long (5.12 × period²). The IMO warns that ships \
-                can lose much of their stability riding a crest when the wave length is 0.6–2.3 × the ship's length: \
-                here, boats %.0f–%.0f ft long%@.
-                """, g.bandPeriodIsWindWaves ? "wind waves" : "waves", T, L, band.lowerBound, band.upperBound,
-                        boat.map { g.inFollowingSeaBand($0) ? ", which includes your boat" : ", not your boat" } ?? ""))
-                .tvFocusable()
-        }
-        if let csf = boat?.capsizeScreening {
-            Text(String(format: """
-                Capsize screening value %.2f: beam ÷ (displacement ÷ 64)^⅓, from the US Sailing/SNAME \
-                "Safety from Capsizing" study (1985). 2.0 or less is the usual guideline for going offshore. \
-                It ignores hull shape and ballast, so treat it as a rough screen only.
-                """, csf))
-                .foregroundStyle(.secondary)
-                .tvFocusable()
+        if let peak = BoatText.forecastPeak(snap, boat: boat) { Text(peak).tvFocusable() }
+        if let following = BoatText.followingSeas(g, boat: boat) { Text(following).tvFocusable() }
+        if let csf = BoatText.capsizeScreening(boat) {
+            Text(csf).foregroundStyle(.secondary).tvFocusable()
         }
     }
 
@@ -228,11 +198,7 @@ struct BoatGuideSection: View {
     }
 
     private var caveat: some View {
-        Text("""
-            These are rules of thumb from research on sailing yachts, not a safety rating. Seamanship, boat design, \
-            crew and the bar report matter more. The widgets rate your boat by wave height alone (OK under 30%, \
-            CAUTION from 30%, DANGER from 60%), because waves can break near shore whatever the offshore buoy says.
-            """)
+        Text(BoatText.caveat)
             .font(.caption)
             .foregroundStyle(.secondary)
             .tvFocusable()
@@ -265,4 +231,72 @@ private struct BoatOptionLabel: View {
     }
 }
 #endif
+
+/// The boat guide's sentences, shown on the page and read aloud word for word.
+enum BoatText {
+    static func status(_ g: BoatGuide, boat: Boat) -> String {
+        String(format: "%@. Largest wave ≈ %.0f%% of your boat's length", g.status(for: boat).label, g.fraction(of: boat) * 100)
+    }
+
+    static func largestWave(_ g: BoatGuide) -> String {
+        String(format: """
+            Largest wave ≈ %.1f ft: about 1.86 × the significant wave height (WVHT %.1f ft), which is \
+            the biggest of roughly 1,000 waves, 2–3 hours at sea.
+            """, g.largestWaveFeet, g.waveHeightFeet)
+    }
+
+    static func capsizeTests(_ g: BoatGuide) -> String {
+        String(format: """
+            In model tests at Southampton University after the 1979 Fastnet race, a breaking wave 30%% of a \
+            yacht's length (trough to crest) capsized some of the boats tested, and one 60%% of the length \
+            capsized all of them. If waves this size break: boats under %.0f ft are at risk; boats under \
+            %.0f ft would be overwhelmed.
+            """, g.minimumLengthFeet, g.overwhelmedLengthFeet)
+    }
+
+    /// Plain text of the steepness note (the page colors parts of it).
+    static func steepness(_ g: BoatGuide) -> String {
+        guard let s = g.steepness else {
+            return "This buoy doesn't report wave steepness, so it can't say whether waves are breaking offshore."
+        }
+        let label = s.replacingOccurrences(of: "_", with: " ")
+        if g.breakingLikely == true {
+            return "NDBC steepness: \(label). Breaking waves are likely; the capsize figures above apply. Take breaking seas end-on, not abeam: the US Naval Academy tests found capsizes happen when a boat is caught in the curl of the wave."
+        }
+        return "NDBC steepness: \(label). Offshore waves are mostly not breaking, which the capsize figures assume. Near bars, shoals and the beach, waves of this size will still break."
+    }
+
+    static func forecastPeak(_ snap: StationSnapshot, boat: Boat?) -> String? {
+        guard let peak = snap.display(at: .now).forecastPeak else { return nil }
+        let f = BoatGuide(waveHeightFeet: peak.value)
+        return String(format: "Forecast peak in the next 24 h: WVHT %.1f ft at %@ → boats under %.0f ft at risk if breaking%@.",
+                      peak.value, Fmt.dayTime(peak.time, relativeTo: .now), f.minimumLengthFeet,
+                      boat.map { " (\(f.status(for: $0).label) for your boat)" } ?? "")
+    }
+
+    static func followingSeas(_ g: BoatGuide, boat: Boat?) -> String? {
+        guard let band = g.followingSeaBoatLengths, let L = g.bandWaveLengthFeet, let T = g.bandPeriod else { return nil }
+        return String(format: """
+            Following seas: %@ %.0f s apart are about %.0f ft long (5.12 × period²). The IMO warns that ships \
+            can lose much of their stability riding a crest when the wave length is 0.6–2.3 × the ship's length: \
+            here, boats %.0f–%.0f ft long%@.
+            """, g.bandPeriodIsWindWaves ? "wind waves" : "waves", T, L, band.lowerBound, band.upperBound,
+                      boat.map { g.inFollowingSeaBand($0) ? ", which includes your boat" : ", not your boat" } ?? "")
+    }
+
+    static func capsizeScreening(_ boat: Boat?) -> String? {
+        guard let csf = boat?.capsizeScreening else { return nil }
+        return String(format: """
+            Capsize screening value %.2f: beam ÷ (displacement ÷ 64)^⅓, from the US Sailing/SNAME \
+            "Safety from Capsizing" study (1985). 2.0 or less is the usual guideline for going offshore. \
+            It ignores hull shape and ballast, so treat it as a rough screen only.
+            """, csf)
+    }
+
+    static let caveat = """
+        These are rules of thumb from research on sailing yachts, not a safety rating. Seamanship, boat design, \
+        crew and the bar report matter more. The widgets rate your boat by wave height alone (OK under 30%, \
+        CAUTION from 30%, DANGER from 60%), because waves can break near shore whatever the offshore buoy says.
+        """
+}
 

@@ -14,7 +14,7 @@ public struct SharedStore: Sendable {
         if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) {
             #if os(tvOS)
             // tvOS only lets apps write files in Caches (which it may empty when space is short).
-            directory = url.appendingPathComponent("Library/Caches/BeachCast", isDirectory: true)
+            directory = url.appendingPathComponent("Library/Caches/BeachAndSea", isDirectory: true)
             #else
             directory = url
             #endif

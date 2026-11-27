@@ -5,7 +5,7 @@
 	<!-- Only standard HTTPS: exempt from export-compliance questions on upload. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<!-- beachcast://location?id=… opens a saved location (used by the Apple TV Top Shelf). -->
+	<!-- beachandsea://location?id=… opens a saved location (used by the Apple TV Top Shelf). -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -13,7 +13,7 @@
 			<string>cc.gluck.sea</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>beachcast</string>
+				<string>beachandsea</string>
 			</array>
 		</dict>
 	</array>

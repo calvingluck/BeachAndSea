@@ -326,7 +326,7 @@ struct RatioSection: View {
 
     var body: some View {
         let s = snap.buoy?.seaState ?? SeaState(waveHeightFeet: nil, dominantPeriod: nil)
-        HeadedBox("DPD÷WVHT ratio", spoken: "Dominant wave period divided by wave height ratio") {
+        HeadedBox("DPD÷WVHT ratio", spoken: "Dominant wave period divided by wave height ratio", experimental: true) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(s.ratio.map { String(format: "%.2f", $0) } ?? "—")
@@ -341,19 +341,9 @@ struct RatioSection: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(Speech().ratio(s)))
                 .tvFocusable()
-                Text("""
-                The ratio compares how far apart waves are in time (dominant period, seconds) with how tall they are \
-                (feet). When the period is short relative to the height, waves are steep and closely packed: a small \
-                boat climbs one face and drops into the next trough before it has recovered, which is when boats get \
-                swamped, pitch-poled or broached. Long-period swell of the same height passes under a boat as a gentle \
-                roller. Below about 2, conditions are uncomfortable to dangerous for small boats, and any sea over \
-                8 ft counts as rough regardless of period.
-                """)
+                Text(PageText.ratioExplanation)
                 .tvFocusable()
-                Text("""
-                This ratio measures risk to boats, not to people on the beach. Sneaker waves come from the opposite \
-                condition, long-period swell, which gives a high ratio, so a "good" ratio does not mean the beach is safe.
-                """)
+                Text(PageText.ratioBeachNote)
                 .foregroundStyle(.secondary)
                 .tvFocusable()
                 Divider()
@@ -372,6 +362,35 @@ struct RatioSection: View {
         case .unknown: "No wave data"
         }
     }
+}
+
+/// Paragraphs shown on the page and read aloud word for word.
+enum PageText {
+    static let ratioExplanation = """
+        The ratio compares how far apart waves are in time (dominant period, seconds) with how tall they are \
+        (feet). When the period is short relative to the height, waves are steep and closely packed: a small \
+        boat climbs one face and drops into the next trough before it has recovered, which is when boats get \
+        swamped, pitch-poled or broached. Long-period swell of the same height passes under a boat as a gentle \
+        roller. Below about 2, conditions are uncomfortable to dangerous for small boats, and any sea over \
+        8 ft counts as rough regardless of period.
+        """
+    static let ratioBeachNote = """
+        This ratio measures risk to boats, not to people on the beach. Sneaker waves come from the opposite \
+        condition, long-period swell, which gives a high ratio, so a "good" ratio does not mean the beach is safe.
+        """
+    static let runUpExplanation = """
+        How far a wave runs up the beach grows with period × √height: longer-period waves carry far more \
+        energy for the same height and surge much farther up the sand. Unlike DPD÷WVHT, this index rises with \
+        long-period swell, which is when sneaker waves happen. The swell figure is the better guide, because \
+        sneaker waves come from swell, not local wind waves. Watch for a sudden jump in swell period (e.g. from \
+        about 10 s to 16 s or more within a day) after calm days, and remember the same waves reach much farther \
+        up the beach near high tide.
+        """
+    static let runUpEstimateNote = """
+        This is our own estimate with no thresholds yet, not an official measure. It never replaces an NWS \
+        alert: a low index does not mean the beach is safe.
+        """
+    static let runUpReference = "For reference: 6 ft @ 9 s = 22 · 3 ft @ 20 s = 35 · 6 ft @ 17 s = 42 · 10 ft @ 18 s = 57."
 }
 
 // MARK: - 5. Marine zone detailed forecast
@@ -417,8 +436,9 @@ private struct RunUpIndexView: View {
         let b = snap.buoy
         let nwsSneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > .now }
         VStack(alignment: .leading, spacing: 6) {
+            ExperimentalNote()
             VStack(alignment: .leading, spacing: 6) {
-            Text("Sneaker-wave run-up index (experimental)").font(.headline)
+            Text("Sneaker-wave run-up index").font(.headline)
             row("Swell (SwP × √SwH)", b?.swellStation, b?.swell?.swellRunUpIndex,
                 missing: b?.swellStation.map { "no recent swell data from \($0.id)" } ?? "no buoy within 150 nm reports swell")
             row("Whole sea (DPD × √WVHT)", b?.waveStation, b?.waves?.seaRunUpIndex, missing: "no wave data")
@@ -432,23 +452,13 @@ private struct RunUpIndexView: View {
             }
             }
             .tvFocusable()
-            Text("""
-            How far a wave runs up the beach grows with period × √height: longer-period waves carry far more \
-            energy for the same height and surge much farther up the sand. Unlike DPD÷WVHT, this index rises with \
-            long-period swell, which is when sneaker waves happen. The swell figure is the better guide, because \
-            sneaker waves come from swell, not local wind waves. Watch for a sudden jump in swell period (e.g. from \
-            about 10 s to 16 s or more within a day) after calm days, and remember the same waves reach much farther \
-            up the beach near high tide.
-            """)
+            Text(PageText.runUpExplanation)
             .tvFocusable()
-            Text("For reference: 6 ft @ 9 s = 22 · 3 ft @ 20 s = 35 · 6 ft @ 17 s = 42 · 10 ft @ 18 s = 57.")
+            Text(PageText.runUpReference)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .tvFocusable()
-            Text("""
-            This is our own estimate with no thresholds yet, not an official measure. It never replaces an NWS \
-            alert: a low index does not mean the beach is safe.
-            """)
+            Text(PageText.runUpEstimateNote)
             .foregroundStyle(.secondary)
             .tvFocusable()
             RunUpLogView(stationID: snap.key, refreshedAt: b?.fetchedAt)

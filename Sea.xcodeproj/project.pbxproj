@@ -12,7 +12,7 @@
 		5EA000000000000000000103 /* TideUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000502 /* TideUI */; };
 		5EA000000000000000000104 /* TideKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000503 /* TideKit */; };
 		5EA000000000000000000105 /* TideUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000504 /* TideUI */; };
-		5EA000000000000000000106 /* BeachCastTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5EA000000000000000000013 /* BeachCastTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5EA000000000000000000106 /* BeachAndSeaTopShelf.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5EA000000000000000000013 /* BeachAndSeaTopShelf.appex */; platformFilters = (tvos, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5EA000000000000000000107 /* TideKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000505 /* TideKit */; };
 		5EA000000000000000000108 /* TideUI in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA000000000000000000506 /* TideUI */; };
 /* End PBXBuildFile section */
@@ -30,7 +30,7 @@
 			containerPortal = 5EA000000000000000000001 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 5EA000000000000000000303;
-			remoteInfo = BeachCastTopShelf;
+			remoteInfo = BeachAndSeaTopShelf;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -42,7 +42,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				5EA000000000000000000101 /* SeaWidgetExtension.appex in Embed Foundation Extensions */,
-				5EA000000000000000000106 /* BeachCastTopShelf.appex in Embed Foundation Extensions */,
+				5EA000000000000000000106 /* BeachAndSeaTopShelf.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -52,7 +52,7 @@
 /* Begin PBXFileReference section */
 		5EA000000000000000000011 /* Beach & Sea.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Beach & Sea.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EA000000000000000000012 /* SeaWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SeaWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		5EA000000000000000000013 /* BeachCastTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BeachCastTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		5EA000000000000000000013 /* BeachAndSeaTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BeachAndSeaTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -125,7 +125,7 @@
 			children = (
 				5EA000000000000000000011 /* Beach & Sea.app */,
 				5EA000000000000000000012 /* SeaWidgetExtension.appex */,
-				5EA000000000000000000013 /* BeachCastTopShelf.appex */,
+				5EA000000000000000000013 /* BeachAndSeaTopShelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -184,9 +184,9 @@
 			productReference = 5EA000000000000000000012 /* SeaWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		5EA000000000000000000303 /* BeachCastTopShelf */ = {
+		5EA000000000000000000303 /* BeachAndSeaTopShelf */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 5EA000000000000000000904 /* Build configuration list for PBXNativeTarget "BeachCastTopShelf" */;
+			buildConfigurationList = 5EA000000000000000000904 /* Build configuration list for PBXNativeTarget "BeachAndSeaTopShelf" */;
 			buildPhases = (
 				5EA000000000000000000703 /* Sources */,
 				5EA000000000000000000603 /* Frameworks */,
@@ -199,13 +199,13 @@
 			fileSystemSynchronizedGroups = (
 				5EA000000000000000000024 /* TopShelf */,
 			);
-			name = BeachCastTopShelf;
+			name = BeachAndSeaTopShelf;
 			packageProductDependencies = (
 				5EA000000000000000000505 /* TideKit */,
 				5EA000000000000000000506 /* TideUI */,
 			);
-			productName = BeachCastTopShelf;
-			productReference = 5EA000000000000000000013 /* BeachCastTopShelf.appex */;
+			productName = BeachAndSeaTopShelf;
+			productReference = 5EA000000000000000000013 /* BeachAndSeaTopShelf.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -248,7 +248,7 @@
 			targets = (
 				5EA000000000000000000301 /* Sea */,
 				5EA000000000000000000302 /* SeaWidgetExtension */,
-				5EA000000000000000000303 /* BeachCastTopShelf */,
+				5EA000000000000000000303 /* BeachAndSeaTopShelf */,
 			);
 		};
 /* End PBXProject section */
@@ -316,7 +316,7 @@
 			platformFilters = (
 				tvos,
 			);
-			target = 5EA000000000000000000303 /* BeachCastTopShelf */;
+			target = 5EA000000000000000000303 /* BeachAndSeaTopShelf */;
 			targetProxy = 5EA000000000000000000203 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -443,7 +443,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/BeachCast-Info.plist";
+				INFOPLIST_FILE = "Config/BeachAndSea-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Beach & Sea";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.weather";
 				INFOPLIST_KEY_NSLocationUsageDescription = "Beach & Sea uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
@@ -480,7 +480,7 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/BeachCast-Info.plist";
+				INFOPLIST_FILE = "Config/BeachAndSea-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Beach & Sea";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.weather";
 				INFOPLIST_KEY_NSLocationUsageDescription = "Beach & Sea uses your location once, when you ask, to find the nearest beach and its tide station, buoys and alerts.";
@@ -566,12 +566,12 @@
 		5EA000000000000000000E01 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = Config/BeachCastTopShelf.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Config/BeachAndSeaTopShelf.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 584LH6NX4R;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/BeachCastTopShelf-Info.plist";
+				INFOPLIST_FILE = "Config/BeachAndSeaTopShelf-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Beach & Sea";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"@executable_path/Frameworks",
@@ -593,12 +593,12 @@
 		5EA000000000000000000E02 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CODE_SIGN_ENTITLEMENTS = Config/BeachCastTopShelf.entitlements;
+				CODE_SIGN_ENTITLEMENTS = Config/BeachAndSeaTopShelf.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 2;
 				DEVELOPMENT_TEAM = 584LH6NX4R;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Config/BeachCastTopShelf-Info.plist";
+				INFOPLIST_FILE = "Config/BeachAndSeaTopShelf-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "Beach & Sea";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"@executable_path/Frameworks",
@@ -647,7 +647,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		5EA000000000000000000904 /* Build configuration list for PBXNativeTarget "BeachCastTopShelf" */ = {
+		5EA000000000000000000904 /* Build configuration list for PBXNativeTarget "BeachAndSeaTopShelf" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				5EA000000000000000000E01 /* Debug */,

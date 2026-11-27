@@ -7,6 +7,8 @@ struct StationDetailView: View {
     let favorite: Favorite
 
     @AppStorage(AlertFeedback.settingKey) private var alertFeedback = true
+    @State private var reader = ReadAloud()
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
     /// Changes whenever the set of alerts does.
     private func alertKey(_ snap: StationSnapshot?) -> String {
@@ -26,21 +28,24 @@ struct StationDetailView: View {
 
     var body: some View {
         let snap = model.snapshots[favorite.id]
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                if let snap { AlertTitles(snap: snap) }
+                if let snap { VStack(alignment: .leading, spacing: 20) { AlertTitles(snap: snap) }.readAloudTarget(.rightNow, reader) }
                 #if !os(tvOS)
-                // iPhone, iPad and Mac: the widgets first.
+                // iPhone, iPad and Mac: the widgets next (not read aloud: they repeat "Right now").
                 if let snap { WidgetPreviews(snap: snap) }
                 #endif
                 if let snap {
-                    AlertsSection(snap: snap)
-                    MinusTideList(snap: snap)
-                    BuoyReadingsSection(snap: snap)
-                    RatioSection(snap: snap)
-                    BoatGuideSection(snap: snap)
-                    ForecastSection(snap: snap)
-                    SourcesView(snap: snap)
+                    // The everyday parts first, the technical ones later (user, session 6): read aloud
+                    // goes top to bottom and people stop when they've heard enough.
+                    AlertsSection(snap: snap).readAloudTarget(.alerts, reader)
+                    MinusTideList(snap: snap).readAloudTarget(.minusTides, reader)
+                    BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
+                    ForecastSection(snap: snap).readAloudTarget(.forecast, reader)
+                    BuoyReadingsSection(snap: snap).readAloudTarget(.buoys, reader)
+                    RatioSection(snap: snap).readAloudTarget(.ratio, reader)
+                    SourcesView(snap: snap).readAloudTarget(.sources, reader)
                 } else {
                     ProgressView("Loading \(favorite.displayName)…")
                         .frame(maxWidth: .infinity)
@@ -65,6 +70,34 @@ struct StationDetailView: View {
             .padding()
         }
         .defaultScrollAnchor(Self.testScrollAnchor)
+        // Follow the reading down the page.
+        // Follow the reading down the page: each part's top comes into view as it starts, then the page
+        // moves on through long parts (a full alert) sentence by sentence.
+        .onChange(of: reader.current) { _, part in
+            guard let part else { return }
+            withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(part, anchor: UnitPoint(x: 0.5, y: 0.02)) }
+        }
+        .onChange(of: reader.progress) { _, p in
+            guard let part = reader.current, p > 0 else { return }
+            withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(part, anchor: UnitPoint(x: 0.5, y: max(0.02, p))) }
+        }
+        }
+        .overlay(alignment: .bottom) {
+            if reader.isActive && !voiceOver { ReadAloudControls(reader: reader) }
+        }
+        .onDisappear { reader.stop() }
+        #if DEBUG
+        // Simulator testing only: `-readAloud` starts reading once the data is in.
+        .task(id: snap == nil) {
+            if let snap, ProcessInfo.processInfo.arguments.contains("-readAloud"), !reader.isActive {
+                reader.start(ReadAloudScript.make(snap, boat: model.boat))
+            }
+        }
+        #endif
+        .onChange(of: voiceOver) { _, on in if on { reader.stop() } }
+        #if os(tvOS)
+        .onPlayPauseCommand { if reader.isActive { reader.togglePause() } else if let snap { reader.start(ReadAloudScript.make(snap, boat: model.boat)) } }
+        #endif
         #if !os(tvOS)
         // New alerts for the location on screen: vibration, sound and a VoiceOver announcement.
         .task(id: alertKey(snap)) {
@@ -75,6 +108,16 @@ struct StationDetailView: View {
         #endif
         .navigationTitle(favorite.displayName)
         .toolbar {
+            if !voiceOver, let snap {
+                ToolbarItem {
+                    Button {
+                        if reader.isActive { reader.stop() } else { reader.start(ReadAloudScript.make(snap, boat: model.boat)) }
+                    } label: {
+                        Label(reader.isActive ? "Stop reading" : "Read aloud", systemImage: reader.isActive ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    }
+                    .accessibilityInputLabels(["Read aloud", "Read", "Speak"])
+                }
+            }
             ToolbarItem {
                 if model.refreshing.contains(favorite.id) {
                     ProgressView().accessibilityLabel("Refreshing")
@@ -272,24 +315,7 @@ struct SourcesView: View {
     var body: some View {
         HeadedBox("Data sources") {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
-                if let p = snap.place {
-                    row("Nearest beach", String(format: "%@ (%.3f, %.3f)", p.name, p.latitude, p.longitude))
-                }
-                row("Tide station", "\(snap.station.name) \(snap.station.id)\(tideDistance) (\(snap.station.isReference ? "6-minute predictions" : "interpolated from high/low"))",
-                    Links.tideStation(snap.station.id))
-                row("Wave buoy", buoy(snap.buoy?.waveStation, snap.buoy?.waveDistanceNM), snap.buoy?.waveStation.flatMap { Links.buoy($0.id) })
-                row("Wind station", buoy(snap.buoy?.windStation, snap.buoy?.windDistanceNM), snap.buoy?.windStation.flatMap { Links.buoy($0.id) })
-                row("Swell buoy", buoy(snap.buoy?.swellStation, snap.buoy?.swellDistanceNM) + " (run-up index)", snap.buoy?.swellStation.flatMap { Links.buoy($0.id) })
-                row("Marine zone", snap.sources?.marineZone ?? "—", snap.sources?.marineZone.flatMap(Links.alerts))
-                row("Shore zone", snap.sources?.shoreZone ?? "—", snap.sources?.shoreZone.flatMap(Links.alerts))
-                row("County / fire zone", [snap.sources?.county, snap.sources?.fireZone].compactMap { $0 }.joined(separator: " / ") + " (app alerts only)")
-                row("Nearest bar", bar(snap.warnings?.bar), snap.warnings?.bar == nil ? nil : Links.bars)
-                row("Updated", [
-                    snap.tide.map { "tide \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },
-                    snap.buoy.map { "buoy \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },
-                    snap.warnings.map { "alerts \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },
-                    snap.forecast.map { "forecast \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },
-                ].compactMap { $0 }.joined(separator: " · "))
+                ForEach(Self.rows(snap), id: \.0) { k, v, url in row(k, v, url) }
             }
             .font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -322,17 +348,39 @@ struct SourcesView: View {
         #endif
     }
 
-    private var tideDistance: String {
-        guard let p = snap.place else { return "" }
-        return String(format: " · %.0f nm", Geo.distanceNM(lat1: p.latitude, lon1: p.longitude, lat2: snap.station.latitude, lon2: snap.station.longitude))
+    /// Label, value and link of each row; also read aloud.
+    static func rows(_ snap: StationSnapshot) -> [(String, String, URL?)] {
+        var out: [(String, String, URL?)] = []
+        if let p = snap.place {
+            out.append(("Nearest beach", String(format: "%@ (%.3f, %.3f)", p.name, p.latitude, p.longitude), nil))
+        }
+        let tideDistance = snap.place.map { p in
+            String(format: " · %.0f nm", Geo.distanceNM(lat1: p.latitude, lon1: p.longitude, lat2: snap.station.latitude, lon2: snap.station.longitude))
+        } ?? ""
+        out.append(("Tide station", "\(snap.station.name) \(snap.station.id)\(tideDistance) (\(snap.station.isReference ? "6-minute predictions" : "interpolated from high/low"))",
+                    Links.tideStation(snap.station.id)))
+        out.append(("Wave buoy", buoy(snap.buoy?.waveStation, snap.buoy?.waveDistanceNM), snap.buoy?.waveStation.flatMap { Links.buoy($0.id) }))
+        out.append(("Wind station", buoy(snap.buoy?.windStation, snap.buoy?.windDistanceNM), snap.buoy?.windStation.flatMap { Links.buoy($0.id) }))
+        out.append(("Swell buoy", buoy(snap.buoy?.swellStation, snap.buoy?.swellDistanceNM) + " (run-up index)", snap.buoy?.swellStation.flatMap { Links.buoy($0.id) }))
+        out.append(("Marine zone", snap.sources?.marineZone ?? "—", snap.sources?.marineZone.flatMap(Links.alerts)))
+        out.append(("Shore zone", snap.sources?.shoreZone ?? "—", snap.sources?.shoreZone.flatMap(Links.alerts)))
+        out.append(("County / fire zone", [snap.sources?.county, snap.sources?.fireZone].compactMap { $0 }.joined(separator: " / ") + " (app alerts only)", nil))
+        out.append(("Nearest bar", bar(snap.warnings?.bar), snap.warnings?.bar == nil ? nil : Links.bars))
+        out.append(("Updated", [
+            snap.tide.map { "tide \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },
+            snap.buoy.map { "buoy \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },
+            snap.warnings.map { "alerts \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },
+            snap.forecast.map { "forecast \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },
+        ].compactMap { $0 }.joined(separator: " · "), nil))
+        return out
     }
 
-    private func buoy(_ b: BuoyStation?, _ d: Double?) -> String {
+    private static func buoy(_ b: BuoyStation?, _ d: Double?) -> String {
         guard let b else { return "—" }
         return "\(b.id) \(b.name == b.id ? "" : b.name)" + (d.map { String(format: " · %.0f nm", $0) } ?? "")
     }
 
-    private func bar(_ r: BarReport?) -> String {
+    private static func bar(_ r: BarReport?) -> String {
         guard let r else { return "None within 40 nm" }
         let age = r.time.map { " · reported \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""
         return "\(r.name) · \(r.status)" + (r.distanceNM.map { String(format: " · %.0f nm", $0) } ?? "") + age

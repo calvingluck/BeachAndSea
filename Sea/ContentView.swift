@@ -24,9 +24,9 @@ struct ContentView: View {
                 #endif
                 await model.refreshAll()
             }
-            // beachcast://location?id=… from the Apple TV Top Shelf.
+            // beachandsea://location?id=… from the Apple TV Top Shelf.
             .onOpenURL { url in
-                guard url.scheme == "beachcast",
+                guard url.scheme == "beachandsea",
                       let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value,
                       model.favorites.contains(where: { $0.id == id }) else { return }
                 selection = id

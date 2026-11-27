@@ -1,0 +1,23 @@
+title: Beach & Sea
+description: A free, open-source app for tides, buoys, forecasts and beach-safety warnings on US coasts.
+theme: minima
+# The home page is README.md (GitHub Pages turns a README into index.html).
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: page
+# Publish only the README and the privacy policy, not the code or notes.
+exclude:
+  - Sea
+  - SeaWidget
+  - TopShelf
+  - Config
+  - Packages
+  - Tools
+  - AppStore
+  - Sea.xcodeproj
+  - docs
+  - images
+  - .claude
+  - LICENSE

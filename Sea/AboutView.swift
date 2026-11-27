@@ -3,6 +3,7 @@ import TideKit
 
 enum AppLinks {
     static let website = URL(string: "https://calvingluck.github.io/BeachAndSea/")!
+    static let support = URL(string: "https://calvingluck.github.io/BeachAndSea/#support")!
     static let privacy = URL(string: "https://calvingluck.github.io/BeachAndSea/privacy.html")!
     static let source = URL(string: "https://github.com/calvingluck/BeachAndSea")!
     static let email = "BeachAndSea@gluck.cc"

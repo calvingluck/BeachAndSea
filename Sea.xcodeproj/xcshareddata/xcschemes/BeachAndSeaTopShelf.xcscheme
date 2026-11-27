@@ -17,7 +17,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "5EA000000000000000000303"
-               BuildableName = "BeachCastTopShelf.appex"
+               BuildableName = "BeachAndSeaTopShelf.appex"
                ReferencedContainer = "container:Sea.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
