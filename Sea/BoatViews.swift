@@ -90,7 +90,7 @@ struct BoatGuideSection: View {
     @State private var editing = false
 
     var body: some View {
-        HeadedBox("Boat guide (sailing yachts)") {
+        HeadedBox("Boat guide (sailing yachts)", experimental: true) {
             VStack(alignment: .leading, spacing: 8) {
                 header
                 if let g = BoatGuide(observations: snap.buoy?.waves) {

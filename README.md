@@ -179,8 +179,8 @@ Each location's page reads top to bottom, everyday information first and technic
 | 2 | Widget previews | Every widget, as it looks on this device | No (repeats Right now) |
 | 3 | Active alerts | The full NWS text of every alert, verbatim, and the bar report | Yes |
 | 4 | Daylight minus tides | The next ones, or "None before …" | Yes |
-| 5 | Boat guide | Your boat's status and the research behind it | Yes |
-| 6 | Detailed forecast | The marine zone's NWS forecast, verbatim | Yes |
+| 5 | Detailed forecast | The marine zone's NWS forecast, verbatim | Yes |
+| 6 | Boat guide | Your boat's status and the research behind it (experimental) | Yes |
 | 7 | Buoy readings | Every reading from the wave buoy, wind station and swell buoy | Yes |
 | 8 | Ratio and run-up index | Both experimental measures, with explanations | Yes |
 | 9 | Data sources | The stations, zones and bar used, with links | Yes |
@@ -197,7 +197,7 @@ Each location's page reads top to bottom, everyday information first and technic
 
 **NOAA's text is shown verbatim.** Alert, statement and forecast text and NDBC's field names are exactly as published; only formatting and color are changed.
 
-**Read aloud.** The speaker button beside Refresh reads the page in the order above, using the voice and speed from Settings › Accessibility › Spoken Content. The part being read is outlined and the page scrolls with it, through long alerts too. A floating **Pause** button appears (it becomes **Resume**), with **■** to stop; stop whenever you've heard enough. On Apple TV, the remote's Play/Pause button starts and pauses it. The buttons are hidden while VoiceOver is on.
+**Read aloud.** The speaker button beside Refresh reads the page in the order above, using the voice and speed from Settings › Accessibility › Spoken Content. The part being read is outlined and the page scrolls with it, through long alerts too. A floating **Pause** button appears (it becomes **Resume**), with **■** to stop; stop whenever you've heard enough. On Apple TV, the remote's Play/Pause button starts, pauses and resumes it; headphone buttons, Control Center and the Lock Screen can pause and resume it too. The buttons are hidden while VoiceOver is on.
 
 **New-alert sound and vibration.** While the app is open, a refresh that finds an alert you haven't been told about gives this feedback once per alert and location (on by default; switch it off in About & Disclaimers):
 
@@ -208,7 +208,7 @@ Each location's page reads top to bottom, everyday information first and technic
 
 Silent mode is respected, and VoiceOver announces each new alert ("New alert: Gale Warning, from 17:00 until tomorrow at 11:00").
 
-The **DPD÷WVHT ratio** and **sneaker-wave run-up index** sections are marked "EXPERIMENTAL AND NOT OFFICIAL! Please share feedback." — feedback is welcome through [Support](#support).
+The **Boat guide**, **DPD÷WVHT ratio** and **sneaker-wave run-up index** sections are marked "EXPERIMENTAL AND NOT OFFICIAL! Please share feedback." — feedback is welcome through [Support](#support).
 
 ## Apple TV
 

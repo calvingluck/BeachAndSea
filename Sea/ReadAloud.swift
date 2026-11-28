@@ -1,5 +1,6 @@
 import SwiftUI
 import AVFoundation
+import MediaPlayer
 import TideKit
 import TideUI
 
@@ -10,7 +11,7 @@ import TideUI
 final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     /// The page's parts in reading order (the page shows them in this order too).
     enum Part: String, CaseIterable, Hashable {
-        case rightNow, alerts, minusTides, boat, forecast, buoys, ratio, sources
+        case rightNow, alerts, minusTides, forecast, boat, buoys, ratio, sources
     }
 
     private(set) var current: Part?
@@ -48,14 +49,82 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
         }
         current = script.first?.0
         isPaused = false
+        attachRemote(title: script.first?.1.first ?? "Beach & Sea")
     }
 
+    func pause() {
+        guard isActive, !isPaused else { return }
+        synth.pauseSpeaking(at: .word)
+        isPaused = true
+    }
+
+    func resume() {
+        guard isActive, isPaused else { return }
+        synth.continueSpeaking()
+        isPaused = false
+    }
+
+    // MARK: Remote and Now Playing
+    // While speech plays, the Apple TV remote's Play/Pause (and headphone buttons, Control Center and the
+    // Lock Screen) go to the system's media controls, not to the app's views. Answer them here.
+
+    @ObservationIgnored private var remoteTargets: [Any] = []
+
+    private func attachRemote(title: String) {
+        detachRemote()
+        let c = MPRemoteCommandCenter.shared()
+        remoteTargets = [
+            c.togglePlayPauseCommand.addTarget { [weak self] _ in
+                MainActor.assumeIsolated { self?.togglePause() }
+                return .success
+            },
+            c.pauseCommand.addTarget { [weak self] _ in
+                MainActor.assumeIsolated { self?.pause() }
+                return .success
+            },
+            c.playCommand.addTarget { [weak self] _ in
+                MainActor.assumeIsolated { self?.resume() }
+                return .success
+            },
+            c.stopCommand.addTarget { [weak self] _ in
+                MainActor.assumeIsolated { self?.stop() }
+                return .success
+            },
+        ]
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: "Beach & Sea"]
+        updatePlaybackState()
+    }
+
+    private func detachRemote() {
+        let c = MPRemoteCommandCenter.shared()
+        for t in remoteTargets {
+            c.togglePlayPauseCommand.removeTarget(t)
+            c.pauseCommand.removeTarget(t)
+            c.playCommand.removeTarget(t)
+            c.stopCommand.removeTarget(t)
+        }
+        remoteTargets = []
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+    }
+
+    private func updatePlaybackState() {
+        #if os(macOS)
+        MPNowPlayingInfoCenter.default().playbackState = !isActive ? .stopped : isPaused ? .paused : .playing
+        #endif
+    }
+
+    @ObservationIgnored private var lastToggle = Date.distantPast
+
     func togglePause() {
-        if isPaused { synth.continueSpeaking() } else { synth.pauseSpeaking(at: .word) }
-        isPaused.toggle()
+        // One remote press can reach both the system media controls and the page: count it once.
+        guard Date.now.timeIntervalSince(lastToggle) > 0.5 else { return }
+        lastToggle = .now
+        if isPaused { resume() } else { pause() }
+        updatePlaybackState()
     }
 
     func stop() {
+        detachRemote()
         synth.stopSpeaking(at: .immediate)
         parts = [:]
         last = nil
@@ -72,6 +141,15 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
                 progress = p.progress
             }
         }
+    }
+
+    // Pauses and resumes that come from outside the app (an interruption, the system) keep the button right.
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didPause u: AVSpeechUtterance) {
+        MainActor.assumeIsolated { if isActive { isPaused = true } }
+    }
+
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didContinue u: AVSpeechUtterance) {
+        MainActor.assumeIsolated { isPaused = false }
     }
 
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
@@ -129,8 +207,18 @@ enum ReadAloudScript {
         }
         out.append((.minusTides, minus))
 
-        // 4. Boat guide.
-        var boatLines = ["Boat guide for sailing yachts."]
+        // 4. Detailed forecast (NOAA's text).
+        var forecast = ["Detailed forecast."]
+        if let f = snap.forecast?.marine {
+            if let u = f.updated { forecast.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
+            forecast += f.periods.map { "\($0.name). \($0.text)" }
+        } else {
+            forecast.append("No forecast loaded.")
+        }
+        out.append((.forecast, forecast))
+
+        // 5. Boat guide (experimental).
+        var boatLines = [ExperimentalNote.text, "Boat guide for sailing yachts."]
         boatLines.append(boat.map { "Your boat: \($0.title)." } ?? "No boat set.")
         if let g = BoatGuide(observations: snap.buoy?.waves) {
             if let boat { boatLines.append(BoatText.status(g, boat: boat) + ".") }
@@ -141,16 +229,6 @@ enum ReadAloudScript {
         }
         boatLines.append(BoatText.caveat)
         out.append((.boat, boatLines))
-
-        // 5. Detailed forecast (NOAA's text).
-        var forecast = ["Detailed forecast."]
-        if let f = snap.forecast?.marine {
-            if let u = f.updated { forecast.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
-            forecast += f.periods.map { "\($0.name). \($0.text)" }
-        } else {
-            forecast.append("No forecast loaded.")
-        }
-        out.append((.forecast, forecast))
 
         // 6. Buoy readings.
         var buoys = ["Buoy readings."]
@@ -215,6 +293,11 @@ extension View {
 /// The floating Pause / Resume and Stop buttons.
 struct ReadAloudControls: View {
     let reader: ReadAloud
+    #if os(tvOS)
+    /// On Apple TV the remote's selection moves to Pause when reading starts; otherwise it stays on the
+    /// page and the centre button selects page blocks instead of pausing.
+    @FocusState private var pauseFocused: Bool
+    #endif
 
     var body: some View {
         HStack(spacing: 10) {
@@ -227,6 +310,9 @@ struct ReadAloudControls: View {
             .buttonStyle(.borderedProminent)
             .tint(Contrast.teal)
             .buttonBorderShape(.capsule)
+            #if os(tvOS)
+            .focused($pauseFocused)
+            #endif
             Button { reader.stop() } label: {
                 Image(systemName: "stop.fill").font(.headline).foregroundStyle(.primary).frame(width: 48, height: 48)
             }
@@ -236,6 +322,12 @@ struct ReadAloudControls: View {
             .accessibilityLabel("Stop reading")
         }
         .padding(8)
+        #if os(tvOS)
+        .focusSection()
+        .onPlayPauseCommand { reader.togglePause() }
+        .onAppear { pauseFocused = true }
+        .defaultFocus($pauseFocused, true)
+        #endif
         .background(.regularMaterial, in: Capsule())
         .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
         .padding(.bottom, 12)

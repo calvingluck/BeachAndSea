@@ -41,8 +41,8 @@ struct StationDetailView: View {
                     // goes top to bottom and people stop when they've heard enough.
                     AlertsSection(snap: snap).readAloudTarget(.alerts, reader)
                     MinusTideList(snap: snap).readAloudTarget(.minusTides, reader)
-                    BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
                     ForecastSection(snap: snap).readAloudTarget(.forecast, reader)
+                    BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
                     BuoyReadingsSection(snap: snap).readAloudTarget(.buoys, reader)
                     RatioSection(snap: snap).readAloudTarget(.ratio, reader)
                     SourcesView(snap: snap).readAloudTarget(.sources, reader)
@@ -91,6 +91,12 @@ struct StationDetailView: View {
         .task(id: snap == nil) {
             if let snap, ProcessInfo.processInfo.arguments.contains("-readAloud"), !reader.isActive {
                 reader.start(ReadAloudScript.make(snap, boat: model.boat))
+                // `-pauseAfter <s>`: press Pause after that many seconds.
+                let args = ProcessInfo.processInfo.arguments
+                if let i = args.firstIndex(of: "-pauseAfter"), args.count > i + 1, let t = Double(args[i + 1]) {
+                    try? await Task.sleep(for: .seconds(t))
+                    reader.togglePause()
+                }
             }
         }
         #endif
