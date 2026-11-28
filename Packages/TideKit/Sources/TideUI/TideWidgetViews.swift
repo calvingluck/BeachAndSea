@@ -62,7 +62,6 @@ public struct SmallTideView: View {
             HStack(spacing: 4) {
                 Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
-                RoughBadge(sea: d.seaState, compact: true)
             }
             // The tide height never gets cut off: if both don't fit, the ratio is left out (ROUGH still shows).
             ViewThatFits(in: .horizontal) {
@@ -98,7 +97,6 @@ public struct SmallTideView: View {
             HStack(spacing: 4) {
                 Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
-                RoughBadge(sea: d.seaState, compact: true)
             }
             // The tide height never gets cut off: if both don't fit, the ratio is left out (ROUGH still shows).
             ViewThatFits(in: .horizontal) {
@@ -169,7 +167,6 @@ public struct SmallTideView: View {
             HStack(spacing: 4) {
                 Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
-                RoughBadge(sea: d.seaState, compact: true)
             }
             // The tide height never gets cut off: if both don't fit, the ratio is left out (ROUGH still shows).
             ViewThatFits(in: .horizontal) {
@@ -250,10 +247,11 @@ public struct MediumTideView: View {
         let pages = pager.isDisabled ? [BeachPage.main(d.warnings.count)] : WidgetPlan.beach(warnings: d.warnings.count, size: .medium, type: typeSize)
         Group {
             if pages.count == 1 && !pager.isDisabled {
-                // One page with all 4 tide times, Air and Sea. At 100% text it shrinks to fit; otherwise
-                // the warning stays on page 1 and the 4th tide time and temperatures move to page 2.
+                // One page: the tide and run-up chart, 3 tide times, Air and Sea (session 7). At 100% text
+                // it shrinks to fit; above that the text layout pages instead (the 4th tide time and the
+                // temperatures move to page 2).
                 FitOrShrink(shrink: typeSize <= .large) {
-                    layout(compact: false, warningLines: 1)
+                    if typeSize <= .large { chartLayout(warningLines: 1) } else { layout(compact: false, warningLines: 1) }
                 } fallback: {
                     BeachPageView(d: d, size: .medium, pages: [.main(d.warnings.count), .extras], pager: pager) { k in
                         layout(compact: true, warningLines: max(k, 1), pages: 2)
@@ -261,7 +259,13 @@ public struct MediumTideView: View {
                 }
             } else {
                 BeachPageView(d: d, size: .medium, pages: pages, pager: pager) { k in
-                    if pages.count == 1 { content } else { layout(compact: true, warningLines: k, pages: pages.count) }
+                    if pages.count == 1 {
+                        content
+                    } else if typeSize <= .large {
+                        FitOrShrink(shrink: true) { chartLayout(warningLines: k, pages: pages.count) } fallback: { layout(compact: true, warningLines: k, pages: pages.count) }
+                    } else {
+                        layout(compact: true, warningLines: k, pages: pages.count)
+                    }
                 }
             }
         }
@@ -274,6 +278,7 @@ public struct MediumTideView: View {
         // layout when it fits, with as many warning lines as fit (up to 3); otherwise drop the
         // 4th tide event and the temperature row, preferring warning lines.
         ViewThatFits(in: .vertical) {
+            chartLayout(warningLines: 1)
             layout(compact: false, warningLines: 3)
             layout(compact: false, warningLines: 2)
             // A second warning matters more than the 4th tide event and the temperatures.
@@ -284,12 +289,53 @@ public struct MediumTideView: View {
         }
     }
 
+    /// The tide and run-up chart on the left; the tide now, the next 4 tide times (user, session 7) and the run-up
+    /// index on the right; warnings with Air and Sea along the bottom (user-approved, session 7).
+    private func chartLayout(warningLines: Int, pages: Int = 1) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // The tide now sits beside the name, as on the large widget, to leave room for four tide times.
+            HStack(spacing: 6) {
+                Text(d.stationName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                ViewThatFits(in: .horizontal) {
+                    TrendLabel(d: d, font: .subheadline, showWord: true).fixedSize()
+                    TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
+                }
+                .layoutPriority(1)
+                Spacer(minLength: 0)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                TideChart(d: d, compact: true)
+                    .frame(minWidth: 120, maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
+                VStack(alignment: .leading, spacing: 1) {
+                    ForEach(Array(d.nextEvents.prefix(4).enumerated()), id: \.offset) { _, e in
+                        EventRow(e: e, now: d.date)
+                    }
+                    RunUpLine(d: d)
+                }
+                .frame(width: 128, alignment: .leading)
+            }
+            .frame(maxHeight: .infinity)
+            if pages > 1 {
+                PagedWarnings(d: d, range: 0..<min(warningLines, d.warnings.count), pager: pager, count: pages, shortTitles: true)
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    BottomSlot(d: d, maxWarningLines: warningLines)
+                    Spacer(minLength: 0)
+                    HStack(spacing: 6) {
+                        Stat(label: "Air", value: Fmt.num(d.wind?.airTempF?.value ?? d.waves?.airTempF?.value), unit: "°")
+                        Stat(label: "Sea", value: Fmt.num(d.waves?.waterTempF?.value ?? d.wind?.waterTempF?.value), unit: "°")
+                    }
+                    .fixedSize()
+                }
+            }
+        }
+    }
+
     private func layout(compact: Bool, warningLines: Int, pages: Int = 1) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
                 Text(d.stationName).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
-                RoughBadge(sea: d.seaState)
             }
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -392,7 +438,6 @@ public struct LargeTideView: View {
                 TrendLabel(d: d, font: .subheadline, showWord: typeSize < .xxLarge).fixedSize()
                     .layoutPriority(1)
                 Spacer(minLength: 0)
-                RoughBadge(sea: d.seaState)
             }
 
             // A minimum height: a page that would crush the chart counts as not fitting.
@@ -456,7 +501,6 @@ public struct ExtraLargeTideView: View {
                     TrendLabel(d: d, font: .subheadline, showWord: typeSize < .xLarge).fixedSize()
                         .layoutPriority(1)
                     Spacer(minLength: 0)
-                    RoughBadge(sea: d.seaState)
                 }
                 TideChart(d: d)
                     .frame(maxHeight: .infinity)
@@ -664,19 +708,33 @@ struct BuoyPanel: View {
 
 struct TideChart: View {
     let d: Display
+    /// Medium widget: fewer labels and no run-up caption (the text column beside it has the number).
+    var compact = false
+
+    /// 24 hours behind "now" and 24 ahead, so the run-up index (measured only) has a day of history
+    /// (user-approved, session 7; was 6 h back and 30 h ahead).
+    static let past: TimeInterval = 24 * 3600
+    static let future: TimeInterval = 24 * 3600
 
     var body: some View {
-        let from = d.date - 6 * 3600, to = d.date + 30 * 3600
+        let from = d.date - Self.past, to = d.date + Self.future
         let pts = (d.curve?.points ?? []).filter { $0.time >= from && $0.time <= to }
         let events = d.nextEvents.filter { $0.time <= to }
         let minY = min(-2.5, (pts.map(\.height).min() ?? 0) - 0.5)
         let maxY = (pts.map(\.height).max() ?? 8) + 1
+        let run = d.runUp
+        let runPts = (run?.points ?? []).filter { $0.time >= from }
+        let runFc = (run?.forecast ?? []).filter { $0.time <= to }
+        // The index's own scale on the right, 0 to a round number above its highest value.
+        let rMax = max(60, (((runPts + runFc).map(\.value).max() ?? 0) * 1.15 / 20).rounded(.up) * 20)
+        let toY: (Double) -> Double = { minY + $0 / rMax * (maxY - minY) }
+        let rTicks = stride(from: 20.0, to: rMax + 0.1, by: rMax > 100 ? 50 : 20).map { $0 }
 
         Chart {
             ForEach(pts, id: \.time) { p in
                 AreaMark(x: .value("Time", p.time), yStart: .value("Base", minY), yEnd: .value("Height", p.height))
                     .foregroundStyle(.linearGradient(colors: [Contrast.teal.opacity(0.5), .blue.opacity(0.08)], startPoint: .top, endPoint: .bottom))
-                LineMark(x: .value("Time", p.time), y: .value("Height", p.height))
+                LineMark(x: .value("Time", p.time), y: .value("Height", p.height), series: .value("Series", "tide"))
                     .foregroundStyle(Contrast.teal)
                     .lineStyle(StrokeStyle(lineWidth: 1.5))
             }
@@ -704,24 +762,74 @@ struct TideChart: View {
                             .foregroundStyle(e.kind == .high ? Contrast.teal : Color.blue)
                     }
             }
+            // The sneaker-wave run-up index, measured only: it stops at "now" with a ◆.
+            ForEach(runPts, id: \.time) { p in
+                LineMark(x: .value("Time", p.time), y: .value("Run-up", toY(p.value)), series: .value("Series", "run-up"))
+                    .foregroundStyle(Contrast.runUp)
+                    .lineStyle(StrokeStyle(lineWidth: 1.6))
+            }
+            // Its forecast (WaveWatch III swell, or the NWS waves), dashed like every other forecast.
+            ForEach(runFc, id: \.time) { p in
+                LineMark(x: .value("Time", p.time), y: .value("Run-up", toY(p.value)), series: .value("Series", "run-up forecast"))
+                    .foregroundStyle(Contrast.runUp)
+                    .lineStyle(StrokeStyle(lineWidth: 1.4, dash: [3, 2]))
+            }
+            if let last = runPts.last {
+                PointMark(x: .value("Time", last.time), y: .value("Run-up", toY(last.value)))
+                    .symbol {
+                        Image(systemName: "diamond.fill").font(.system(size: compact ? 6 : 8, weight: .bold)).foregroundStyle(Contrast.runUp)
+                    }
+                    .annotation(position: .trailing, alignment: .center, spacing: 3) {
+                        if !compact {
+                            Text("Run-up \(Fmt.num(last.value))\(run?.isRising == true ? "↑" : "")")
+                                .font(.caption2.weight(.bold)).foregroundStyle(Contrast.runUp)
+                                .padding(.horizontal, 2)
+                                .background(.background.opacity(0.8), in: RoundedRectangle(cornerRadius: 3))
+                        }
+                    }
+            }
         }
         .chartYScale(domain: minY...maxY)
         .chartXScale(domain: from...to)
         .chartXAxis {
-            AxisMarks(values: .stride(by: .hour, count: 6)) { _ in
+            AxisMarks(values: .stride(by: .hour, count: compact ? 12 : 6)) { _ in
                 AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
                 AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .narrow)))
             }
         }
         .chartYAxis {
-            AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) { _ in
+            AxisMarks(position: .leading, values: .automatic(desiredCount: compact ? 3 : 4)) { v in
                 AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
-                AxisValueLabel()
+                AxisValueLabel {
+                    // "ft" on the tide scale tells it apart from the run-up scale without color.
+                    if let y = v.as(Double.self) { Text(compact ? Fmt.num(y) : "\(Fmt.num(y)) ft").foregroundStyle(Contrast.teal) }
+                }
+            }
+            if !runPts.isEmpty {
+                AxisMarks(position: .trailing, values: rTicks.map(toY)) { v in
+                    AxisValueLabel {
+                        if let y = v.as(Double.self) {
+                            Text(Fmt.num((y - minY) / (maxY - minY) * rMax)).foregroundStyle(Contrast.runUp)
+                        }
+                    }
+                }
             }
         }
         .overlay(alignment: .topTrailing) {
             if d.tideIsInterpolated {
-                Text("interpolated from hi/lo").font(.caption2).foregroundStyle(Contrast.secondary)
+                // Clear of the run-up scale's labels on the right.
+                Text("interpolated from hi/lo").font(.system(size: compact ? 8 : 10)).foregroundStyle(Contrast.secondary)
+                    .padding(.trailing, runPts.isEmpty ? 0 : 24)
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            // Bottom left, above the time labels: the top has the "interpolated" note and the high tides.
+            if !compact, let run, !runPts.isEmpty {
+                Text("◆ run-up (\(run.source == .swell ? "swell" : "whole sea"), exp.)")
+                    .font(.caption2.weight(.semibold)).foregroundStyle(Contrast.runUp)
+                    .padding(.horizontal, 3)
+                    .background(.background.opacity(0.75), in: RoundedRectangle(cornerRadius: 3))
+                    .padding(.leading, 30).padding(.bottom, 20)
             }
         }
     }
@@ -733,10 +841,11 @@ public extension StationSnapshot {
     static func preview(now: Date = .now, rough: Bool = true, warnings: Bool = true) -> StationSnapshot {
         let st = TideStation(id: "9435380", name: "Southbeach", state: "OR", latitude: 44.625, longitude: -124.045, isReference: true)
         var s = StationSnapshot(station: st)
-        let base = now - 2 * 3600
+        // From a day back: the Beach graph shows 24 hours before "now".
+        let base = now - 2 * 3600 - 4 * 6.2 * 3600
         let highs: [Double] = [6.8, 9.2, 7.2], lows: [Double] = [2.8, -0.5, 3.1]
         var ev: [TideEvent] = []
-        for i in 0..<12 {
+        for i in 0..<16 {
             let isHigh = i % 2 == 0
             let h = isHigh ? highs[(i / 2) % 3] : lows[(i / 2) % 3]
             ev.append(TideEvent(time: base + Double(i) * 6.2 * 3600, height: h, kind: isHigh ? .high : .low))

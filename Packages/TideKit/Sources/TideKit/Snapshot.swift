@@ -75,7 +75,7 @@ public struct StationSnapshot: Codable, Sendable {
         public var fetchedAt: Date
         /// Highs/lows from yesterday through ~2 weeks out.
         public var events: [TideEvent]
-        /// −6 h … +48 h, 6-minute resolution.
+        /// −36 h … +48 h, 6-minute resolution (older snapshots: −6 h).
         public var curve: TideCurve
         /// Daylight minus tides found in the 3-month search, soonest first.
         public var minusTides: [MinusTideOpportunity]
@@ -140,10 +140,13 @@ public struct StationSnapshot: Codable, Sendable {
     public struct ForecastData: Codable, Sendable {
         public var fetchedAt: Date
         public var marine: ZoneForecast?
+        /// NWS 7-day forecast at the location (session 7; nil in older snapshots).
+        public var beach: PointForecast?
 
-        public init(fetchedAt: Date, marine: ZoneForecast?) {
+        public init(fetchedAt: Date, marine: ZoneForecast?, beach: PointForecast? = nil) {
             self.fetchedAt = fetchedAt
             self.marine = marine
+            self.beach = beach
         }
     }
 
@@ -185,6 +188,8 @@ public extension StationSnapshot {
         public var seaState: SeaState
         public var waves: BuoyObservations?
         public var wind: BuoyObservations?
+        /// The swell buoy's readings (often the wave buoy's), for the run-up index.
+        public var swell: BuoyObservations? = nil
         public var waveStation: BuoyStation?
         public var windStation: BuoyStation?
         public var warnings: [BeachWarning]
@@ -196,6 +201,12 @@ public extension StationSnapshot {
         public var seaForecast: SeaForecast? = nil
         /// Active alerts the widgets don't show; read aloud after the widget warnings.
         public var otherAlerts: [NWSAlert] = []
+
+        func with(swell: BuoyObservations?) -> Display {
+            var copy = self
+            copy.swell = swell
+            return copy
+        }
 
         /// Warnings take the minus-tide slot: no point planning tide pools if the beach isn't safe.
         public var showMinusTide: Bool { warnings.isEmpty }
@@ -227,7 +238,7 @@ public extension StationSnapshot {
             hasTideData: tide != nil,
             seaForecast: seaForecast,
             otherAlerts: otherAlerts(now: date)
-        )
+        ).with(swell: buoy?.swell)
     }
 }
 

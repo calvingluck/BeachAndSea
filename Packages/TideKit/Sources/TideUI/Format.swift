@@ -14,6 +14,9 @@ public enum Fmt {
         Calendar.current.isDate(d, inSameDayAs: now) ? time(d) : "\(weekday(d)) \(time(d))"
     }
 
+    /// "02", "8a": the hour alone, for short spans ("fog 02–08").
+    public static func hour(_ d: Date) -> String { d.formatted(.dateTime.hour(.twoDigits(amPM: .narrow))) }
+
     public static func weekday(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated)) }
 
     /// "Sat Jun 14"

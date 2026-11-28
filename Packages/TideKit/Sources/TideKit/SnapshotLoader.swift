@@ -7,6 +7,8 @@ public struct SnapshotLoader: Sendable {
     public var ndbc: NDBCClient
     public var nws: NWSClient
     public var bars: BarClient
+    /// GFS pressure and WaveWatch III swell forecasts (NOAA models via ERDDAP).
+    public var models: ModelForecastClient
 
     public static let tideMaxAge: TimeInterval = 12 * 3600
     public static let buoyMaxAge: TimeInterval = 30 * 60
@@ -24,6 +26,7 @@ public struct SnapshotLoader: Sendable {
         ndbc = NDBCClient(http: http)
         nws = NWSClient(http: http)
         bars = BarClient(http: http)
+        models = ModelForecastClient(http: http)
     }
 
     public func refresh(_ previous: StationSnapshot?, favorite: Favorite, now: Date = .now, force: Bool = false) async -> StationSnapshot {
@@ -52,15 +55,18 @@ public struct SnapshotLoader: Sendable {
         async let warnTask: Result<StationSnapshot.WarningsData, Error>? =
             stale(previous?.warnings?.fetchedAt, Self.warningsMaxAge) ? capture { try await loadWarnings(favorite, sources: sources, now: now) } : nil
         let zoneChanged = previous?.forecast?.marine?.zone != sources?.marineZone?.uppercased()
+            || previous?.forecast?.beach == nil
         async let forecastTask: Result<StationSnapshot.ForecastData, Error>? =
-            stale(previous?.forecast?.fetchedAt, Self.forecastMaxAge) || zoneChanged ? capture { try await loadForecast(sources, now: now) } : nil
+            stale(previous?.forecast?.fetchedAt, Self.forecastMaxAge) || zoneChanged
+                ? capture { try await loadForecast(sources, favorite: favorite, now: now) } : nil
 
         let point = Self.seaForecastPoint(sources, favorite: favorite)
         let pointChanged = previous?.seaForecast.map { abs($0.latitude - point.0) > 0.001 || abs($0.longitude - point.1) > 0.001 } ?? true
         let previousGrid = pointChanged ? nil : previous?.seaForecast?.gridURL
         async let seaTask: Result<SeaForecast, Error>? =
             stale(previous?.seaForecast?.fetchedAt, Self.seaForecastMaxAge) || pointChanged
-                ? capture { try await loadSeaForecast(latitude: point.0, longitude: point.1, gridURL: previousGrid, now: now) } : nil
+                ? capture { try await loadSeaForecast(latitude: point.0, longitude: point.1, gridURL: previousGrid, now: now,
+                                                      beach: (favorite.latitude, favorite.longitude)) } : nil
 
         apply(await tideTask, to: &snap.tide, key: "tide", errors: &snap.errors)
         apply(await seaTask, to: &snap.seaForecast, key: "seaForecast", errors: &snap.errors)
@@ -85,7 +91,8 @@ public struct SnapshotLoader: Sendable {
     // MARK: Tides
 
     public func loadTide(_ station: TideStation, now: Date) async throws -> StationSnapshot.TideData {
-        let from = now - 86400
+        // Two days back: the Beach graph shows 24 h of tide behind "now", and tides refresh every 12 h.
+        let from = now - 2 * 86400
         let searchEnd = now + Double(MinusTideFinder.searchDays) * 86400
         async let eventsTask = coops.events(station: station.id, from: from, to: searchEnd)
 
@@ -105,7 +112,7 @@ public struct SnapshotLoader: Sendable {
         return .init(
             fetchedAt: now,
             events: events.filter { $0.time <= now + 15 * 86400 },
-            curve: fullCurve.slice(from: now - 6 * 3600, to: now + 48 * 3600),
+            curve: fullCurve.slice(from: now - 36 * 3600, to: now + 48 * 3600),
             minusTides: Array(minus.prefix(10)),
             minusTideSearchEnd: searchEnd
         )
@@ -236,14 +243,33 @@ public struct SnapshotLoader: Sendable {
         return (favorite.latitude, favorite.longitude)
     }
 
-    public func loadSeaForecast(latitude: Double, longitude: Double, gridURL: String?, now: Date) async throws -> SeaForecast {
+    public func loadSeaForecast(latitude: Double, longitude: Double, gridURL: String?, now: Date,
+                                beach: (Double, Double)? = nil) async throws -> SeaForecast {
         let grid: String
         if let gridURL { grid = gridURL } else { grid = try await nws.gridURL(latitude: latitude, longitude: longitude) }
-        return try await nws.seaForecast(gridURL: grid, latitude: latitude, longitude: longitude, now: now)
+        var f = try await nws.seaForecast(gridURL: grid, latitude: latitude, longitude: longitude, now: now)
+        // Pressure (GFS) and swell (WaveWatch III) forecasts; either failing only costs that line.
+        async let pres = try? models.pressure(latitude: latitude, longitude: longitude, from: now - 3 * 3600, to: now + 27 * 3600)
+        async let swell = try? models.swell(latitude: latitude, longitude: longitude, from: now - 3600, to: now + 26 * 3600)
+        // Past rain and fog at the nearest airport to the beach.
+        async let observed = beach == nil ? nil : try? nws.observedWeather(latitude: beach!.0, longitude: beach!.1, since: now - 25 * 3600)
+        if let p = await pres, !p.isEmpty { f.spans["pressure"] = p }
+        f.observed = await observed
+        if let s = await swell { for (k, v) in s where !v.isEmpty { f.spans[k] = v } }
+        return f
     }
 
-    public func loadForecast(_ sources: StationSnapshot.ResolvedSources?, now: Date) async throws -> StationSnapshot.ForecastData {
-        guard let zone = sources?.marineZone else { throw TideKitError.api("No marine zone") }
-        return .init(fetchedAt: now, marine: try await nws.zoneForecast(zone: zone))
+    /// The marine zone forecast and the beach's 7-day forecast; fails only if both do.
+    public func loadForecast(_ sources: StationSnapshot.ResolvedSources?, favorite: Favorite, now: Date) async throws -> StationSnapshot.ForecastData {
+        async let marineTask: Result<ZoneForecast, Error> = capture {
+            guard let zone = sources?.marineZone else { throw TideKitError.api("No marine zone") }
+            return try await nws.zoneForecast(zone: zone)
+        }
+        async let beachTask: Result<PointForecast, Error> = capture {
+            try await nws.pointForecast(latitude: favorite.latitude, longitude: favorite.longitude)
+        }
+        let marine = await marineTask, beach = await beachTask
+        if case .failure(let e) = marine, case .failure = beach { throw e }
+        return .init(fetchedAt: now, marine: try? marine.get(), beach: try? beach.get())
     }
 }

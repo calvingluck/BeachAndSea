@@ -55,6 +55,14 @@ public struct NWSClient: Sendable {
         return try NWSParser.zoneForecast(try await http.data(url, accept: "application/geo+json"), zone: zone.uppercased())
     }
 
+    /// The 7-day forecast for a point on land, as on forecast.weather.gov's MapClick page.
+    public func pointForecast(latitude: Double, longitude: Double) async throws -> PointForecast {
+        let url = String(format: "https://api.weather.gov/points/%.4f,%.4f", latitude, longitude)
+        let (forecastURL, place) = try NWSParser.pointInfo(try await http.data(url, accept: "application/geo+json"))
+        return try NWSParser.pointForecast(try await http.data(forecastURL, accept: "application/geo+json"),
+                                           place: place, latitude: latitude, longitude: longitude)
+    }
+
     public func activeAlerts(zones: [String]) async throws -> [NWSAlert] {
         guard !zones.isEmpty else { return [] }
         let url = "https://api.weather.gov/alerts/active?zone=" + zones.joined(separator: ",")
@@ -97,6 +105,8 @@ public enum NWSParser {
         struct P: Decodable {
             struct Period: Decodable { let name: String; let detailedForecast: String }
             let updated: String?
+            /// Point (gridpoint) forecasts say `updateTime` instead.
+            let updateTime: String?
             let periods: [Period]?
         }
         let properties: P
@@ -109,6 +119,30 @@ public enum NWSParser {
             updated: DateParsing.iso8601(p.updated),
             periods: (p.periods ?? []).map { .init(name: $0.name, text: $0.detailedForecast) }
         )
+    }
+
+    /// From /points: the forecast URL and the place NWS names ("Lincoln City, OR").
+    static func pointInfo(_ data: Data) throws -> (String, String?) {
+        struct R: Decodable {
+            struct P: Decodable {
+                struct Rel: Decodable { struct Q: Decodable { let city: String?; let state: String? }; let properties: Q }
+                let forecast: String?
+                let relativeLocation: Rel?
+            }
+            let properties: P
+        }
+        let p = try JSONDecoder().decode(R.self, from: data).properties
+        guard let f = p.forecast else { throw TideKitError.api("No NWS forecast for this point") }
+        let q = p.relativeLocation?.properties
+        let place = [q?.city, q?.state].compactMap { $0 }.joined(separator: ", ")
+        return (f, place.isEmpty ? nil : place)
+    }
+
+    public static func pointForecast(_ data: Data, place: String?, latitude: Double, longitude: Double) throws -> PointForecast {
+        let p = try JSONDecoder().decode(ForecastResponse.self, from: data).properties
+        return PointForecast(place: place, latitude: latitude, longitude: longitude,
+                             updated: DateParsing.iso8601(p.updateTime ?? p.updated),
+                             periods: (p.periods ?? []).map { .init(name: $0.name, text: $0.detailedForecast) })
     }
 
     public static func zoneIDs(_ data: Data) throws -> [String] {

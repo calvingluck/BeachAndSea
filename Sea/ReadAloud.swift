@@ -11,7 +11,7 @@ import TideUI
 final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     /// The page's parts in reading order (the page shows them in this order too).
     enum Part: String, CaseIterable, Hashable {
-        case rightNow, alerts, minusTides, forecast, boat, buoys, ratio, sources
+        case rightNow, alerts, minusTides, beachForecast, forecast, runUp, ratio, boat, buoys, sources
     }
 
     private(set) var current: Part?
@@ -196,19 +196,25 @@ enum ReadAloudScript {
         if alerts.count == 1 { alerts.append("No active alerts.") }
         out.append((.alerts, alerts))
 
-        // 3. Daylight minus tides.
-        var minus = ["Daylight minus tides, 2 feet below low water or lower, with the sun up."]
+        // 3. Tide Pool Planning (user-approved, session 7).
+        var minus = ["Tide pool planning."]
         let upcoming = snap.tide?.minusTides.filter { $0.daylightEnd > now } ?? []
-        if upcoming.isEmpty {
-            minus.append("None before \(snap.tide?.minusTideSearchEnd.formatted(date: .long, time: .omitted) ?? "the end of the search").")
-        }
-        for m in upcoming {
-            minus.append("\(Fmt.day(m.lowTime)): low \(Fmt.feet(m.lowHeight)) feet at \(Fmt.time(m.lowTime)), with the sun up from \(Fmt.time(m.daylightStart)) to \(Fmt.time(m.daylightEnd)).")
-        }
+        if upcoming.isEmpty { minus.append(speech.tidePoolNone()) }
+        minus += upcoming.map { speech.tidePool($0) }
         out.append((.minusTides, minus))
 
-        // 4. Detailed forecast (NOAA's text).
-        var forecast = ["Detailed forecast."]
+        // 4. Detailed beach forecast (NWS's text, mph read as "miles per hour").
+        var beach = ["Detailed beach forecast."]
+        if let f = snap.forecast?.beach {
+            if let u = f.updated { beach.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
+            beach += f.periods.map { "\($0.name). \($0.text)" }
+        } else {
+            beach.append("No forecast loaded.")
+        }
+        out.append((.beachForecast, beach))
+
+        // 5. Detailed marine forecast (NOAA's text).
+        var forecast = ["Detailed marine forecast."]
         if let f = snap.forecast?.marine {
             if let u = f.updated { forecast.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
             forecast += f.periods.map { "\($0.name). \($0.text)" }
@@ -217,7 +223,19 @@ enum ReadAloudScript {
         }
         out.append((.forecast, forecast))
 
-        // 5. Boat guide (experimental).
+        // 6. Run-up index, then the ratio (both experimental).
+        let b = snap.buoy
+        var runUp = [ExperimentalNote.text, "Sneaker-wave run-up index."]
+        if let i = b?.swell?.swellRunUpIndex { runUp.append(String(format: "Swell index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
+        if let i = b?.waves?.seaRunUpIndex { runUp.append(String(format: "Whole sea index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
+        let sneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > now }
+        runUp.append("NWS sneaker-wave alert now: \(sneaker == true ? "yes" : "none").")
+        runUp += [PageText.runUpExplanation, PageText.runUpReference, PageText.runUpEstimateNote]
+        out.append((.runUp, runUp))
+        let s = b?.seaState ?? SeaState(waveHeightFeet: nil, dominantPeriod: nil)
+        out.append((.ratio, [ExperimentalNote.text, "Dominant wave period divided by wave height ratio.", speech.ratio(s), PageText.ratioExplanation, PageText.ratioBeachNote]))
+
+        // 7. Boat guide (experimental).
         var boatLines = [ExperimentalNote.text, "Boat guide for sailing yachts."]
         boatLines.append(boat.map { "Your boat: \($0.title)." } ?? "No boat set.")
         if let g = BoatGuide(observations: snap.buoy?.waves) {
@@ -230,9 +248,8 @@ enum ReadAloudScript {
         boatLines.append(BoatText.caveat)
         out.append((.boat, boatLines))
 
-        // 6. Buoy readings.
+        // 8. Buoy readings.
         var buoys = ["Buoy readings."]
-        let b = snap.buoy
         for (role, station, distance, obs) in [("Wave buoy", b?.waveStation, b?.waveDistanceNM, b?.waves),
                                                ("Wind station", b?.windStation, b?.windDistanceNM, b?.windStation?.id == b?.waveStation?.id ? nil : b?.wind),
                                                ("Swell buoy", b?.swellStation, b?.swellDistanceNM, b?.swellStation?.id == b?.waveStation?.id ? nil : b?.swell)] {
@@ -246,18 +263,7 @@ enum ReadAloudScript {
         if buoys.count == 1 { buoys.append("No buoy data.") }
         out.append((.buoys, buoys))
 
-        // 7. Ratio and run-up index.
-        let s = b?.seaState ?? SeaState(waveHeightFeet: nil, dominantPeriod: nil)
-        var ratio = [ExperimentalNote.text, "Dominant wave period divided by wave height ratio.", speech.ratio(s), PageText.ratioExplanation, PageText.ratioBeachNote,
-                     ExperimentalNote.text, "Sneaker-wave run-up index."]
-        if let i = b?.swell?.swellRunUpIndex { ratio.append(String(format: "Swell index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
-        if let i = b?.waves?.seaRunUpIndex { ratio.append(String(format: "Whole sea index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
-        let sneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > now }
-        ratio.append("NWS sneaker-wave alert now: \(sneaker == true ? "yes" : "none").")
-        ratio += [PageText.runUpExplanation, PageText.runUpReference, PageText.runUpEstimateNote]
-        out.append((.ratio, ratio))
-
-        // 8. Data sources.
+        // 9. Data sources.
         out.append((.sources, ["Data sources."] + SourcesView.rows(snap).map { "\($0.0): \($0.1)." }))
         return out
     }

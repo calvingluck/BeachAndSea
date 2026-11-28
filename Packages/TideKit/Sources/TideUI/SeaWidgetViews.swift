@@ -10,6 +10,7 @@ enum SeaColor {
     static let wvht = Contrast.teal, dpd = Color.indigo, apd = Color.purple.opacity(0.7)
     static let wspd = Color.cyan, gst = Color.orange, wspd10 = Color.blue.opacity(0.6), wspd20 = Color.mint.opacity(0.7)
     static let wtmp = Color.blue, atmp = Color.orange, pres = Color.gray
+    static let feel = Contrast.feelsLike, rain = Contrast.rain, ratio = Contrast.ratio, runUp = Contrast.runUp
 }
 
 /// Graph window: measured history to the left of "now", NWS forecast to the right.
@@ -34,7 +35,7 @@ public struct SmallSeaView: View {
     public var body: some View {
         SeaPageView(d: d, size: .small, pages: pager.isDisabled ? [.normal] : WidgetPlan.sea(graph: graph, size: .small, type: typeSize), boat: boat, pager: pager) { content }
             .dynamicTypeSize(...WidgetSize.small.textCeiling)
-            .spoken(Speech().graph(graph, d, boat: boat, airOnly: graph == .weather), chart: SeaChartDescriptor(d: d, graph: graph, airOnly: graph == .weather, boat: boat))
+            .spoken(Speech().graph(graph, d, boat: boat, airOnly: graph == .weather, small: true), chart: SeaChartDescriptor(d: d, graph: graph, airOnly: graph == .weather, boat: boat))
     }
 
     private var content: some View {
@@ -143,6 +144,8 @@ public struct LargeSeaView: View {
             ForEach(SeaGraph.allCases, id: \.self) { g in
                 VStack(alignment: .leading, spacing: 1) {
                     SeaHeadline(d: d, graph: g, compact: false)
+                    // No ratio and run-up lanes here: with three graphs and the boat they leave the wind and
+                    // weather graphs unreadable on a phone (they're on the large Sea Waves and the iPad widgets).
                     SeaChart(d: d, graph: g, axes: true)
                         .frame(maxHeight: .infinity)
                 }
@@ -186,8 +189,12 @@ public struct ExtraLargeSeaView: View {
                 ForEach(SeaGraph.allCases, id: \.self) { g in
                     VStack(alignment: .leading, spacing: 1) {
                         SeaHeadline(d: d, graph: g, compact: false)
-                        SeaChart(d: d, graph: g, axes: true)
-                            .frame(maxHeight: .infinity)
+                        if g == .waves {
+                            WavesWithLanes(d: d, tight: true).frame(maxHeight: .infinity).layoutPriority(1)
+                        } else {
+                            SeaChart(d: d, graph: g, axes: true)
+                                .frame(maxHeight: .infinity)
+                        }
                     }
                 }
                 SeaKey()
@@ -243,8 +250,17 @@ struct SeaHeadline: View {
     let compact: Bool
 
     var body: some View {
+        // "Feels" is the first to go when the line is too long (it's also in the graph and the stats).
+        ViewThatFits(in: .horizontal) {
+            line(feels: true)
+            line(feels: false)
+        }
+        .opacity(stale ? 0.45 : 1)
+    }
+
+    private func line(feels: Bool) -> some View {
         let w = d.waves, m = d.wind
-        HStack(spacing: compact ? 5 : 8) {
+        return HStack(spacing: compact ? 5 : 8) {
             if !compact { Text(graph.title.uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(Contrast.secondary) }
             switch graph {
             case .waves:
@@ -263,11 +279,11 @@ struct SeaHeadline: View {
                 // The small widget shows air temperature only.
                 if !compact { Stat(label: "Sea", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°", emphasize: true, color: SeaColor.wtmp) }
                 Stat(label: compact ? "Air temp" : "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: compact ? "°F" : "°", emphasize: true, color: SeaColor.atmp)
-                if !compact { PressureStat(d: d, color: SeaColor.pres) }
+                if !compact, feels, let f = d.feelsLikeNow { Stat(label: "Feels", value: Fmt.num(f.value), unit: "°", color: Contrast.feelsLikeText) }
+                if !compact { PressureStat(d: d, color: SeaColor.pres).fixedSize() }
             }
             Spacer(minLength: 0)
         }
-        .opacity(stale ? 0.45 : 1)
     }
 
     private var stale: Bool { graph == .waves ? d.wavesStale : graph == .wind ? d.windStale : false }
@@ -312,6 +328,12 @@ struct SeaStats: View {
                 Item(view: AnyView(Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true, color: SeaColor.dpd)), rank: 0),
             ]
             if let apd = w?.averagePeriod { out.append(Item(view: AnyView(Stat(label: "APD", value: Fmt.num(apd.value, 1), unit: "s", color: SeaColor.apd)), rank: 2)) }
+            // Session 7: the ratio and the run-up index (their lanes are on the large widget only).
+            if d.seaState.ratio != nil {
+                out.append(Item(view: AnyView(Text("Ratio \(d.ratioText)").font(.caption.weight(d.seaState.isRough ? .bold : .medium))
+                    .foregroundStyle(d.seaState.isRough ? .red : .secondary).lineLimit(1).minimumScaleFactor(0.75)), rank: 1))
+            }
+            if d.runUp?.latest != nil { out.append(Item(view: AnyView(RunUpLine(d: d)), rank: 1, wide: true)) }
             if w?.swellHeightFeet != nil {
                 out.append(Item(view: AnyView(Stat(label: "Swell", value: "\(Fmt.num(w?.swellHeightFeet?.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s", unit: w?.swellDirection ?? "")), rank: 3))
             }
@@ -331,12 +353,17 @@ struct SeaStats: View {
                 Item(view: AnyView(Stat(label: "20M", value: Fmt.num(m?.windSpeed20mKnots?.value), unit: "kt", color: SeaColor.wspd20)), rank: 2),
             ]
         case .weather:
-            return [
+            var out = [
                 seaStat,
                 Item(view: AnyView(Stat(label: "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F", emphasize: true, color: SeaColor.atmp)), rank: 0),
-                Item(view: AnyView(Stat(label: "Dew", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F")), rank: 3),
-                Item(view: AnyView(PressureStat(d: d, color: SeaColor.pres)), rank: 1, wide: true),
             ]
+            if let f = d.feelsLikeNow { out.append(Item(view: AnyView(Stat(label: "Feels", value: Fmt.num(f.value), unit: "°F", color: Contrast.feelsLikeText)), rank: 2)) }
+            out += [
+                Item(view: AnyView(PressureStat(d: d, color: SeaColor.pres)), rank: 1),
+                Item(view: AnyView(Stat(label: "Dew", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F")), rank: 3),
+            ]
+            if d.rainPeak != nil || !d.fogSpans.isEmpty { out.append(Item(view: AnyView(RainFogLine(d: d)), rank: 1, wide: true)) }
+            return out
         }
     }
 
@@ -417,7 +444,11 @@ struct TopicLine: View {
             if let h = d.peakHeatIndex, HeatLevel(heatIndexF: h.value) != nil {
                 return "heat index \(Fmt.num(h.value))°F \(Fmt.time(h.time))"
             }
-            return d.airRange.map { "next 24 h \(Fmt.num($0.low))–\(Fmt.num($0.high))°F" }
+            // "next 24 h 54–57°F · rain 80% · fog" (session 7).
+            var parts = d.airRange.map { ["next 24 h \(Fmt.num($0.low))–\(Fmt.num($0.high))°F"] } ?? []
+            if let r = d.rainPeak { parts.append("rain \(Fmt.num(r.value))%") }
+            if !d.fogSpans.isEmpty { parts.append("fog") }
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
     }
 
@@ -611,6 +642,8 @@ struct SeaLine: Identifiable {
     var dash: [CGFloat] = []
     /// SF Symbol drawn every 6 hours along the line, so lines differ by shape as well as color.
     var marker: String? = nil
+    /// Pattern for the forecast part (dashed unless set; "feels like" is dash-dot).
+    var forecastDash: [CGFloat] = [3, 2]
 }
 
 struct SeaChart: View {
@@ -650,7 +683,11 @@ struct SeaChart: View {
         case .weather:
             [SeaLine(id: "WTMP", color: SeaColor.wtmp, measured: either("WTMP", prefer: d.waves, d.wind), forecast: []),
              SeaLine(id: "ATMP", color: SeaColor.atmp, measured: either("ATMP", prefer: d.wind, d.waves), forecast: forecast("ATMP"), marker: "circle"),
-             SeaLine(id: "PRES", color: SeaColor.pres, measured: either("PRES", prefer: d.wind, d.waves), forecast: [], right: true, width: 1, dash: [1, 2])]
+             // "Feels like": computed from the buoy in the past, NWS apparent temperature ahead (session 7).
+             SeaLine(id: "FEEL", color: SeaColor.feel, measured: d.feelsLikePast.filter { $0.time >= from && $0.time <= d.date }, forecast: forecast("FEEL"), width: 1.2, marker: "arrowtriangle.down.fill",
+                     forecastDash: [4, 1.5, 1, 1.5]),
+             // Pressure forecast from NOAA's GFS model (session 7).
+             SeaLine(id: "PRES", color: SeaColor.pres, measured: either("PRES", prefer: d.wind, d.waves), forecast: forecast("PRES"), right: true, width: 1, dash: [1, 2])]
         }
     }
 
@@ -705,7 +742,55 @@ struct SeaChart: View {
         let yFor: (SeaLine, Double) -> Double = { l, v in l.right ? scale(v) : v }
         let arrowY = lMax - (lMax - lMin) * 0.08
 
+        // Weather, medium and larger: chance of rain as bars rising from the bottom (0–100% over the
+        // lowest 38% of the graph) and a "≡ fog" band along the top (session 7).
+        let showWx = graph == .weather && axes
+        let pop = showWx ? forecast("POP").filter { $0.value > 0 } : []
+        let popPeak = pop.max { $0.value < $1.value }
+        let popY: (Double) -> Double = { lMin + (lMax - lMin) * 0.38 * $0 / 100 }
+        let fog = showWx ? d.fogSpans : []
+        // Past side (session 7): fog in the same band, and rain as a thin strip along the bottom, from the
+        // nearest airport weather station (it reports whether it rained, not a chance).
+        let pastFog = showWx ? d.pastFogSpans : []
+        let pastRain = showWx ? d.pastRainSpans : []
+
         return Chart {
+            ForEach(pop, id: \.time) { p in
+                RectangleMark(xStart: .value("Time", p.time + 300), xEnd: .value("Time", p.time + 3300),
+                              yStart: .value("Rain", lMin), yEnd: .value("Rain", popY(p.value)))
+                    .foregroundStyle(SeaColor.rain.opacity(0.4))
+                    .annotation(position: .top, spacing: 0) {
+                        if p.time == popPeak?.time, p.value >= 20 {
+                            Text("\(Fmt.num(p.value))%").font(.system(size: 8, weight: .bold)).foregroundStyle(SeaColor.rain).fixedSize()
+                        }
+                    }
+            }
+            ForEach(Array(pastRain.enumerated()), id: \.offset) { i, r in
+                RectangleMark(xStart: .value("Time", r.start), xEnd: .value("Time", r.end),
+                              yStart: .value("Rain", lMin), yEnd: .value("Rain", lMin + (lMax - lMin) * 0.06))
+                    .foregroundStyle(SeaColor.rain.opacity(0.75))
+                    .annotation(position: .top, alignment: .leading, spacing: 1) {
+                        if i == 0 { Text("rain").font(.system(size: 8, weight: .bold)).foregroundStyle(SeaColor.rain).fixedSize() }
+                    }
+            }
+            ForEach(Array(pastFog.enumerated()), id: \.offset) { _, f in
+                RectangleMark(xStart: .value("Time", f.start), xEnd: .value("Time", f.end),
+                              yStart: .value("Fog", lMax - (lMax - lMin) * 0.14), yEnd: .value("Fog", lMax))
+                    .foregroundStyle(Color.gray.opacity(0.3))
+                    .annotation(position: .overlay) {
+                        if f.end.timeIntervalSince(f.start) >= 2 * 3600 {
+                            Text("≡ fog").font(.system(size: 8, weight: .bold)).foregroundStyle(Contrast.secondary).fixedSize()
+                        }
+                    }
+            }
+            ForEach(Array(fog.enumerated()), id: \.offset) { _, f in
+                RectangleMark(xStart: .value("Time", f.start), xEnd: .value("Time", f.end),
+                              yStart: .value("Fog", lMax - (lMax - lMin) * 0.14), yEnd: .value("Fog", lMax))
+                    .foregroundStyle(Color.gray.opacity(0.3))
+                    .annotation(position: .overlay) {
+                        Text("≡ fog").font(.system(size: 8, weight: .bold)).foregroundStyle(Contrast.secondary).fixedSize()
+                    }
+            }
             ForEach(lines) { l in
                 if l.area {
                     ForEach(l.measured, id: \.time) { p in
@@ -731,7 +816,7 @@ struct SeaChart: View {
                 ForEach(l.forecast, id: \.time) { p in
                     LineMark(x: .value("Time", p.time), y: .value("Value", yFor(l, p.value)), series: .value("Series", l.id + " forecast"))
                         .foregroundStyle(l.color)
-                        .lineStyle(StrokeStyle(lineWidth: l.width, dash: [3, 2]))
+                        .lineStyle(StrokeStyle(lineWidth: l.width, dash: l.forecastDash))
                         .interpolationMethod(.stepEnd)
                 }
             }
@@ -797,8 +882,12 @@ public extension StationSnapshot {
             "WSPD20": hist { 6 + 3 * (1 - $0 / 24) + sin($0 / 2) },
             "WDIR": hist { 200 + 110 * (1 - $0 / 24) },
             "WTMP": hist { 13.3 + 0.1 * sin($0 / 4) },
-            "ATMP": hist { 15 + 2 * sin($0 / 24 * .pi * 2) },
+            "ATMP": hist { 9 + 1.5 * sin($0 / 24 * .pi * 2) },
+            "DEWP": hist { 6 + sin($0 / 24 * .pi * 2) },
             "PRES": hist { 1018 - 3.8 * (1 - $0 / 24) },
+            // Swell building: period 10 s → 15 s over the last 9 hours (run-up index ≈ 21 → 33).
+            "SwH": hist { $0 > 9 ? 1.35 : 1.5 },
+            "SwP": hist { $0 > 9 ? 10 : ($0 > 6 ? 12 : 15) },
         ]
         var obs = s.buoy?.waves
         obs?.history = history
@@ -813,8 +902,18 @@ public extension StationSnapshot {
             "windSpeed": [span(0, 6, 33), span(6, 12, 45), span(12, 24, 38)],
             "windGust": [span(0, 6, 50), span(6, 12, 65), span(12, 24, 55)],
             "windDirection": [span(0, 12, 200), span(12, 24, 230)],
-            "temperature": [span(0, 6, 14), span(6, 12, 12), span(12, 24, 13)],
+            "temperature": [span(0, 6, 10), span(6, 12, 8), span(12, 24, 9)],
+            "apparentTemperature": [span(0, 6, 7), span(6, 12, 4), span(12, 24, 6)],
+            "probabilityOfPrecipitation": [span(0, 3, 5), span(3, 6, 15), span(6, 9, 40), span(9, 12, 70), span(12, 15, 80), span(15, 18, 55), span(18, 21, 25), span(21, 24, 10)],
+            "probabilityOfThunder": [span(0, 24, 12)],
+            "visibility": [span(0, 14, 16000), span(14, 20, 800), span(20, 24, 16000)],
+            "weather": [span(14, 20, 1)],
         ])
+        // Past: rain overnight and a short fog patch at the airport.
+        s.seaForecast?.observed = ObservedWeather(stationID: "KONP", name: "Newport, Newport Municipal Airport", latitude: 44.58, longitude: -124.06,
+            observations: stride(from: -25.0, through: 0, by: 1).map { h in
+                .init(time: now + h * 3600, visibilityMeters: (-9.0 ... -7).contains(h) ? 800 : 16000, rain: (-18.0 ... -13).contains(h))
+            })
         return s
     }
 }
@@ -920,5 +1019,323 @@ struct BigBoatPage: View {
                 PagedRow(pager: pager, count: count) { Text(" ") }
             }
         }
+    }
+}
+
+// MARK: - Lanes under the waves graph (large sizes, session 7)
+
+/// Same time axis and axis widths as `SeaChart`, so a lane lines up under the waves graph.
+private struct LaneAxes: ViewModifier {
+    let d: Display
+    let ticks: [Double]
+    let label: (Double) -> String
+    let color: Color
+
+    func body(content: Content) -> some View {
+        content
+            .chartXScale(domain: (d.date - seaPast)...(d.date + seaFuture))
+            .chartLegend(.hidden)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .hour, count: 12)) { _ in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .leading, values: ticks) { v in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.15))
+                    AxisValueLabel {
+                        if let y = v.as(Double.self) { Text(label(y)).foregroundStyle(color).frame(width: 18, alignment: .trailing) }
+                    }
+                }
+                AxisMarks(position: .trailing, values: ticks) { _ in
+                    AxisValueLabel { Text("").frame(width: 28) }
+                }
+            }
+    }
+}
+
+/// DPD ÷ WVHT over time: buoy (solid) then NWS forecast (dashed), ■ every 6 hours, and the rough zone
+/// below 2 shaded red with a dashed line, labeled so it doesn't rely on color.
+struct RatioLane: View {
+    let d: Display
+    static let top = 4.0
+
+    private var measured: [BuoyReading] {
+        let h = (d.waves?.series("WVHT") ?? []).filter { $0.time >= d.date - seaPast && $0.time <= d.date }
+        let p = d.waves?.series("DPD") ?? []
+        return h.compactMap { hr in
+            guard let pr = p.min(by: { abs($0.time.timeIntervalSince(hr.time)) < abs($1.time.timeIntervalSince(hr.time)) }),
+                  abs(pr.time.timeIntervalSince(hr.time)) <= 600, let r = SeaState(waveHeightFeet: hr.value, dominantPeriod: pr.value).ratio else { return nil }
+            return BuoyReading(value: min(r, Self.top), time: hr.time)
+        }
+    }
+
+    var body: some View {
+        let m = measured
+        let f = d.forecastRatio.map { BuoyReading(value: min($0.reading.value, Self.top), time: $0.reading.time) }
+        let marks = (m + f).filter { Int($0.time.timeIntervalSince(d.date - seaPast) / 3600) % 6 == 3 }
+        Chart {
+            RectangleMark(xStart: .value("Time", d.date - seaPast), xEnd: .value("Time", d.date + seaFuture),
+                          yStart: .value("Ratio", 0), yEnd: .value("Ratio", SeaState.minRatio))
+                .foregroundStyle(Color.red.opacity(0.12))
+            RuleMark(y: .value("Rough", SeaState.minRatio))
+                .foregroundStyle(Color.red.opacity(0.8))
+                .lineStyle(StrokeStyle(lineWidth: 0.75, dash: [2, 2]))
+            ForEach(m, id: \.time) { p in
+                LineMark(x: .value("Time", p.time), y: .value("Ratio", p.value), series: .value("Series", "measured"))
+                    .foregroundStyle(SeaColor.ratio).lineStyle(StrokeStyle(lineWidth: 1.3))
+            }
+            ForEach(f, id: \.time) { p in
+                LineMark(x: .value("Time", p.time), y: .value("Ratio", p.value), series: .value("Series", "forecast"))
+                    .foregroundStyle(SeaColor.ratio).lineStyle(StrokeStyle(lineWidth: 1.3, dash: [3, 2]))
+                    .interpolationMethod(.stepEnd)
+            }
+            ForEach(marks, id: \.time) { p in
+                PointMark(x: .value("Time", p.time), y: .value("Ratio", p.value))
+                    .symbol { Image(systemName: "square.fill").font(.system(size: 5, weight: .bold)).foregroundStyle(SeaColor.ratio) }
+            }
+            RuleMark(x: .value("Now", d.date)).foregroundStyle(Color.gray.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 0.75))
+        }
+        .chartYScale(domain: 0...Self.top)
+        .modifier(LaneAxes(d: d, ticks: [2], label: { Fmt.num($0) }, color: .red))
+        .overlay(alignment: .topLeading) {
+            Text("■ DPD÷WVHT \(d.ratioText) · rough below 2").font(.system(size: 9, weight: .semibold)).foregroundStyle(SeaColor.ratio)
+                .padding(.leading, 24).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .opacity(d.wavesStale ? 0.45 : 1)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The run-up index from the buoy: solid to "now" with a ◆, nothing after (there's no forecast).
+struct RunUpLane: View {
+    let d: Display
+
+    var body: some View {
+        let run = d.runUp
+        let pts = (run?.points ?? []).filter { $0.time >= d.date - seaPast }
+        let fc = run?.forecast ?? []
+        let top = max(60, (((pts + fc).map(\.value).max() ?? 0) * 1.15 / 20).rounded(.up) * 20)
+        Chart {
+            ForEach(pts, id: \.time) { p in
+                LineMark(x: .value("Time", p.time), y: .value("Run-up", p.value), series: .value("Series", "measured"))
+                    .foregroundStyle(SeaColor.runUp).lineStyle(StrokeStyle(lineWidth: 1.4))
+            }
+            ForEach(fc, id: \.time) { p in
+                LineMark(x: .value("Time", p.time), y: .value("Run-up", p.value), series: .value("Series", "forecast"))
+                    .foregroundStyle(SeaColor.runUp).lineStyle(StrokeStyle(lineWidth: 1.3, dash: [3, 2]))
+            }
+            if let last = pts.last {
+                PointMark(x: .value("Time", last.time), y: .value("Run-up", last.value))
+                    .symbol { Image(systemName: "diamond.fill").font(.system(size: 7, weight: .bold)).foregroundStyle(SeaColor.runUp) }
+            }
+            RuleMark(x: .value("Now", d.date)).foregroundStyle(Color.gray.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 0.75))
+        }
+        .chartYScale(domain: 0...top)
+        .modifier(LaneAxes(d: d, ticks: [top / 2], label: { Fmt.num($0) }, color: SeaColor.runUp))
+        .overlay(alignment: .topLeading) {
+            Text("◆ Run-up \(run?.latest.map { Fmt.num($0.value) + (run?.isRising == true ? "↑ " : " ") } ?? "")\(run.map { $0.source == .swell ? "(swell, exp.)" : "(whole sea, exp.)" } ?? "(exp.)")")
+                .font(.system(size: 9, weight: .semibold)).foregroundStyle(SeaColor.runUp)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .padding(.leading, 24)
+        }
+        .opacity(d.wavesStale ? 0.45 : 1)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The waves graph with its two lanes (large sizes). `tight`: the combined Sea widgets, which also
+/// fit the wind and weather graphs.
+struct WavesWithLanes: View {
+    let d: Display
+    var tight = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            SeaChart(d: d, graph: .waves, axes: true).frame(minHeight: tight ? 46 : 70, maxHeight: .infinity)
+            RatioLane(d: d).frame(height: tight ? 20 : 26)
+            RunUpLane(d: d).frame(height: tight ? 22 : 28)
+        }
+    }
+}
+
+/// "▮ rain 80% 21:00  ≡ fog 02–08" (medium Weather, session 7).
+struct RainFogLine: View {
+    let d: Display
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let r = d.rainPeak {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text("▮ rain").font(.caption2.weight(.semibold)).foregroundStyle(SeaColor.rain)
+                    Text("\(Fmt.num(r.value))%").font(.caption.weight(.bold))
+                    Text(Fmt.time(r.time)).font(.caption2).foregroundStyle(Contrast.secondary)
+                }
+            }
+            if let f = d.fogSpans.first {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text("≡ fog").font(.caption2.weight(.semibold)).foregroundStyle(Contrast.secondary)
+                    Text("\(Fmt.hour(f.start))–\(Fmt.hour(f.end))").font(.caption.weight(.bold))
+                }
+            }
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+    }
+}
+
+// MARK: - Large, one topic (Sea Waves, Sea Wind, Sea Weather; session 7)
+
+public struct LargeTopicSeaView: View {
+    let d: Display
+    let graph: SeaGraph
+    let boat: Boat?
+    var pager: WidgetPager
+    @Environment(\.dynamicTypeSize) private var typeSize
+    public init(_ d: Display, graph: SeaGraph, boat: Boat?, pager: WidgetPager = .first) {
+        self.d = d
+        self.graph = graph
+        self.boat = boat
+        self.pager = pager
+    }
+
+    public var body: some View {
+        SeaPageView(d: d, size: .large, pages: pager.isDisabled ? [.normal] : WidgetPlan.sea(graph: graph, size: .large, type: typeSize), boat: boat, pager: pager) {
+            FitOrShrink(shrink: typeSize <= .large) { content } fallback: { content }
+        }
+        .dynamicTypeSize(...WidgetSize.large.textCeiling)
+        .spoken(Speech().graph(graph, d, boat: boat), chart: SeaChartDescriptor(d: d, graph: graph, boat: boat))
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(d.stationName).font(.headline).lineLimit(1)
+                SeaSourceLabel(d: d, graph: graph)
+                Spacer(minLength: 0)
+                if graph == .waves { RoughBadge(sea: d.seaState) }
+            }
+            SeaHeadline(d: d, graph: graph, compact: false)
+            if graph == .waves {
+                WavesWithLanes(d: d).frame(maxHeight: .infinity)
+            } else {
+                SeaChart(d: d, graph: graph, axes: true).frame(maxHeight: .infinity)
+            }
+            LargeTopicStats(d: d, graph: graph)
+            switch graph {
+            case .waves: BoatBlock(d: d, boat: boat, detailed: false)
+            case .wind: GustBlock(d: d, boat: boat)
+            case .weather:
+                if let sea = d.seaTempF, let risk = SeaTempRisk(seaF: sea.value) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("Sea \(Fmt.num(sea.value))°F").fontWeight(.bold).foregroundStyle(SeaColor.wtmp)
+                        Text(risk.spoken).foregroundStyle(Contrast.secondary)
+                    }
+                    .font(.caption2).lineLimit(1).minimumScaleFactor(0.75)
+                }
+            }
+            Divider()
+            TopicLine(d: d, graph: graph, boat: boat, twoLines: true)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+}
+
+/// The large topic widgets' values, two to a row.
+struct LargeTopicStats: View {
+    let d: Display
+    let graph: SeaGraph
+
+    private var items: [(String, String, Color?)] {
+        let w = d.waves, m = d.wind
+        switch graph {
+        case .waves:
+            var out: [(String, String, Color?)] = []
+            if let h = w?.swellHeightFeet { out.append(("Swell", "\(Fmt.num(h.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s \(w?.swellDirection ?? "")", nil)) }
+            if let h = w?.windWaveHeightFeet { out.append(("Wind wv", "\(Fmt.num(h.value, 1))ft \(Fmt.num(w?.windWavePeriod?.value))s \(w?.windWaveDirection ?? "")", nil)) }
+            if let st = w?.steepness, st != "N/A" { out.append(("Steepness", st.replacingOccurrences(of: "_", with: " ").lowercased(), nil)) }
+            if let mwd = w?.meanWaveDirection { out.append(("MWD", Fmt.compass(mwd.value), nil)) }
+            if let sea = d.seaTempF { out.append(("Sea", "\(Fmt.num(sea.value))°F" + (SeaTempRisk(seaF: sea.value).map { " \($0.note)" } ?? ""), SeaColor.wtmp)) }
+            return out
+        case .wind:
+            var out: [(String, String, Color?)] = []
+            if let g = d.peakGust { out.append(("Peak gust", "\(Fmt.num(g.value)) kt \(Fmt.dayTime(g.time, relativeTo: d.date))", SeaColor.gst)) }
+            if let p = d.seaForecast?.series("WSPD", from: d.date, to: d.date + seaFuture).max(by: { $0.value < $1.value }) {
+                out.append(("Peak wind", "\(Fmt.num(p.value)) kt \(Fmt.dayTime(p.time, relativeTo: d.date))", SeaColor.wspd))
+            }
+            let p = m?.pressureHPa ?? w?.pressureHPa, t = m?.pressureTendency ?? w?.pressureTendency
+            if let p { out.append(("PRES", Fmt.num(p.value) + (t.map { " " + ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? ""), nil)) }
+            if let a = m?.airTempF ?? w?.airTempF { out.append(("Air", "\(Fmt.num(a.value))°F", SeaColor.atmp)) }
+            return out
+        case .weather:
+            var out: [(String, String, Color?)] = []
+            if let r = d.airRange { out.append(("Next 24 h", "\(Fmt.num(r.low))–\(Fmt.num(r.high))°F", nil)) }
+            if let f = d.feelsLikeLow { out.append(("Feels like", "as low as \(Fmt.num(f.value))°F", Contrast.feelsLikeText)) }
+            if let r = d.rainPeak { out.append(("Rain", "\(Fmt.num(r.value))% \(Fmt.dayTime(r.time, relativeTo: d.date))", SeaColor.rain)) }
+            if let f = d.fogSpans.first { out.append(("Fog", "\(Fmt.dayTime(f.start, relativeTo: d.date))–\(Fmt.time(f.end))", nil)) }
+            if let dew = m?.dewPointF ?? w?.dewPointF { out.append(("Dew", "\(Fmt.num(dew.value))°F", nil)) }
+            if let t = d.thunderPeak { out.append(("Thunder", "\(Fmt.num(t.value))%", nil)) }
+            return out
+        }
+    }
+
+    var body: some View {
+        let all = items
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
+            ForEach(Array(stride(from: 0, to: all.count, by: 2)), id: \.self) { i in
+                GridRow {
+                    cell(all[i])
+                    if i + 1 < all.count { cell(all[i + 1]) } else { Color.clear.frame(height: 1) }
+                }
+            }
+        }
+        .opacity(graph == .wind ? (d.windStale ? 0.45 : 1) : graph == .waves ? (d.wavesStale ? 0.45 : 1) : 1)
+    }
+
+    private func cell(_ item: (String, String, Color?)) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(item.0).font(.caption2.weight(item.2 == nil ? .regular : .semibold)).foregroundStyle(item.2 ?? Contrast.secondary)
+            Text(item.1).font(.caption.weight(.semibold))
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The boat's gust levels and the forecast peak (large Sea Wind, user-approved, session 7):
+/// "30 ft cruiser  REEF 18 · LOWER SAILS 27 · DANGER 34 kt" / "Forecast peak gust 35 kt → DANGER".
+struct GustBlock: View {
+    let d: Display
+    let boat: Boat?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Image(systemName: "sailboat.fill")
+                if let boat {
+                    Text(boat.title).fontWeight(.semibold)
+                    Text(GustLevel.limits(lengthFeet: boat.lengthFeet).map { "\($0.0.label) \(Fmt.num($0.1))" }.joined(separator: " · ") + " kt")
+                        .foregroundStyle(Contrast.secondary)
+                } else {
+                    Text("No boat set. Choose one in the app.").foregroundStyle(Contrast.secondary)
+                }
+            }
+            .font(.caption)
+            if let g = d.peakGust {
+                HStack(spacing: 3) {
+                    Text("Forecast peak gust \(Fmt.num(g.value)) kt")
+                    if let boat, let level = GustLevel(gustKnots: g.value, boat: boat) {
+                        Text("→ \(level.label)").fontWeight(.bold).foregroundStyle(level == .danger ? .red : .orange)
+                    }
+                }
+                .font(.caption2)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
     }
 }

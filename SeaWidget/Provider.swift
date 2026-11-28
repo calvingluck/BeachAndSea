@@ -73,6 +73,8 @@ func favoriteFor(_ entity: StationEntity?) -> Favorite? {
 /// small and medium sizes show; large sizes show all three.
 struct SeaProvider: AppIntentTimelineProvider {
     let graph: SeaGraph
+    /// The "Sea" widget: its own page key, so its pages don't follow a large Sea Waves widget's.
+    var combined = false
 
     func placeholder(in context: Context) -> TideEntry {
         TideEntry(date: .now, snapshot: .seaPreview(), graph: graph, boat: Boat.Preset.cruiser.boat)
@@ -87,6 +89,6 @@ struct SeaProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: SelectStationIntent, in context: Context) async -> Timeline<TideEntry> {
         let fav = favoriteFor(configuration.station)
-        return await Provider.timeline(for: fav, graph: graph, pageKey: pageKey("sea-\(graph.rawValue)", context.family, fav), now: .now)
+        return await Provider.timeline(for: fav, graph: graph, pageKey: pageKey(combined ? "sea-all" : "sea-\(graph.rawValue)", context.family, fav), now: .now)
     }
 }

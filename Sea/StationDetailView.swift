@@ -32,19 +32,19 @@ struct StationDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let snap { VStack(alignment: .leading, spacing: 20) { AlertTitles(snap: snap) }.readAloudTarget(.rightNow, reader) }
-                #if !os(tvOS)
-                // iPhone, iPad and Mac: the widgets next (not read aloud: they repeat "Right now").
-                if let snap { WidgetPreviews(snap: snap) }
-                #endif
                 if let snap {
-                    // The everyday parts first, the technical ones later (user, session 6): read aloud
-                    // goes top to bottom and people stop when they've heard enough.
+                    // The user's order (session 7): the everyday parts first, the technical ones later, so
+                    // read aloud (top to bottom) can be stopped once enough has been heard.
                     AlertsSection(snap: snap).readAloudTarget(.alerts, reader)
                     MinusTideList(snap: snap).readAloudTarget(.minusTides, reader)
+                    // The widgets (not read aloud: they repeat "Right now"); Top Shelf cards on Apple TV.
+                    WidgetPreviews(snap: snap)
+                    BeachForecastSection(snap: snap).readAloudTarget(.beachForecast, reader)
                     ForecastSection(snap: snap).readAloudTarget(.forecast, reader)
+                    RunUpSection(snap: snap).readAloudTarget(.runUp, reader)
+                    RatioSection(snap: snap).readAloudTarget(.ratio, reader)
                     BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
                     BuoyReadingsSection(snap: snap).readAloudTarget(.buoys, reader)
-                    RatioSection(snap: snap).readAloudTarget(.ratio, reader)
                     SourcesView(snap: snap).readAloudTarget(.sources, reader)
                 } else {
                     ProgressView("Loading \(favorite.displayName)…")
@@ -52,9 +52,6 @@ struct StationDetailView: View {
                 }
                 OverridesForm(favorite: favorite)
                 if let snap {
-                    #if os(tvOS)
-                    WidgetPreviews(snap: snap)
-                    #endif
                     if !snap.errors.isEmpty {
                         HeadedBox("Problems") {
                             ForEach(snap.errors.sorted(by: { $0.key < $1.key }), id: \.key) { k, v in
@@ -187,6 +184,9 @@ struct WidgetPreviews: View {
             FlowRow {
                 WidgetFrame(size: WidgetMetrics.large) { LargeSeaView(d, boat: model.boat) }
                 ForEach(SeaGraph.allCases, id: \.self) { g in
+                    WidgetFrame(size: WidgetMetrics.large) { LargeTopicSeaView(d, graph: g, boat: model.boat) }
+                }
+                ForEach(SeaGraph.allCases, id: \.self) { g in
                     WidgetFrame(size: WidgetMetrics.medium) { MediumSeaView(d, graph: g, boat: model.boat) }
                 }
                 ForEach(SeaGraph.allCases, id: \.self) { g in
@@ -282,27 +282,29 @@ struct WidgetFrame<Content: View>: View {
     }
 }
 
+/// Tide Pool Planning (user-approved, session 7; was "Daylight minus tides"): each daylight minus tide
+/// in the 3-month search as one sentence, with the window it stays at −2 ft or lower with the sun up.
 struct MinusTideList: View {
     let snap: StationSnapshot
 
     var body: some View {
-        HeadedBox("Daylight minus tides (≤ −2.0 ft, sun up)", spoken: "Daylight minus tides, 2 feet below low water or lower, with the sun up") {
-            VStack(alignment: .leading, spacing: 4) {
+        HeadedBox("Tide Pool Planning") {
+            VStack(alignment: .leading, spacing: 6) {
                 let upcoming = snap.tide?.minusTides.filter { $0.daylightEnd > .now } ?? []
                 if upcoming.isEmpty {
-                    Text("None before \(snap.tide?.minusTideSearchEnd.formatted(date: .abbreviated, time: .omitted) ?? "—").")
-                        .foregroundStyle(.secondary)
+                    Text("No tides ≤ −2.0 ft during daylight within the next \(Speech.tidePoolMonths) months. Maybe consider dock fouling instead.")
+                        .accessibilityLabel(Text(Speech().tidePoolNone()))
                         .tvFocusable()
                 }
                 ForEach(upcoming, id: \.lowTime) { m in
-                    HStack {
-                        Text(Fmt.day(m.lowTime)).bold()
-                        Text("low \(Fmt.feet(m.lowHeight)) ft at \(Fmt.time(m.lowTime))").foregroundStyle(.orange)
-                        Spacer()
-                        Text("≤ −2 with sun up \(Fmt.time(m.daylightStart))–\(Fmt.time(m.daylightEnd))")
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Ideal tides will be \(Fmt.feet(m.bestHeight)) ft during daylight hours on \(Speech().longDate(m.bestTime)) at \(Fmt.time(m.bestTime))")
+                        Text("sun up and ≤ −2 ft \(Fmt.time(m.daylightStart))–\(Fmt.time(m.daylightEnd))")
+                            .font(.subheadline).foregroundStyle(.secondary)
                     }
                     .monospacedDigit()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(Speech().tidePool(m) + " With the sun up and at minus 2 feet or lower from \(Speech().clock(m.daylightStart)) to \(Speech().clock(m.daylightEnd))."))
                     .tvFocusable()
                 }
             }
@@ -372,6 +374,12 @@ struct SourcesView: View {
         out.append(("Shore zone", snap.sources?.shoreZone ?? "—", snap.sources?.shoreZone.flatMap(Links.alerts)))
         out.append(("County / fire zone", [snap.sources?.county, snap.sources?.fireZone].compactMap { $0 }.joined(separator: " / ") + " (app alerts only)", nil))
         out.append(("Nearest bar", bar(snap.warnings?.bar), snap.warnings?.bar == nil ? nil : Links.bars))
+        if let f = snap.seaForecast {
+            out.append(("Model forecasts", String(format: "NOAA GFS pressure and WaveWatch III swell near %.2f, %.2f (via PacIOOS ERDDAP)", f.latitude, f.longitude), nil))
+        }
+        if let w = snap.seaForecast?.observed {
+            out.append(("Weather station", "\(w.stationID) \(w.name): past rain and fog", URL(string: "https://www.weather.gov/wrh/timeseries?site=\(w.stationID)")))
+        }
         out.append(("Updated", [
             snap.tide.map { "tide \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },
             snap.buoy.map { "buoy \($0.fetchedAt.formatted(date: .omitted, time: .shortened))" },

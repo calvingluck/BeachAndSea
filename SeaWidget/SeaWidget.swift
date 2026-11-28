@@ -36,8 +36,8 @@ struct SeaConditionsWidget: Widget {
     let kind = "SeaConditionsWidget"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: kind, intent: SelectStationIntent.self, provider: SeaProvider(graph: .waves)) { entry in
-            SeaConditionsEntryView(entry: entry)
+        AppIntentConfiguration(kind: kind, intent: SelectStationIntent.self, provider: SeaProvider(graph: .waves, combined: true)) { entry in
+            SeaConditionsEntryView(entry: entry, combined: true)
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Sea")
@@ -47,22 +47,22 @@ struct SeaConditionsWidget: Widget {
     }
 }
 
-/// One graph (small and medium).
+/// One graph (small, medium and, since session 7, large).
 private func seaGraphConfiguration(kind: String, graph: SeaGraph, name: String, description: String) -> some WidgetConfiguration {
     AppIntentConfiguration(kind: kind, intent: SelectStationIntent.self, provider: SeaProvider(graph: graph)) { entry in
-        SeaConditionsEntryView(entry: entry)
+        SeaConditionsEntryView(entry: entry, combined: false)
             .containerBackground(.background, for: .widget)
     }
     .configurationDisplayName(name)
     .description(description)
-    .supportedFamilies([.systemSmall, .systemMedium])
+    .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     .contentMarginsDisabled()
 }
 
 struct SeaWavesWidget: Widget {
     var body: some WidgetConfiguration {
         seaGraphConfiguration(kind: "SeaWavesWidget", graph: .waves, name: "Sea Waves",
-                              description: "Wave height and periods (WVHT, DPD, APD): 24 hours measured, 24 hours forecast.")
+                              description: "Wave height and periods (WVHT, DPD, APD): 24 hours measured, 24 hours forecast. Large adds the DPD÷WVHT ratio and the run-up index.")
     }
 }
 
@@ -76,7 +76,7 @@ struct SeaWindWidget: Widget {
 struct SeaWeatherWidget: Widget {
     var body: some WidgetConfiguration {
         seaGraphConfiguration(kind: "SeaWeatherWidget", graph: .weather, name: "Sea Weather",
-                              description: "Air temperature (small); water, air and pressure (medium): measured and forecast.")
+                              description: "Air temperature (small); water, air, pressure, feels like, rain and fog (medium and large): measured and forecast.")
     }
 }
 
@@ -97,11 +97,14 @@ struct SeaConditionsEntryView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetContentMargins) private var margins
     let entry: TideEntry
+    /// The "Sea" widget (all three graphs) rather than one topic.
+    var combined = true
 
     var body: some View {
         if let snap = entry.snapshot {
             let d = snap.display(at: entry.date)
             switch family {
+            case .systemLarge where !combined: LargeTopicSeaView(d, graph: entry.graph, boat: entry.boat, pager: pager(entry)).padding(margins)
             case .systemSmall: SmallSeaView(d, graph: entry.graph, boat: entry.boat, pager: pager(entry)).padding(SmallTideView.margin)
             case .systemMedium: MediumSeaView(d, graph: entry.graph, boat: entry.boat, pager: pager(entry)).padding(margins)
             case .systemExtraLarge: ExtraLargeSeaView(d, boat: entry.boat, pager: pager(entry)).padding(margins)

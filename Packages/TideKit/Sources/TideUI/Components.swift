@@ -169,6 +169,27 @@ struct MinusTideLine: View {
 }
 
 /// Warnings when there are any (beach safety first); otherwise the next daylight minus tide.
+/// "◆ Run-up 36↑ exp.": the latest run-up index, ↑ when it rose more than 5 in 6 hours (session 7).
+struct RunUpLine: View {
+    let d: Display
+
+    var body: some View {
+        if let r = d.runUp, let last = r.latest {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Image(systemName: "diamond.fill").font(.system(size: 8, weight: .bold))
+                Text("Run-up").font(.caption.weight(.semibold))
+                Text("\(Fmt.num(last.value))\(r.isRising ? "↑" : "")").font(.caption.weight(.bold))
+                Text("exp.").font(.caption2).foregroundStyle(Contrast.secondary)
+            }
+            .foregroundStyle(Contrast.runUp)
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .opacity(d.wavesStale ? 0.45 : 1)
+        }
+    }
+}
+
 struct BottomSlot: View {
     let d: Display
     let maxWarningLines: Int

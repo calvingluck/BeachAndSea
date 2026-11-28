@@ -17,6 +17,11 @@ public enum Links {
         URL(string: "https://forecast.weather.gov/shmrn.php?mz=\(zone.lowercased())")
     }
 
+    /// forecast.weather.gov's 7-day forecast page for a point (the MapClick page), by latitude and longitude.
+    public static func pointForecast(latitude: Double, longitude: Double) -> URL? {
+        URL(string: String(format: "https://forecast.weather.gov/MapClick.php?lat=%.4f&lon=%.4f", latitude, longitude))
+    }
+
     /// Full text of every active alert for a zone, marine (PZZ252) or land (ORZ102).
     public static func alerts(zone: String) -> URL? {
         URL(string: "https://marine.weather.gov/showsigwx.php?warnzone=\(zone.uppercased())&warncounty=marine")

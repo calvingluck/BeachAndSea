@@ -80,6 +80,91 @@ public extension StationSnapshot.Display {
 
     /// The sea temperature (wave buoy first).
     var seaTempF: BuoyReading? { waves?.waterTempF ?? wind?.waterTempF }
+
+    // MARK: Forecast extras (session 7)
+
+    /// Forecast DPD ÷ WVHT, hourly over the next 24 hours, with whether each hour counts as rough.
+    var forecastRatio: [(reading: BuoyReading, rough: Bool)] {
+        let h = seaForecast?.series("WVHT", from: date, to: date + 86400) ?? []
+        let p = seaForecast?.series("DPD", from: date, to: date + 86400) ?? []
+        return h.compactMap { hr in
+            guard hr.value > 0, let pr = p.first(where: { $0.time == hr.time }) else { return nil }
+            let s = SeaState(waveHeightFeet: hr.value, dominantPeriod: pr.value)
+            guard let r = s.ratio else { return nil }
+            return (BuoyReading(value: r, time: hr.time), s.isRough)
+        }
+    }
+
+    /// The lowest forecast ratio in the next 24 hours.
+    var forecastRatioLow: (reading: BuoyReading, rough: Bool)? {
+        forecastRatio.min { $0.reading.value < $1.reading.value }
+    }
+
+    /// The lowest "feels like" temperature in the next 24 hours, when it's at least 2° below the
+    /// forecast low (otherwise it adds nothing to the air temperature).
+    var feelsLikeLow: BuoyReading? {
+        let f = seaForecast?.series("FEEL", from: date, to: date + 86400) ?? []
+        guard let low = f.min(by: { $0.value < $1.value }) else { return nil }
+        if let air = airRange, low.value.rounded() > air.low.rounded() - 2 { return nil }
+        return low
+    }
+
+    /// "Feels like" over the past hours, computed from the buoy's own air temperature, wind and dew
+    /// point the way NWS defines apparent temperature (wind chill, heat index or the air itself).
+    /// Uses the buoy that reports air temperature (wind buoy first). Buoy wind is at about 4 m.
+    var feelsLikePast: [BuoyReading] {
+        let obs = (wind?.series("ATMP").isEmpty == false) ? wind : waves
+        guard let obs else { return [] }
+        let air = obs.series("ATMP"), wspd = obs.series("WSPD"), dew = obs.series("DEWP")
+        func near(_ s: [BuoyReading], _ t: Date) -> Double? {
+            s.min { abs($0.time.timeIntervalSince(t)) < abs($1.time.timeIntervalSince(t)) }
+                .flatMap { abs($0.time.timeIntervalSince(t)) <= 1800 ? $0.value : nil }
+        }
+        return air.map { a in
+            BuoyReading(value: FeelsLike.fahrenheit(airF: a.value, windKnots: near(wspd, a.time), dewPointF: near(dew, a.time)), time: a.time)
+        }
+    }
+
+    /// The forecast "feels like" temperature now (the first forecast hour).
+    var feelsLikeNow: BuoyReading? { seaForecast?.series("FEEL", from: date, to: date + 3600).first }
+
+    /// The highest chance of rain in the next 24 hours, from 20% (lower isn't worth a line).
+    var rainPeak: BuoyReading? {
+        guard let p = seaForecast?.series("POP", from: date, to: date + 86400).max(by: { $0.value < $1.value }), p.value >= 20 else { return nil }
+        return p
+    }
+
+    /// The highest chance of thunder in the next 24 hours, from 10%.
+    var thunderPeak: BuoyReading? {
+        guard let p = seaForecast?.series("THDR", from: date, to: date + 86400).max(by: { $0.value < $1.value }), p.value >= 10 else { return nil }
+        return p
+    }
+
+    /// Forecast hours with visibility under 1 mile, merged into spans. `named` is true when the NWS
+    /// weather calls it fog in that span.
+    /// Past 24 hours at the nearest airport weather station: when it was raining (or drizzling).
+    var pastRainSpans: [(start: Date, end: Date)] {
+        seaForecast?.observed?.spans(from: date - 86400, to: date) { $0.rain } ?? []
+    }
+
+    /// Past 24 hours at the nearest airport weather station: visibility under 1 mile.
+    var pastFogSpans: [(start: Date, end: Date)] {
+        seaForecast?.observed?.spans(from: date - 86400, to: date) { $0.fog } ?? []
+    }
+
+    var fogSpans: [(start: Date, end: Date, named: Bool)] {
+        let vis = seaForecast?.series("VISMI", from: date, to: date + 86400) ?? []
+        let fog = Set((seaForecast?.series("FOG", from: date, to: date + 86400) ?? []).filter { $0.value > 0 }.map(\.time))
+        var out: [(start: Date, end: Date, named: Bool)] = []
+        for h in vis where h.value < SeaForecast.fogVisibilityMiles {
+            if let last = out.last, last.end == h.time {
+                out[out.count - 1] = (last.start, h.time + 3600, last.named || fog.contains(h.time))
+            } else {
+                out.append((h.time, h.time + 3600, fog.contains(h.time)))
+            }
+        }
+        return out
+    }
 }
 
 extension BeachWarning {
@@ -145,6 +230,22 @@ public enum HeatLevel: Int, Comparable, Sendable {
         case .danger: "DANGER"
         case .extremeDanger: "EXTREME DANGER"
         }
+    }
+}
+
+/// NWS apparent temperature: wind chill at or below 50°F with wind over 3 mph, heat index from 80°F,
+/// otherwise the air temperature.
+public enum FeelsLike {
+    public static func fahrenheit(airF t: Double, windKnots: Double?, dewPointF: Double?) -> Double {
+        if t <= 50, let k = windKnots {
+            let mph = k * 1.150779
+            if mph > 3 {
+                let v = pow(mph, 0.16)
+                return 35.74 + 0.6215 * t - 35.75 * v + 0.4275 * t * v
+            }
+        }
+        if let dew = dewPointF, let hi = HeatIndex.fahrenheit(airF: t, dewPointF: dew) { return max(t, hi) }
+        return t
     }
 }
 

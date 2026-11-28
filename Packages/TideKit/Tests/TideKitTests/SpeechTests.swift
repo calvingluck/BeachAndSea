@@ -49,7 +49,8 @@ private enum Scene {
         #expect(Scene.speech.summary(d) == """
             Southbeach. Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM. \
             Gale Warning from 5:00 PM until tomorrow at 11:00 AM. Yaquina Bay bar restricted, all recreational. \
-            Seas rough: waves 6.2 feet every 9 seconds. Dominant wave period divided by wave height ratio, 1.44, rough. \
+            Seas rough: waves 6.2 feet every 9 seconds. Sneaker-wave run-up index, experimental, from the whole sea: 22. \
+            Dominant wave period divided by wave height ratio, 1.44, rough. \
             Wind from the northwest at 15 knots, gusting 22. \
             Tide 3.1 feet and falling. Low tide 2.8 feet at 1:07 PM. High tide 9.2 feet at 7:19 PM. \
             Buoy readings updated 38 minutes ago.
@@ -63,7 +64,8 @@ private enum Scene {
         #expect(Scene.speech.summary(d, length: .brief) == """
             Southbeach. Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM. \
             Gale Warning from 5:00 PM until tomorrow at 11:00 AM. Yaquina Bay bar restricted, all recreational. \
-            Seas rough: waves 6.2 feet every 9 seconds. Dominant wave period divided by wave height ratio, 1.44, rough. \
+            Seas rough: waves 6.2 feet every 9 seconds. Sneaker-wave run-up index, experimental, from the whole sea: 22. \
+            Dominant wave period divided by wave height ratio, 1.44, rough. \
             Wind from the northwest at 15 knots, gusting 22. \
             Tide 3.1 feet and falling. Low tide 2.8 feet at 1:07 PM.
             """)
@@ -209,8 +211,12 @@ private enum Scene {
             Southbeach waves. Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM. \
             Yaquina Bay bar restricted, all recreational. Wave height 6.2 feet, dominant period 9 seconds. \
             Past 24 hours: rose from 4.6 to 6.2 feet. Forecast: up to 11.2 feet tomorrow at 12:00 AM. \
+            Dominant wave period divided by wave height ratio, 1.44, rough. \
+            Sneaker-wave run-up index, experimental, from the whole sea: 22. \
             For your 30 ft cruiser: caution, largest waves about 11.6 feet.
             """)
+        // The small Waves widget shows neither the ratio nor the run-up index, so it doesn't say them.
+        #expect(!sp.graph(.waves, d, boat: boat, small: true).contains("ratio"))
         #expect(sp.graph(.wind, d, boat: boat) == """
             Southbeach wind. Gale Warning, from 5:00 PM until tomorrow at 11:00 AM. Small Craft Advisory, until 10:00 PM. \
             From the northwest at 15 knots, gusting 22. Past 24 hours: 10 to 18 knots. \
@@ -243,8 +249,9 @@ private enum Scene {
     @Test func tideChartAndListRow() {
         let d = richDisplay()
         #expect(sp.tideChart(d) == """
-            Tide chart, 6 hours ago to 30 hours ahead. Now 3.1 feet and falling. \
-            Low 2.8 feet at 1:07 PM, high 9.2 feet at 7:19 PM, low minus 0.5 feet tomorrow at 1:31 AM.
+            Tide chart, 24 hours ago to 24 hours ahead. Now 3.1 feet and falling. \
+            Low 2.8 feet at 1:07 PM, high 9.2 feet at 7:19 PM, low minus 0.5 feet tomorrow at 1:31 AM. \
+            Sneaker-wave run-up index, experimental, from the whole sea: 22.
             """)
         #expect(sp.listRow(d) == "Southbeach. Rough seas. Tide 3.1 feet, falling. Sneaker waves warning. 3 more alerts.")
     }
@@ -256,6 +263,125 @@ private enum Scene {
         #expect(Speech.reading("WDIR", value: "NW 315", unit: "°T") == "Wind direction, northwest 315 degrees true")
         #expect(sp.ratio(SeaState(waveHeightFeet: 6.2, dominantPeriod: 9)) == "Dominant wave period divided by wave height ratio, 1.45, rough.")
         #expect(sp.ratio(SeaState(waveHeightFeet: 3, dominantPeriod: 12)) == "Dominant wave period divided by wave height ratio, 4, not rough.")
+    }
+
+    // MARK: Session 7: run-up index, forecast ratio, feels like, rain, fog, thunder
+
+    /// Hourly swell readings rising from 10 s to 16 s, 4.5 to 5.5 ft.
+    private func swellDisplay(swell: Bool = true) -> StationSnapshot.Display {
+        var s = Scene.snapshot(warnings: [])
+        var obs = s.buoy!.waves!
+        var hist: [String: [BuoyReading]] = [:]
+        for h in stride(from: 24.0, through: 0, by: -1) {
+            let t = Scene.now - h * 3600
+            let p = h > 6 ? 10.0 : 16.0, ht = h > 6 ? 4.5 : 5.5
+            if swell {
+                hist["SwH", default: []].append(.init(value: ht / 3.28084, time: t))
+                hist["SwP", default: []].append(.init(value: p, time: t))
+            }
+            hist["WVHT", default: []].append(.init(value: (ht + 1) / 3.28084, time: t))
+            hist["DPD", default: []].append(.init(value: p, time: t))
+        }
+        obs.history = hist
+        s.buoy!.waves = obs
+        s.buoy!.swell = swell ? obs : nil
+        return s.display(at: Scene.now)
+    }
+
+    @Test func runUpFromSwellThenWholeSea() {
+        // 16 s × √5.5 ft ≈ 38 for the last 6 hours, 10 s × √4.5 ft ≈ 21 before that.
+        let d = swellDisplay()
+        let r = try! #require(d.runUp)
+        #expect(r.source == .swell)
+        #expect(Scene.speech.runUp(d) == "Sneaker-wave run-up index, experimental, from swell: 38, about the same as 6 hours ago")
+        var earlier = d
+        earlier.date = Scene.now - 3600   // latest is then 1 h ago (38); 6 h before that it was 21
+        #expect(Scene.speech.runUp(earlier) == "Sneaker-wave run-up index, experimental, from swell: 38, up from 21 in the last 6 hours")
+        let sea = swellDisplay(swell: false)
+        #expect(sea.runUp?.source == .sea)
+        #expect(Scene.speech.runUp(sea)?.contains("from the whole sea") == true)
+    }
+
+    @Test func runUpRiseRule() {
+        let base = Scene.now
+        let s = RunUpSeries(source: .swell, points: [.init(value: 25, time: base - 6 * 3600), .init(value: 36, time: base)])
+        #expect(s.isRising && s.change == 11)
+        let flat = RunUpSeries(source: .swell, points: [.init(value: 31, time: base - 6 * 3600), .init(value: 36, time: base)])
+        #expect(!flat.isRising && !flat.isFalling)
+        let falling = RunUpSeries(source: .sea, points: [.init(value: 86, time: base - 6 * 3600), .init(value: 45, time: base)])
+        #expect(falling.isFalling)
+    }
+
+    @Test func forecastExtras() {
+        var d = richDisplay()
+        func span(_ h0: Double, _ h1: Double, _ v: Double) -> SeaForecast.Span { .init(start: now + h0 * 3600, end: now + h1 * 3600, value: v) }
+        d.seaForecast?.spans["apparentTemperature"] = [span(0, 14, 13), span(14, 15, 10), span(15, 24, 12)]   // 50°F at 2 AM
+        d.seaForecast?.spans["probabilityOfPrecipitation"] = [span(0, 9, 10), span(9, 12, 80), span(12, 24, 30)]
+        d.seaForecast?.spans["visibility"] = [span(0, 14, 16000), span(14, 20, 800), span(20, 24, 16000)]
+        d.seaForecast?.spans["weather"] = [span(0, 24, 0)]
+        d.seaForecast?.spans["probabilityOfThunder"] = [span(0, 24, 12)]
+        #expect(sp.weatherForecastExtras(d) == [
+            "Feels like as low as 50 degrees tomorrow at 2:00 AM",
+            "Chance of rain up to 80 percent at 9:00 PM",
+            "Fog, visibility under 1 mile, tomorrow from 2:00 AM to 8:00 AM",
+            "Chance of thunder 12 percent",
+        ])
+        d.seaForecast?.spans["weather"] = [span(14, 20, 1)]
+        #expect(sp.weatherForecastExtras(d)[2] == "Fog tomorrow from 2:00 AM to 8:00 AM")
+        // Under 20% rain and 10% thunder aren't spoken.
+        d.seaForecast?.spans["probabilityOfPrecipitation"] = [span(0, 24, 15)]
+        d.seaForecast?.spans["probabilityOfThunder"] = [span(0, 24, 5)]
+        #expect(sp.weatherForecastExtras(d).count == 2)
+    }
+
+    @Test func forecastRatioLine() {
+        var d = richDisplay()
+        func span(_ h0: Double, _ h1: Double, _ v: Double) -> SeaForecast.Span { .init(start: now + h0 * 3600, end: now + h1 * 3600, value: v) }
+        d.seaForecast?.spans["waveHeight"] = [span(0, 12, 2.0), span(12, 24, 10 / 3.28084)]
+        d.seaForecast?.spans["wavePeriod"] = [span(0, 24, 9)]
+        #expect(sp.forecastRatio(d) == "Forecast ratio: down to 0.9, rough, tomorrow at 12:00 AM")
+    }
+
+    @Test func modelForecastsAndRunUpForecast() throws {
+        let csv = """
+        time,depth,latitude,longitude,shgt,sper
+        UTC,m,degrees_north,degrees_east,meters,seconds
+        2026-11-26T21:00:00Z,0.0,44.5,235.5,2.0,14.0
+        2026-11-26T22:00:00Z,0.0,44.5,235.5,2.6,17.0
+        """
+        let rows = try ModelForecastParser.rows(Data(csv.utf8))
+        let h = ModelForecastParser.spans(rows, column: "shgt", step: 3600) { $0 }
+        #expect(h.map(\.value) == [2.0, 2.6])
+        #expect(ModelForecastClient.point(44.68, -124.54) == "%5B(44.68)%5D%5B(235.46)%5D")
+        // The swell run-up forecast: 17 s × √(2.6 m = 8.5 ft) ≈ 50, at 2 PM Pacific.
+        let d = swellDisplay()
+        var withFc = d
+        withFc.seaForecast = SeaForecast(fetchedAt: Scene.now, gridURL: "", latitude: 44.68, longitude: -124.54, spans: [
+            "ww3SwellHeight": h, "ww3SwellPeriod": ModelForecastParser.spans(rows, column: "sper", step: 3600) { $0 }])
+        #expect(sp.runUpForecast(withFc) == "Forecast run-up index: up to 50 at 2:00 PM")
+    }
+
+    @Test func tidePoolPlanning() {
+        let low = Scene.time(30, 10, 27)
+        var m = MinusTideOpportunity(lowTime: low, lowHeight: -2.2, belowStart: low - 3600, belowEnd: low + 3600,
+                                     daylightStart: low - 2400, daylightEnd: low + 2400, daylightLowTime: low, daylightLowHeight: -2.2)
+        #expect(sp.tidePool(m) == "Ideal tides will be minus 2.2 feet during daylight hours on November 30, 2026 at 10:27 AM.")
+        // The lowest point before sunrise: the sentence gives the lowest moment with the sun up instead.
+        m.lowTime = low - 3000; m.lowHeight = -2.6; m.daylightLowTime = low - 2400; m.daylightLowHeight = -2.4
+        #expect(sp.tidePool(m) == "Ideal tides will be minus 2.4 feet during daylight hours on November 30, 2026 at 9:47 AM.")
+        #expect(sp.tidePoolNone() == "No tides of minus 2 feet or lower during daylight within the next 3 months. Maybe consider dock fouling instead.")
+    }
+
+    @Test func fogParsedFromWeather() throws {
+        let json = """
+        {"properties": {"weather": {"values": [
+          {"validTime": "2026-11-27T10:00:00+00:00/PT6H", "value": [{"coverage": "areas", "weather": "fog", "intensity": null}]},
+          {"validTime": "2026-11-27T16:00:00+00:00/PT2H", "value": [{"coverage": "chance", "weather": "rain", "intensity": "light"}]}
+        ]}, "probabilityOfPrecipitation": {"values": [{"validTime": "2026-11-27T10:00:00+00:00/PT6H", "value": 40}]}}}
+        """
+        let f = try NWSParser.seaForecast(Data(json.utf8), gridURL: "", latitude: 0, longitude: 0, now: now)
+        #expect(f.spans["weather"]?.map(\.value) == [1, 0])
+        #expect(f.spans["probabilityOfPrecipitation"]?.first?.value == 40)
     }
 }
 
@@ -269,6 +395,38 @@ private enum Scene {
         #expect(GustLevel(gustKnots: 18, boat: cruiser) == .reef)
         #expect(GustLevel(gustKnots: 30, boat: cruiser) == .lowerSails)
         #expect(GustLevel(gustKnots: 35, boat: cruiser) == .danger)
+    }
+
+    @Test func observedRainAndFog() throws {
+        let json = """
+        {"features":[
+         {"properties":{"timestamp":"2026-11-28T10:55:00+00:00","textDescription":"Light Rain","visibility":{"value":16090},"precipitationLastHour":{"value":null},"presentWeather":[{"weather":"rain"}]}},
+         {"properties":{"timestamp":"2026-11-28T09:55:00+00:00","textDescription":"Fog/Mist","visibility":{"value":400},"precipitationLastHour":{"value":null},"presentWeather":[{"weather":"fog_mist"}]}},
+         {"properties":{"timestamp":"2026-11-28T11:55:00+00:00","textDescription":"Cloudy","visibility":{"value":16090},"precipitationLastHour":{"value":null},"presentWeather":[]}}
+        ]}
+        """
+        let obs = try NWSParser.observations(Data(json.utf8))
+        #expect(obs.map(\.rain) == [false, true, false])
+        #expect(obs.map(\.fog) == [true, false, false])
+        let w = ObservedWeather(stationID: "KONP", name: "Newport", latitude: 44.58, longitude: -124.06, observations: obs)
+        let t0 = obs[0].time
+        let rain = w.spans(from: t0 - 86400, to: t0 + 86400) { $0.rain }
+        #expect(rain.count == 1 && rain[0].start == t0 + 3600 && rain[0].end == t0 + 7200)
+        let stations = [NWSParser.Station(id: "AS531", name: "Yachats", latitude: 44.63, longitude: -124.06),
+                        NWSParser.Station(id: "KCVO", name: "Corvallis", latitude: 44.50, longitude: -123.28),
+                        NWSParser.Station(id: "KONP", name: "Newport", latitude: 44.58, longitude: -124.06)]
+        #expect(NWSParser.nearestAirport(stations, latitude: 44.63, longitude: -124.06)?.id == "KONP")
+        #expect(NWSParser.nearestAirport(Array(stations.prefix(2)), latitude: 44.63, longitude: -124.06) == nil)
+    }
+
+    @Test func feelsLikeFollowsNWSRules() {
+        // NWS wind chill chart: 40°F with 20 mph wind feels like 30°F.
+        #expect(abs(FeelsLike.fahrenheit(airF: 40, windKnots: 20 / 1.150779, dewPointF: 30) - 30) < 0.6)
+        // Calm (3 mph or less) or above 50°F: the air temperature.
+        #expect(FeelsLike.fahrenheit(airF: 40, windKnots: 2, dewPointF: 30) == 40)
+        #expect(FeelsLike.fahrenheit(airF: 60, windKnots: 25, dewPointF: 50) == 60)
+        // From 80°F: the heat index.
+        #expect(FeelsLike.fahrenheit(airF: 95, windKnots: 5, dewPointF: 75) > 100)
     }
 
     @Test func heatIndexMatchesNWSExamples() {
@@ -358,4 +516,5 @@ private enum Scene {
         #expect(r.wind == "Wind from the northwest at 15 knots, gusting 22.")
         #expect(r.seaTemperature == nil || r.seaTemperature!.hasPrefix("Sea temperature "))
     }
+
 }

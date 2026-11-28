@@ -59,8 +59,18 @@ public struct MinusTideOpportunity: Codable, Hashable, Sendable {
     /// Part of the below-threshold run with the sun above the horizon.
     public var daylightStart: Date
     public var daylightEnd: Date
+    /// The lowest point while the sun is up (nil in snapshots saved before session 7).
+    public var daylightLowTime: Date?
+    public var daylightLowHeight: Double?
 
-    public init(lowTime: Date, lowHeight: Double, belowStart: Date, belowEnd: Date, daylightStart: Date, daylightEnd: Date) {
+    /// The lowest tide with the sun up: "Ideal tides will be −2.2 ft during daylight hours on …".
+    public var bestTime: Date { daylightLowTime ?? min(max(lowTime, daylightStart), daylightEnd) }
+    public var bestHeight: Double { daylightLowHeight ?? lowHeight }
+
+    public init(lowTime: Date, lowHeight: Double, belowStart: Date, belowEnd: Date, daylightStart: Date, daylightEnd: Date,
+                daylightLowTime: Date? = nil, daylightLowHeight: Double? = nil) {
+        self.daylightLowTime = daylightLowTime
+        self.daylightLowHeight = daylightLowHeight
         self.lowTime = lowTime
         self.lowHeight = lowHeight
         self.belowStart = belowStart
@@ -171,6 +181,25 @@ public struct NWSAlert: Codable, Hashable, Sendable, Identifiable {
         self.onset = onset
         self.ends = ends
         self.zones = zones
+    }
+}
+
+/// NWS 7-day forecast for a point on land (the beach), the "Detailed Forecast" of forecast.weather.gov's
+/// MapClick page. Text is NWS's own, in mph and °F.
+public struct PointForecast: Codable, Hashable, Sendable {
+    /// "Lincoln City, OR": the place NWS names for the point.
+    public var place: String?
+    public var latitude: Double
+    public var longitude: Double
+    public var updated: Date?
+    public var periods: [ZoneForecast.Period]
+
+    public init(place: String?, latitude: Double, longitude: Double, updated: Date?, periods: [ZoneForecast.Period]) {
+        self.place = place
+        self.latitude = latitude
+        self.longitude = longitude
+        self.updated = updated
+        self.periods = periods
     }
 }
 

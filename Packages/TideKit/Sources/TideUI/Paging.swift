@@ -542,7 +542,6 @@ struct LargeBuoysPage: View {
             HStack(spacing: 6) {
                 Text(d.stationName).font(.headline).lineLimit(1)
                 Spacer(minLength: 0)
-                RoughBadge(sea: d.seaState)
             }
             panel
             Spacer(minLength: 0)

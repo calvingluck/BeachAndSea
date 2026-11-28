@@ -80,6 +80,8 @@ public struct Speech: Sendable {
             (#"(\d)\s?s\b"#, "$1 seconds"),
             (#"°T\b"#, " degrees true"),
             (#"\bhPa\b"#, "hectopascals"),
+            // The beach forecast's units (NWS land forecasts use mph).
+            (#"\bmph\b"#, "miles per hour"),
         ]
         for (pattern, words) in rules {
             t = t.replacingOccurrences(of: pattern, with: words, options: .regularExpression)
@@ -223,6 +225,9 @@ public struct Speech: Sendable {
         var s: [String] = [d.stationName]
         s += warnings(d, length: length)
         s += sea(d)
+        // Every Beach widget shows the run-up index (session 7), so it's spoken too.
+        if let r = runUp(d) { s.append(r) }
+        if let f = runUpForecast(d) { s.append(f) }
         // Every Beach widget shows the ratio, so it's spoken too.
         if d.seaState.ratio != nil { s.append(ratio(d.seaState)) }
         if let w = wind(d) { s.append(w) }
@@ -478,30 +483,85 @@ public extension Speech {
         return "Dominant wave period divided by wave height ratio, \(number(r, maxFraction: 2)), \(verdict)."
     }
 
-    /// The tide chart: "Tide chart, 6 hours ago to 30 hours ahead. Now 3.1 feet and falling. Low 2.8
-    /// feet at 1:07 PM, high 9.2 feet at 7:19 PM, low minus 0.5 feet tomorrow at 1:31 AM."
+    /// The tide chart: "Tide chart, 24 hours ago to 24 hours ahead. Now 3.1 feet and falling. Low 2.8
+    /// feet at 1:07 PM, high 9.2 feet at 7:19 PM, low minus 0.5 feet tomorrow at 1:31 AM. Sneaker-wave
+    /// run-up index, experimental, from swell: 36, up from 25 in the last 6 hours."
     func tideChart(_ d: StationSnapshot.Display) -> String {
         guard d.hasTideData else { return "Tide chart. No tide data." }
-        var s = ["Tide chart, 6 hours ago to 30 hours ahead"]
+        var s = ["Tide chart, 24 hours ago to 24 hours ahead"]
         if let h = d.height { s.append("Now \(feet(h))" + (d.rising.map { $0 ? " and rising" : " and falling" } ?? "")) }
-        let events = d.nextEvents.filter { $0.time <= d.date + 30 * 3600 }
+        let events = d.nextEvents.filter { $0.time <= d.date + 24 * 3600 }
         if !events.isEmpty {
             s.append(events.map { "\($0.kind == .high ? "high" : "low") \(feet($0.height)) \(at($0.time, now: d.date))" }.joined(separator: ", "))
         }
+        if let r = runUp(d) { s.append(r) }
+        if let f = runUpForecast(d) { s.append(f) }
         return s.map(sentence).joined(separator: " ")
+    }
+
+    /// "Sneaker-wave run-up index, experimental, from swell: 36, up from 25 in the last 6 hours"
+    /// (user-approved, session 7). "From the whole sea" when the buoy doesn't split out swell.
+    func runUp(_ d: StationSnapshot.Display) -> String? {
+        guard let r = d.runUp, let last = r.latest else { return nil }
+        let from = r.source == .swell ? "from swell" : "from the whole sea"
+        var text = "Sneaker-wave run-up index, experimental, \(from): \(number(last.value, maxFraction: 0))"
+        if let e = r.earlier {
+            let was = number(e.value, maxFraction: 0)
+            text += r.isRising ? ", up from \(was) in the last 6 hours"
+                : r.isFalling ? ", down from \(was) in the last 6 hours"
+                : ", about the same as 6 hours ago"
+        }
+        return text
+    }
+
+    /// "Forecast run-up index: up to 42 tomorrow at 3:00 AM" (user-approved, session 7).
+    func runUpForecast(_ d: StationSnapshot.Display) -> String? {
+        guard let p = d.runUp?.forecastPeak else { return nil }
+        return "Forecast run-up index: up to \(number(p.value, maxFraction: 0)) \(at(p.time, now: d.date))"
+    }
+
+    // MARK: Tide Pool Planning (user-approved, session 7)
+
+    /// The minus-tide search length in months, for "within the next 3 months".
+    public static var tidePoolMonths: Int { Int((Double(MinusTideFinder.searchDays) / 30.4).rounded()) }
+
+    /// "Ideal tides will be minus 2.2 feet during daylight hours on May 27, 2026 at 10:27 AM."
+    public func tidePool(_ m: MinusTideOpportunity) -> String {
+        "Ideal tides will be \(feet(m.bestHeight)) during daylight hours on \(longDate(m.bestTime)) at \(clock(m.bestTime))."
+    }
+
+    /// "No tides of minus 2 feet or lower during daylight within the next 3 months. Maybe consider dock fouling instead."
+    public func tidePoolNone() -> String {
+        "No tides of minus 2 feet or lower during daylight within the next \(Self.tidePoolMonths) months. Maybe consider dock fouling instead."
+    }
+
+    /// "May 27, 2026".
+    public func longDate(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.locale = locale
+        f.timeZone = timeZone
+        f.setLocalizedDateFormatFromTemplate("MMMMdyyyy")
+        return plainSpaces(f.string(from: d))
+    }
+
+    /// "Forecast ratio: down to 0.9, rough, tomorrow at 1 AM" (user-approved, session 7).
+    func forecastRatio(_ d: StationSnapshot.Display) -> String? {
+        guard let low = d.forecastRatioLow else { return nil }
+        return "Forecast ratio: down to \(number(low.reading.value, maxFraction: 2)), \(low.rough ? "rough" : "not rough"), \(at(low.reading.time, now: d.date))"
     }
 
     // MARK: Sea graphs
 
     /// One Sea graph, for its widget or chart. `airOnly` is the small Weather widget.
-    func graph(_ g: SeaGraph, _ d: StationSnapshot.Display, boat: Boat?, airOnly: Bool = false) -> String {
+    /// `airOnly` is the small Weather widget; `small` leaves out what the small widgets don't show.
+    func graph(_ g: SeaGraph, _ d: StationSnapshot.Display, boat: Boat?, airOnly: Bool = false, small: Bool = false) -> String {
         var s: [String] = []
         switch g {
         // Each widget reads its own topic's alerts first, every one of them (user-approved, session 6).
         case .waves:
             s.append("\(d.stationName) waves")
             s += topicAlerts(.waves, d)
-            s += wavesGraph(d)
+            s += wavesGraph(d, extras: !small)
             if let b = boatLine(d, boat: boat) { s.append(b) }
         case .wind:
             s.append("\(d.stationName) wind")
@@ -527,7 +587,7 @@ public extension Speech {
     /// The large Sea widget: all three graphs, then the boat.
     func seaWidget(_ d: StationSnapshot.Display, boat: Boat?) -> String {
         var s = ["\(d.stationName) sea conditions"]
-        s += wavesGraph(d) + windGraph(d) + weatherGraph(d, airOnly: false)
+        s += wavesGraph(d, extras: true) + windGraph(d) + weatherGraph(d, airOnly: false)
         if let b = boatLine(d, boat: boat) { s.append(b) }
         if let stale = staleLine(.waves, d) ?? staleLine(.wind, d) { s.append(stale) }
         return s.map(sentence).joined(separator: " ")
@@ -554,7 +614,8 @@ public extension Speech {
     private func knots(_ v: Double) -> String { "\(number(v, maxFraction: 0)) knots" }
     private func degrees(_ v: Double) -> String { "\(number(v, maxFraction: 0)) degrees" }
 
-    func wavesGraph(_ d: StationSnapshot.Display) -> [String] {
+    /// `extras`: the ratio, its forecast and the run-up index (medium and larger widgets show them).
+    func wavesGraph(_ d: StationSnapshot.Display, extras: Bool = false) -> [String] {
         var s: [String] = []
         let h = d.seaState.waveHeightFeet ?? d.waves?.waveHeightFeet?.value
         if let h {
@@ -568,6 +629,12 @@ public extension Speech {
         if let t = trend(past(d.waves, "WVHT", d), unit: "feet", threshold: 0.5) { s.append("Past 24 hours: \(t)") }
         if let peak = future("WVHT", d).max(by: { $0.value < $1.value }) {
             s.append("Forecast: up to \(feet(peak.value)) \(at(peak.time, now: d.date))")
+        }
+        if extras {
+            if d.seaState.ratio != nil { s.append(ratio(d.seaState)) }
+            if let f = forecastRatio(d) { s.append(f) }
+            if let r = runUp(d) { s.append(r) }
+            if let f = runUpForecast(d) { s.append(f) }
         }
         return s
     }
@@ -617,6 +684,7 @@ public extension Speech {
         }
         if let heat = heatLine(d) { s.append(heat) }
         guard !airOnly else { return s }
+        s += weatherForecastExtras(d)
         if let t = seaTemperature(d) { s.append(t) }
         if let p = (m?.pressureHPa ?? w?.pressureHPa)?.value {
             var text = "Air pressure \(number(p, maxFraction: 0)) hectopascals"
@@ -626,6 +694,28 @@ public extension Speech {
             s.append(text)
         }
         return s
+    }
+
+    /// Feels like, rain, fog and thunder from the NWS forecast (user-approved, session 7): "Feels like as
+    /// low as 50 degrees tomorrow at 2 AM. Chance of rain up to 80 percent at 9 PM. Fog, visibility under
+    /// 1 mile, tomorrow from 2 AM to 8 AM. Chance of thunder 12 percent."
+    func weatherForecastExtras(_ d: StationSnapshot.Display) -> [String] {
+        var s: [String] = []
+        if let f = d.feelsLikeLow { s.append("Feels like as low as \(degrees(f.value)) \(at(f.time, now: d.date))") }
+        if let r = d.rainPeak { s.append("Chance of rain up to \(number(r.value, maxFraction: 0)) percent \(at(r.time, now: d.date))") }
+        for f in d.fogSpans {
+            s.append((f.named ? "Fog" : "Fog, visibility under 1 mile,") + " \(fromTo(f.start, f.end, now: d.date))")
+        }
+        if let t = d.thunderPeak { s.append("Chance of thunder \(number(t.value, maxFraction: 0)) percent") }
+        return s
+    }
+
+    /// "from 2 AM to 8 AM", "tomorrow from 2 AM to 8 AM", "from 10 PM to tomorrow at 4 AM".
+    func fromTo(_ a: Date, _ b: Date, now: Date) -> String {
+        let da = day(a, now: now), db = day(b, now: now)
+        let lead = da.isEmpty ? "" : (da == "tomorrow" ? "tomorrow " : "on \(da) ")
+        let end = da == db ? clock(b) : when(b, now: now)
+        return "\(lead)from \(clock(a)) to \(end)"
     }
 
     /// "Wave readings are 4 hours old and may be out of date."

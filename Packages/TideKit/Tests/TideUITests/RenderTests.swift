@@ -29,7 +29,7 @@ import TideKit
 
     @Test func renderAll() {
         let now = Date.now
-        for (label, snap) in [("warn", StationSnapshot.preview(now: now)), ("clear", StationSnapshot.preview(now: now, rough: false, warnings: false))] {
+        for (label, snap) in [("warn", StationSnapshot.seaPreview(now: now)), ("clear", StationSnapshot.preview(now: now, rough: false, warnings: false))] {
             let d = snap.display(at: now)
             for dark in [false, true] {
                 // Small: 170 (large iPhones, Mac), 158 (most iPhones), 155, 148 (iPhone SE)
@@ -65,6 +65,9 @@ import TideKit
                     render(MediumSeaView(d, graph: g, boat: boat), CGSize(width: 292, height: 141), "sea-medium292-\(g)-\(bl)", dark: dark)
                 }
                 render(LargeSeaView(d, boat: boat), CGSize(width: 364, height: 382), "sea-large-\(bl)", dark: dark)
+                for g in SeaGraph.allCases {
+                    render(LargeTopicSeaView(d, graph: g, boat: boat), CGSize(width: 364, height: 382), "sea-large-\(g)-\(bl)", dark: dark)
+                }
                 render(LargeSeaView(d, boat: boat), CGSize(width: 305.5, height: 305.5), "sea-ipad-large-\(bl)", dark: dark)
                 render(ExtraLargeSeaView(d, boat: boat), CGSize(width: 715.5, height: 337.5), "sea-xl-\(bl)", dark: dark)
                 render(ExtraLargeSeaView(d, boat: boat), CGSize(width: 595, height: 335), "sea-tv-\(bl)", dark: true)

@@ -28,6 +28,32 @@ public enum Contrast {
         Color(NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .systemTeal : NSColor(red: 0.0, green: 0.46, blue: 0.52, alpha: 1) })
         #endif
     }()
+
+    /// One color in light mode, another in dark (0xRRGGBB).
+    static func adaptive(light: UInt32, dark: UInt32) -> Color {
+        func rgb(_ v: UInt32) -> (CGFloat, CGFloat, CGFloat) {
+            (CGFloat((v >> 16) & 0xFF) / 255, CGFloat((v >> 8) & 0xFF) / 255, CGFloat(v & 0xFF) / 255)
+        }
+        let l = rgb(light), d = rgb(dark)
+        #if canImport(UIKit)
+        return Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: d.0, green: d.1, blue: d.2, alpha: 1) : UIColor(red: l.0, green: l.1, blue: l.2, alpha: 1) })
+        #elseif canImport(AppKit)
+        return Color(NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(red: d.0, green: d.1, blue: d.2, alpha: 1) : NSColor(red: l.0, green: l.1, blue: l.2, alpha: 1) })
+        #endif
+    }
+
+    // Session 7 chart colors. Lines need 3:1 against the widget background, text 4.5:1; each pair
+    // below meets both in its own mode (checked against white and #1C1C1E).
+    /// Run-up index (purple): 6.5:1 light, 6.3:1 dark.
+    public static let runUp = adaptive(light: 0x7B3FB8, dark: 0xC77DFF)
+    /// DPD ÷ WVHT lane (yellow in dark mode; dark gold in light mode, where yellow can't be read).
+    public static let ratio = adaptive(light: 0x8A6D00, dark: 0xFFD60A)
+    /// Chance of rain bars and label.
+    public static let rain = adaptive(light: 0x0A6FB0, dark: 0x5AC8FA)
+    /// "Feels like": magenta #D63AAF (user's choice, session 7), about 4.1:1 in both modes; its text
+    /// uses a slightly deeper or lighter magenta to reach 4.5:1.
+    public static let feelsLike = Color(red: 0xD6 / 255, green: 0x3A / 255, blue: 0xAF / 255)
+    public static let feelsLikeText = adaptive(light: 0xB8308F, dark: 0xE36BC4)
 }
 
 /// Severity by shape as well as color, so it survives color blindness, tinted Home Screens and red

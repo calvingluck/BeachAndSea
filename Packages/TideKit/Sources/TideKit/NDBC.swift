@@ -35,7 +35,9 @@ public struct NDBCClient: Sendable {
 
 public enum NDBCParser {
     /// Fields kept as history for the Sea widget's graphs.
-    public static let historyFields: Set<String> = ["WVHT", "DPD", "APD", "WDIR", "WSPD", "GST", "WSPD10", "WSPD20", "WTMP", "ATMP", "PRES"]
+    public static let historyFields: Set<String> = ["WVHT", "DPD", "APD", "WDIR", "WSPD", "GST", "WSPD10", "WSPD20", "WTMP", "ATMP", "PRES", "DEWP",
+                                                    // Swell (from the .spec file), for the run-up index graph.
+                                                    "SwH", "SwP"]
     public static let historySpan: TimeInterval = 48 * 3600
     /// Points closer together than this are skipped, keeping snapshots small.
     public static let historySpacing: TimeInterval = 25 * 60

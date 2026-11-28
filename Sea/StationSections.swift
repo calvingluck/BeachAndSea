@@ -346,8 +346,6 @@ struct RatioSection: View {
                 Text(PageText.ratioBeachNote)
                 .foregroundStyle(.secondary)
                 .tvFocusable()
-                Divider()
-                RunUpIndexView(snap: snap)
             }
             .font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -384,7 +382,7 @@ enum PageText {
         long-period swell, which is when sneaker waves happen. The swell figure is the better guide, because \
         sneaker waves come from swell, not local wind waves. Watch for a sudden jump in swell period (e.g. from \
         about 10 s to 16 s or more within a day) after calm days, and remember the same waves reach much farther \
-        up the beach near high tide.
+        up the beach near high tide. The forecast comes from a wave model and can miss a sudden jump in swell period.
         """
     static let runUpEstimateNote = """
         This is our own estimate with no thresholds yet, not an official measure. It never replaces an NWS \
@@ -401,7 +399,7 @@ struct ForecastSection: View {
     var body: some View {
         let zone = snap.sources?.marineZone
         let f = snap.forecast?.marine
-        HeadedBox("Detailed Forecast\(zone.map { " — \($0)" } ?? "")", spoken: "Detailed forecast") {
+        HeadedBox("Detailed Marine Forecast\(zone.map { " — \($0)" } ?? "")", spoken: "Detailed marine forecast") {
             VStack(alignment: .leading, spacing: 8) {
                 if let f {
                     if let u = f.updated {
@@ -427,6 +425,56 @@ struct ForecastSection: View {
     }
 }
 
+// MARK: - Detailed Beach Forecast (session 7)
+
+/// NWS's 7-day forecast for the location, verbatim, as on forecast.weather.gov's MapClick page.
+struct BeachForecastSection: View {
+    let snap: StationSnapshot
+
+    var body: some View {
+        let f = snap.forecast?.beach
+        HeadedBox("Detailed Beach Forecast\(f?.place.map { " — \($0)" } ?? "")", spoken: "Detailed beach forecast") {
+            VStack(alignment: .leading, spacing: 8) {
+                if let f {
+                    if let u = f.updated {
+                        Text("Updated \(u.formatted(date: .abbreviated, time: .shortened))").font(.subheadline).foregroundStyle(.secondary)
+                            .tvFocusable()
+                    }
+                    ForEach(Array(f.periods.enumerated()), id: \.offset) { _, p in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.name).fontWeight(.semibold)
+                            SpokenText(p.text)
+                        }
+                        .tvFocusable()
+                    }
+                } else {
+                    Text("Loading forecast…").foregroundStyle(.secondary).tvFocusable()
+                }
+                let lat = f?.latitude ?? snap.place?.latitude ?? snap.station.latitude
+                let lon = f?.longitude ?? snap.place?.longitude ?? snap.station.longitude
+                SourceLink(title: String(format: "NWS forecast for %.4f, %.4f", lat, lon), url: Links.pointForecast(latitude: lat, longitude: lon))
+            }
+            .font(.callout)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .selectable()
+        }
+    }
+}
+
+// MARK: - Sneaker-wave run-up index (its own box since session 7)
+
+struct RunUpSection: View {
+    let snap: StationSnapshot
+
+    var body: some View {
+        HeadedBox("Sneaker-wave run-up index", experimental: true) {
+            RunUpIndexView(snap: snap)
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// Experimental sneaker-wave run-up index (period × √height), shown next to whether NWS has an
 /// active sneaker-wave alert so the user can compare them over the winter.
 private struct RunUpIndexView: View {
@@ -436,9 +484,7 @@ private struct RunUpIndexView: View {
         let b = snap.buoy
         let nwsSneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > .now }
         VStack(alignment: .leading, spacing: 6) {
-            ExperimentalNote()
             VStack(alignment: .leading, spacing: 6) {
-            Text("Sneaker-wave run-up index").font(.headline)
             row("Swell (SwP × √SwH)", b?.swellStation, b?.swell?.swellRunUpIndex,
                 missing: b?.swellStation.map { "no recent swell data from \($0.id)" } ?? "no buoy within 150 nm reports swell")
             row("Whole sea (DPD × √WVHT)", b?.waveStation, b?.waves?.seaRunUpIndex, missing: "no wave data")

@@ -20,6 +20,9 @@ struct LiveTests {
         print("minus tides:", snap.tide?.minusTides.prefix(5).map { "\($0.lowTime) \($0.lowHeight) daylight \($0.daylightStart)-\($0.daylightEnd)" } ?? [])
         print("alerts:", snap.warnings?.alerts?.map(\.event) ?? [])
         print("swell buoy:", snap.buoy?.swellStation?.id ?? "-", snap.buoy?.swellDistanceNM ?? 0)
+        print("model forecast:", ["pressure", "ww3SwellHeight", "ww3SwellPeriod", "apparentTemperature", "probabilityOfPrecipitation", "visibility"].map { "\($0) \(snap.seaForecast?.spans[$0]?.count ?? 0)" })
+        print("run-up:", d.runUp.map { "\($0.source) now \($0.latest?.value ?? 0) pts \($0.points.count) fc \($0.forecast.count) peak \($0.forecastPeak?.value ?? 0)" } ?? "-")
+        print("beach forecast:", snap.forecast?.beach?.place ?? "-", snap.forecast?.beach?.periods.first?.text ?? "-")
         print("log row:", RunUpLogEntry(snapshot: snap, now: .now).csvRow)
         print("run-up:", snap.buoy?.swell?.swellRunUpIndex.map { "swell \($0.value) (\($0.period)s \($0.heightFeet)ft)" } ?? "-", snap.buoy?.waves?.seaRunUpIndex.map { "sea \($0.value) (\($0.period)s \($0.heightFeet)ft)" } ?? "-")
         print("forecast:", snap.forecast?.marine?.periods.first.map { "\($0.name): \($0.text)" } ?? "-")
@@ -55,6 +58,14 @@ struct LiveTests {
         print("snapshot bytes", data.count)
         if let dir = ProcessInfo.processInfo.environment["RENDER_DIR"] {
             try data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("live-snapshot.json"))
+        }
+    }
+
+    @Test func observedWeatherNearBeaches() async throws {
+        for (name, lat, lon) in [("Southbeach", 44.63, -124.06), ("Lincoln City", 44.9583, -124.017), ("Cannon Beach", 45.89, -123.96)] {
+            let w = try await NWSClient().observedWeather(latitude: lat, longitude: lon, since: .now - 25 * 3600)
+            print(name, w.stationID, w.name, w.observations.count, "obs; rain", w.observations.filter(\.rain).count, "fog", w.observations.filter(\.fog).count)
+            #expect(!w.observations.isEmpty)
         }
     }
 

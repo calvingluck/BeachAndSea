@@ -22,7 +22,7 @@ Add a location with your current position or a city, state or ZIP code. The app 
 
 - **Beach widgets:** the tide now and the next highs and lows, the nearest buoy's wave height and period, wind and gusts, beach-safety warnings and the next daylight minus tide.
 - **Sea widgets:** 24 hours of measured waves, wind and weather from the nearest buoys beside the National Weather Service forecast for the next 24 hours, with each topic's own alerts and a check of the conditions against your boat.
-- **The app:** a "Right now" summary, the full text of every active alert, minus tides, a boat guide based on published yacht-capsize research, the marine forecast, every buoy reading, and an experimental sneaker-wave run-up index. It can read the whole page aloud.
+- **The app:** a "Right now" summary, the full text of every active alert, tide-pool planning, the NWS beach and marine forecasts, an experimental sneaker-wave run-up index, a boat guide based on published yacht-capsize research, and every buoy reading. It can read the whole page aloud.
 - **Apple TV:** an app with the same information, and Top Shelf cards for each saved location.
 
 Units are feet (tide heights above MLLW, mean lower low water), knots, °F, and hPa for pressure in the widgets.
@@ -34,19 +34,21 @@ Every widget is chosen and set to a location the same way: add it, then pick the
 | Widget | Gallery name | Sizes | What it shows |
 |---|---|---|---|
 | Beach | Beach | small, medium, large, extra-large | Tide, waves, wind and beach-safety warnings |
-| Sea Waves | Sea Waves | small, medium | Wave graph, wave alerts, your boat check |
-| Sea Wind | Sea Wind | small, medium | Wind graph, wind alerts, gust check for your boat |
-| Sea Weather | Sea Weather | small, medium | Air and sea temperature and pressure; weather alerts |
+| Sea Waves | Sea Waves | small, medium, large | Wave graph, wave alerts, your boat check; large adds the DPD÷WVHT ratio and run-up index graphs |
+| Sea Wind | Sea Wind | small, medium, large | Wind graph, wind alerts, gust check for your boat |
+| Sea Weather | Sea Weather | small, medium, large | Air and sea temperature, pressure, feels like, chance of rain and fog; weather alerts |
 | Sea | Sea | large, extra-large | All three graphs, a key and the boat check |
 
 ### Beach widget
 
 | Size | Layout at 100% text |
 |---|---|
-| Small | Place name and ROUGH badge; tide height and trend with the ratio ("r1.44"); the next four tide times in a column on the left; waves ("6.2 ft / @ 9 s") and wind ("G 22 / 15kt NW") on the right; the most important warning at the bottom. |
-| Medium | Tide height and trend and the next four tide times on the left; the buoy's readings and the ratio on the right, ending with "Air 61° Sea 56°"; the most important warning across the bottom. |
-| Large | A 36-hour tide curve with the next four highs and lows, the buoy panel (wave, swell, wind, pressure and temperature readings) and up to three warnings. |
-| Extra-large | The large layout side by side: tide curve on the left, buoy panel and up to six warnings on the right. |
+| Small | Place name; tide height and trend with the ratio ("r1.44"); the next four tide times in a column on the left; waves ("6.2 ft / @ 9 s") and wind ("G 22 / 15kt NW") on the right; the most important warning at the bottom. |
+| Medium | The tide and run-up graph on the left; the tide height and trend, the next four tide times and "◆ Run-up 33↑ exp." on the right; the most important warning and "Air 61° Sea 56°" across the bottom. |
+| Large | The tide and run-up graph with the next four highs and lows, the buoy panel (wave, swell, wind, pressure and temperature readings) and up to three warnings. |
+| Extra-large | The large layout side by side: the graph on the left, buoy panel and up to six warnings on the right. |
+
+**The tide graph** shows 24 hours before "now" and 24 hours ahead. On the same graph, with its own scale on the right, the purple line is the **sneaker-wave run-up index** measured by the buoy over the last 24 hours (see [Rules the app uses](#rules-the-app-uses)). It is solid up to "now" (◆), then dashed for the next 24 hours: a forecast from NOAA's WaveWatch III swell model (or the NWS wave forecast when it uses the whole sea). The forecast comes from a wave model and can miss a sudden jump in swell period. It uses the swell (swell period × √swell height) when the buoy reports swell, otherwise the whole sea (DPD × √WVHT), and the large sizes say which: "◆ run-up (swell, exp.)". An ↑ after the number means it rose by more than 5 in the last 6 hours, the kind of sudden jump in swell period that came before the sneaker waves of 16 January 2016 (an idea being tested, not a rule). The tide scale is labeled in feet so the two scales can be told apart without color.
 
 The ratio is shown in red and bold when the sea is rough, grey otherwise. When there are no warnings, the bottom line shows the next daylight minus tide instead.
 
@@ -56,11 +58,21 @@ The graphs show 24 hours measured (solid line, from the buoy's history) and 24 h
 
 | Graph | Lines | Values beside the graph (medium, two to a row) |
 |---|---|---|
-| Waves | Wave height (WVHT), dominant period (DPD, ○ markers), average period (APD, dotted) | WVHT, DPD, APD, swell, wind waves, sea temperature with its risk note |
+| Waves | Wave height (WVHT), dominant period (DPD, ○ markers), average period (APD, dotted) | WVHT, DPD, APD, the ratio, "◆ Run-up 33↑ exp.", swell, wind waves, sea temperature with its risk note |
 | Wind | Wind speed (WSPD), gusts (GST, ▲ markers), wind speed at 10 m and 20 m above sea level (dotted) | WSPD, GST, direction, wind speed at 10 m and 20 m above sea level |
-| Weather | Air temperature (○ markers), sea temperature, pressure (dotted) | Sea temperature with its risk note, air, dew point, pressure and its 3-hour change |
+| Weather | Air temperature (○ markers), sea temperature, pressure (dotted; its forecast from NOAA's GFS model, dashed); feels like (magenta, ▼ markers: solid in the past, computed from the buoy's air temperature, wind and dew point with the NWS wind-chill and heat-index formulas; dash-dot ahead, from the NWS forecast; buoy wind is about 4 m above the sea, so the past can read colder than on shore); on the past side, rain (a thin blue strip along the bottom) and fog (the "≡ fog" band, visibility under 1 mile) reported by the nearest airport weather station; on the forecast side, chance of rain (light-blue bars from the bottom, the highest labeled, e.g. "80%") and a "≡ fog" band where forecast visibility is under 1 mile | Sea temperature with its risk note, air, feels like, pressure and its 3-hour change, dew point, "▮ rain 80% 21:00  ≡ fog 02–08" |
 
 When there isn't room for every value, the least important are dropped first: dew point, then the wind speed at 10 m and 20 m above sea level.
+
+**Large sizes** (Sea Waves, Sea Wind, Sea Weather) show one topic with a bigger graph, its values two to a row, and up to two lines of alerts:
+
+| Widget | Extra on the large size |
+|---|---|
+| Sea Waves | Two lanes under the waves graph, on the same time axis: **DPD÷WVHT** (■, measured then forecast, with the rough zone below 2 shaded red and a dashed line) and the **run-up index** (◆, measured, then the WaveWatch III forecast dashed). Then swell, wind waves, steepness, MWD, sea temperature, and the boat check. |
+| Sea Wind | Peak gust and peak wind in the forecast, pressure, air temperature, and your boat's gust levels ("30 ft cruiser REEF 18 · LOWER SAILS 27 · DANGER 34 kt") with "Forecast peak gust 35 kt → DANGER". |
+| Sea Weather | Next 24 hours' range, "Feels like as low as 50°F", chance of rain, fog times, dew point, chance of thunder, and the sea-temperature sentence ("Sea 56°F cold shock: swimming impossible within minutes"). |
+
+The combined **Sea** widget shows the same lanes on iPad and Mac (extra-large); the large size leaves them out so the wind and weather graphs stay readable.
 
 **The medium Sea widgets' bottom line** starts with the graph's name, then a status word only when something is dangerous, then that topic's alerts. On the iPhone 15 and larger, alerts can run onto a second line; on smaller phones the rest are counted ("+2"). With no alerts, it shows the topic's forecast instead:
 
@@ -68,7 +80,7 @@ When there isn't room for every value, the least important are dropped first: de
 |---|---|---|---|
 | Waves | CAUTION or DANGER from the boat check (nothing when OK) | `Waves DANGER ▲ Sneaker Waves ⬣ High Surf Warning` | `Waves DANGER need ≥39ft` |
 | Wind | REEF, LOWER SAILS or DANGER from the forecast peak gust, for your boat | `Wind DANGER ⬣ Gale Warning 17:39 ▲ Small Craft Advisory` | `Wind REEF peak G 22 kt 16:39` |
-| Weather | The NWS heat-index category, from 80°F | `Weather ▲ Dense Fog Advisory 13:26` | `Weather next 24 h 54–57°F` |
+| Weather | The NWS heat-index category, from 80°F | `Weather ▲ Dense Fog Advisory 13:26` | `Weather next 24 h 54–57°F · rain 80% · fog` (rain from 20%) |
 
 **Which alerts go on which widget** (a tsunami alert goes on all three):
 
@@ -121,7 +133,7 @@ Small Craft Advisory, Hazardous Seas and every other alert type (including count
 
 | Rule | Definition | Notes |
 |---|---|---|
-| ROUGH | Dominant period (s) ÷ wave height (ft) **under 2**, or wave height **over 8 ft** | A boater's rule of thumb (BD Outdoors). It measures risk to boats, not to people on the beach. Wind gusts never trigger it. |
+| ROUGH | Dominant period (s) ÷ wave height (ft) **under 2**, or wave height **over 8 ft** | A boater's rule of thumb (BD Outdoors). It measures risk to boats, not to people on the beach. Wind gusts never trigger it. Shown on the Sea widgets and in "Right now", not on the Beach widgets (where the ratio turns red instead). |
 | DPD÷WVHT ratio | Dominant period ÷ wave height | Low is rough. Sneaker waves come from the opposite condition (long-period swell, a high ratio), so a "good" ratio does not mean the beach is safe. |
 | Daylight minus tide | A low tide of **−2.0 ft or lower while the sun is above the horizon**, searching 3 months ahead | For tide-pool planning. Shown when there are no warnings, and always in the app. |
 | Old data | Readings **3 hours or more** old | Dimmed on widgets and said in words when spoken. Opening a location with old data announces it once. |
@@ -176,15 +188,18 @@ Each location's page reads top to bottom, everyday information first and technic
 | # | Section | What it shows | Read aloud |
 |---|---|---|---|
 | 1 | Right now | Alert names, then one line each for seas, sea temperature, tide and wind | Yes |
-| 2 | Widget previews | Every widget, as it looks on this device | No (repeats Right now) |
-| 3 | Active alerts | The full NWS text of every alert, verbatim, and the bar report | Yes |
-| 4 | Daylight minus tides | The next ones, or "None before …" | Yes |
-| 5 | Detailed forecast | The marine zone's NWS forecast, verbatim | Yes |
-| 6 | Boat guide | Your boat's status and the research behind it (experimental) | Yes |
-| 7 | Buoy readings | Every reading from the wave buoy, wind station and swell buoy | Yes |
-| 8 | Ratio and run-up index | Both experimental measures, with explanations | Yes |
-| 9 | Data sources | The stations, zones and bar used, with links | Yes |
-| 10 | Override sources | Choose a different tide station, buoy or zone | No |
+| 2 | Active alerts | The full NWS text of every alert, verbatim, and the bar report | Yes |
+| 3 | Tide Pool Planning | Each daylight minus tide in the next 3 months: "Ideal tides will be −2.2 ft during daylight hours on May 27, 2026 at 10:27", with the window it stays at −2 ft or lower with the sun up; or "No tides ≤ −2.0 ft during daylight within the next 3 months. Maybe consider dock fouling instead." | Yes |
+| 4 | Beach Widgets, Sea Widgets | Every widget, as it looks on this device (Top Shelf cards on Apple TV) | No (repeats Right now) |
+| 5 | Detailed Beach Forecast | NWS's 7-day forecast for the location, verbatim (mph and °F), linked to its [forecast.weather.gov](https://forecast.weather.gov) page | Yes |
+| 6 | Detailed Marine Forecast | The marine zone's NWS forecast, verbatim | Yes |
+| 7 | Sneaker-wave run-up index | Experimental, with its log | Yes |
+| 8 | DPD÷WVHT ratio | Experimental, with an explanation | Yes |
+| 9 | Boat guide (sailing yachts) | Your boat's status and the research behind it (experimental) | Yes |
+| 10 | Buoy readings | Every reading from the wave buoy, wind station and swell buoy | Yes |
+| 11 | Data sources | The stations, zones and bar used, with links | Yes |
+| 12 | Override sources | Choose a different tide station, buoy or zone | No |
+| 13 | Problems | Only when a data source failed | No |
 
 **Right now** example:
 
@@ -212,7 +227,7 @@ The **Boat guide**, **DPD÷WVHT ratio** and **sneaker-wave run-up index** sectio
 
 ## Apple TV
 
-The Apple TV app has every section of the location page, with the widget previews at the bottom as Top Shelf cards. Each block can be selected with the remote, and VoiceOver reads each block in order. The **Top Shelf** row (when Beach & Sea is in the top row of the Home Screen) shows each location's Beach card and Sea card side by side ("Southbeach · Beach", "Southbeach · Sea"); select one to open that location. The Apple TV redraws the row when it chooses; highlighting Beach & Sea in the top row for a few seconds prompts it.
+The Apple TV app has every section of the location page in the same order, with the widget previews as Top Shelf cards. Each block can be selected with the remote, and VoiceOver reads each block in order. The **Top Shelf** row (when Beach & Sea is in the top row of the Home Screen) shows each location's Beach card and Sea card side by side ("Southbeach · Beach", "Southbeach · Sea"); select one to open that location. The Apple TV redraws the row when it chooses; highlighting Beach & Sea in the top row for a few seconds prompts it.
 
 ## Data sources
 
@@ -225,12 +240,15 @@ All data is public and comes from NOAA:
 
 | What | Source | Refresh |
 |---|---|---|
-| Tide predictions | CO-OPS (6-minute for reference stations; high and low only, cosine-interpolated, for subordinate stations) | 12 h |
-| Buoys | NDBC real-time readings, spectral data (swell and wind waves) and derived wind speed at 10 m and 20 m above sea level; 48 hours kept for graphs | 30 min |
-| Sea forecast | NWS grid forecast at the wave buoy's position: wave height and period, wind, gusts, direction, air temperature, heat index | 1 h |
+| Tide predictions | CO-OPS (6-minute for reference stations; high and low only, cosine-interpolated, for subordinate stations); 36 hours back to 48 ahead kept for the graph | 12 h |
+| Buoys | NDBC real-time readings, spectral data (swell and wind waves) and derived wind speed at 10 m and 20 m above sea level; 48 hours kept for graphs, including swell height and period for the run-up index | 30 min |
+| Sea forecast | NWS grid forecast at the wave buoy's position: wave height and period, wind, gusts, direction, air temperature, heat index, apparent temperature (feels like), chance of rain and thunder, visibility and the weather type (for fog). The grid has no pressure or sea-temperature forecast. | 1 h |
+| Weather station | NWS observations from the nearest airport weather station within 25 nm of the beach (e.g. Newport, KONP): whether it rained and the visibility, for past rain and fog on the Weather graph. Rain amounts are often missing, so only "rained" is shown. | 1 h |
 | Nearest stations | NDBC active stations: the wave buoy is the nearest with wave height and period in the last 6 hours; the wind station the nearest with wind and gusts | 24 h |
 | Alerts | NWS active alerts for the marine zone and the shore zone (beach alerts are issued for land zones); the app also checks county and fire-weather zones | 30 min |
 | Marine forecast text | NWS zone forecast | 30 min |
+| Model forecasts | NOAA GFS mean sea-level pressure (every 3 h) and WaveWatch III swell height and period (hourly) at the wave buoy, from NOAA CoastWatch ERDDAP (served by PacIOOS) | 1 h |
+| Beach forecast text | NWS 7-day forecast for the location's position (api.weather.gov/points), the same text as forecast.weather.gov's MapClick page | 30 min |
 | Bar status | NWS Portland bar report (Washington to central California; NWS says it may go away) | 30 min |
 
 The tide station is the nearest one, but each mile a station sits inland (up a river, where tides run late and small) counts as three more, to prioritize tide stations near the open ocean. Every source can be overridden per location in the app.
@@ -270,6 +288,10 @@ Accessibility was built in before porting to other platforms, because a port cop
 | Exact times that follow the 12/24-hour setting | "at 18:05" or "at 6:05 PM" |
 | Alert titles in plain words | "Sneaker waves, from a Beach Hazards Statement, until …" |
 | The ratio in full | "Dominant wave period divided by wave height ratio, 1.44, rough" |
+| The run-up index, marked experimental, with its 6-hour change | "Sneaker-wave run-up index, experimental, from swell: 36, up from 25 in the last 6 hours" |
+| The run-up forecast | "Forecast run-up index: up to 42 tomorrow at 3:00 AM" |
+| The forecast ratio (Waves) | "Forecast ratio: down to 0.9, rough, tomorrow at 1:00 AM" |
+| Feels like, rain, fog, thunder (Weather) | "Feels like as low as 50 degrees tomorrow at 2:00 AM. Chance of rain up to 80 percent at 9:00 PM. Fog, visibility under 1 mile, tomorrow from 2:00 AM to 8:00 AM." ("Fog …" alone when the NWS forecast names fog; thunder from 10%) |
 | Old data in words | "Buoy readings are 4 hours old and may be out of date" |
 
 Two lengths are used: **full** (read aloud and VoiceOver in the app) and **brief** (widgets, and later Siri and drivers), which leaves out the second tide event, the minus tide and the age of fresh data.
@@ -285,6 +307,7 @@ Abbreviations that speech engines misread are spelled out for listening only; th
 | 13s, 9 s | 13 seconds |
 | 250°T | 250 degrees true |
 | hPa | hectopascals |
+| mph (beach forecast) | miles per hour |
 
 ### VoiceOver
 
@@ -308,7 +331,9 @@ Abbreviations that speech engines misread are spelled out for listening only; th
 | Bar | Octagon when closed, triangle when restricted |
 | High and low tide | ▲ and ▼, in tide lists and on the chart |
 | Minus-tide line | Labeled "−2 ft" |
-| Graph lines | ○ markers for DPD and air, ▲ for gusts; dotted APD, wind speed at 10 m and 20 m above sea level, and pressure; dashed forecast; a key on the large Sea widgets |
+| Graph lines | ○ markers for DPD and air, ▲ for gusts, ▼ and dash-dot for feels like, ◆ for the run-up index, ■ for the ratio; dotted APD, wind speed at 10 m and 20 m above sea level, and pressure; dashed forecast; a key on the large Sea widgets |
+| Two scales on one graph | The tide scale says "ft"; the run-up scale is plain numbers on the right |
+| Rough ratio | The zone below 2 is shaded and also marked by a dashed line labeled "rough below 2" |
 | Small-widget warnings | The type is in the words ("GALE WARNING", "RIP CURRENT STMT") |
 | ROUGH, boat status, severity | Marked for tinted and clear Home Screens and StandBy |
 
@@ -326,7 +351,7 @@ Widgets have a fixed size, so larger text can't simply make them taller. At the 
 
 | Text size | Small and medium Beach | Large and extra-large Beach | Sea widgets |
 |---|---|---|---|
-| Default (100%) | One page. On narrow phones (iPhone SE) the whole layout is drawn up to 18% smaller rather than paging. | One page | One page |
+| Default (100%) | One page. On narrow phones (iPhone SE) the whole layout is drawn up to 18% smaller rather than paging. Medium: the tide and run-up graph is shown only at this size; above it the medium widget uses its text layout. | One page | One page |
 | One and two sizes larger (about 110–120%) | Page 1: tide and warnings. Page 2: the later tide times, waves and wind (small) or Air and Sea (medium). Warning names switch to mixed case, which is narrower. | One page at 110%. At 120%: page 1 tide chart, tide times and warnings; page 2 the buoy readings. The iPad mini's shorter widget uses two pages from 110% rather than squash the chart. | Small and medium: one page. Large: large-text pages from 120%. |
 | Largest standard size (about 135%) | Large-text pages: one or two warnings per page, then tide, seas and wind on pages of their own | Two pages, as at 120% | Large-text pages: each graph's values, then its chart |
 | Accessibility sizes | Large-text pages, capped as described above | Large-text pages | Large-text pages |

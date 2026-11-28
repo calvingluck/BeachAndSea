@@ -24,10 +24,12 @@ public enum MinusTideFinder {
             let lit = run.filter { Solar.isSunUp(at: $0.time, latitude: latitude, longitude: longitude) }
             guard let litFirst = lit.first, let litLast = lit.last else { return }
             let low = run.min { $0.height < $1.height }!
+            let litLow = lit.min { $0.height < $1.height }!
             results.append(MinusTideOpportunity(
                 lowTime: low.time, lowHeight: low.height,
                 belowStart: first.time, belowEnd: last.time,
-                daylightStart: litFirst.time, daylightEnd: litLast.time
+                daylightStart: litFirst.time, daylightEnd: litLast.time,
+                daylightLowTime: litLow.time, daylightLowHeight: litLow.height
             ))
         }
 
