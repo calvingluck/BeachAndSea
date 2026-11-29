@@ -5,6 +5,27 @@
 	<!-- Only standard HTTPS: exempt from export-compliance questions on upload. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- Background refresh checks saved locations for new alerts and notifies (iPhone and iPad). -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>cc.gluck.sea.refresh</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<!-- Names Siri accepts for the app: people say "and", not "&". -->
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Beach and Sea</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Beach Sea</string>
+		</dict>
+	</array>
 	<!-- beachandsea://location?id=… opens a saved location (used by the Apple TV Top Shelf). -->
 	<key>CFBundleURLTypes</key>
 	<array>

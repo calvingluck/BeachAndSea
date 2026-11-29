@@ -23,6 +23,11 @@ struct AboutView: View {
     #if !os(tvOS)
     @AppStorage(AlertFeedback.settingKey) private var alertFeedback = true
     #endif
+    #if os(macOS)
+    // iPhone and iPad have this in Settings → Apps → Beach & Sea; the Mac has no such page.
+    @AppStorage(AlertNotificationMode.key, store: UserDefaults(suiteName: SharedStore.appGroup))
+    private var notificationMode = AlertNotificationMode.standard.rawValue
+    #endif
     @Environment(\.dismiss) private var dismiss
 
     private var version: String {
@@ -46,6 +51,16 @@ struct AboutView: View {
                     Toggle("Alert sounds and vibration", isOn: $alertFeedback)
                 } footer: {
                     Text("While the app is open, a new warning or bar closure plays a sound and a strong vibration; a new advisory, watch or statement gives a light vibration. Silent mode is respected.")
+                }
+                #endif
+                #if os(macOS)
+                Section {
+                    Picker("Alert notifications", selection: $notificationMode) {
+                        ForEach(AlertNotificationMode.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.radioGroup)
+                } footer: {
+                    Text(AlertNotificationMode.footer)
                 }
                 #endif
 

@@ -32,6 +32,22 @@ final class CurrentLocation: NSObject, CLLocationManagerDelegate {
         }
     }
 
+    /// For Siri, which runs without the app on screen: a fix from the last 5 minutes, else a new
+    /// one within `timeout` seconds. Never asks for permission; nil if it isn't already granted.
+    func quick(timeout: TimeInterval) async -> CLLocation? {
+        switch manager.authorizationStatus {
+        case .notDetermined, .denied, .restricted: return nil
+        default: break
+        }
+        if let l = manager.location, -l.timestamp.timeIntervalSinceNow < 300, l.horizontalAccuracy < 1000 { return l }
+        let timer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(timeout))
+            if !Task.isCancelled { self?.finish(.failure(CancellationError())) }
+        }
+        defer { timer.cancel() }
+        return try? await get()
+    }
+
     private func proceed() {
         guard continuation != nil else { return }
         switch manager.authorizationStatus {

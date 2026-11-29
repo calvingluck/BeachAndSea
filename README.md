@@ -10,6 +10,8 @@ Add a location with your current position or a city, state or ZIP code. The app 
 - [Rules the app uses](#rules-the-app-uses)
 - [Your boat](#your-boat)
 - [The app](#the-app)
+- [Siri](#siri)
+- [Alert notifications](#alert-notifications)
 - [Apple TV](#apple-tv)
 - [Data sources](#data-sources)
 - [Support](#support)
@@ -22,6 +24,9 @@ Add a location with your current position or a city, state or ZIP code. The app 
 
 - **Beach widgets:** the tide now and the next highs and lows, the nearest buoy's wave height and period, wind and gusts, beach-safety warnings and the next daylight minus tide.
 - **Sea widgets:** 24 hours of measured waves, wind and weather from the nearest buoys beside the National Weather Service forecast for the next 24 hours, with each topic's own alerts and a check of the conditions against your boat.
+- **Beach Glance and Beach Value:** large text for CarPlay and quick looks, and Lock Screen widgets, including any single reading you choose.
+- **Siri:** "Hey Siri, beach report in Beach and Sea" reads the report for the nearest beach; waves, wind, weather and sea reports too.
+- **Alert notifications:** a notification when a new alert starts at one of your locations; warnings and bar closures are Time Sensitive.
 - **The app:** a "Right now" summary, the full text of every active alert, tide-pool planning, the NWS beach and marine forecasts, an experimental sneaker-wave run-up index, a boat guide based on published yacht-capsize research, and every buoy reading. It can read the whole page aloud.
 - **Apple TV:** an app with the same information, and Top Shelf cards for each saved location.
 
@@ -38,6 +43,8 @@ Every widget is chosen and set to a location the same way: add it, then pick the
 | Sea Wind | Sea Wind | small, medium, large | Wind graph, wind alerts, gust check for your boat |
 | Sea Weather | Sea Weather | small, medium, large | Air and sea temperature, pressure, feels like, chance of rain and fog; weather alerts |
 | Sea | Sea | large, extra-large | All three graphs, a key and the boat check |
+| Beach Glance | Beach Glance | small; Lock Screen inline, rectangular and circular | Large text for CarPlay and quick looks: the most important alert, waves and the next tide |
+| Beach Value | Beach Value | Lock Screen circular and rectangular | One reading of your choice |
 
 ### Beach widget
 
@@ -51,6 +58,31 @@ Every widget is chosen and set to a location the same way: add it, then pick the
 **The tide graph** shows 24 hours before "now" and 24 hours ahead. On the same graph, with its own scale on the right, the purple line is the **sneaker-wave run-up index** measured by the buoy over the last 24 hours (see [Rules the app uses](#rules-the-app-uses)). It is solid up to "now" (◆), then dashed for the next 24 hours: a forecast from NOAA's WaveWatch III swell model (or the NWS wave forecast when it uses the whole sea). The forecast comes from a wave model and can miss a sudden jump in swell period. It uses the swell (swell period × √swell height) when the buoy reports swell, otherwise the whole sea (DPD × √WVHT), and the large sizes say which: "◆ run-up (swell, exp.)". An ↑ after the number means it rose by more than 5 in the last 6 hours, the kind of sudden jump in swell period that came before the sneaker waves of 16 January 2016 (an idea being tested, not a rule). The tide scale is labeled in feet so the two scales can be told apart without color.
 
 On the large sizes, the ratio ("r1.44") is shown in red and bold when the sea is rough, grey otherwise. When there are no warnings, the bottom line shows the next daylight minus tide instead.
+
+### Beach Glance and Lock Screen widgets
+
+**Beach Glance** is the small widget for CarPlay (iOS 26 shows small widgets beside the map) and for a look at a glance: four lines of large bold text.
+
+| Line | Example |
+|---|---|
+| Place | Southbeach |
+| The most important alert and how many more, with its shape | ⛔ Sneaker waves +4, or "No warnings" |
+| Waves | "Waves 3 ft 12 s"; on a rough day "6 ft 9 s ROUGH" in red ("Waves" is dropped so the line stays large) |
+| Next tide, with its height | ▼ Low 2.8 ft 1:07 PM |
+
+On the Lock Screen (iPhone and iPad), Beach Glance comes in three more sizes: **inline** above the clock ("⛔ Sneaker waves +4 · ▼ Low 2.8 ft 1:07 PM"), **rectangular** (the same four lines) and **circular** (the alert count with its shape, then the next tide's height and time).
+
+**Beach Value** shows one reading of your choice, circular or rectangular; up to four circles fit side by side below the clock. Long-press it, tap *Edit Widget*, and choose a location and a value:
+
+| Group | Values (label on the widget) |
+|---|---|
+| Waves | Wave height (WVHT), dominant wave period (DPD), average wave period (APD), DPD÷WVHT ratio ("Ratio", with "rough"), run-up index ("RU", experimental), swell height (SwH), swell period (SwP) |
+| Wind | Wind speed (WSPD), wind gust (GST), wind direction (WDIR, with degrees) |
+| Weather | Air temperature, sea temperature, feels like, air pressure (PRES) |
+| Tide | Tide now (with ↑/↓), next high tide, next low tide, next tide (each with its height and time) |
+| Safety | Active alerts (the count) |
+
+The Lock Screen draws widgets in one tint, so alerts keep their shapes and tides their ▲/▼. VoiceOver reads each value in words ("Southbeach, low tide 2.8 feet at 1:07 PM"); the active-alerts value reads every alert.
 
 ### Sea widgets
 
@@ -225,6 +257,35 @@ Silent mode is respected, and VoiceOver announces each new alert ("New alert: Ga
 
 The **Boat guide**, **DPD÷WVHT ratio** and **sneaker-wave run-up index** sections are marked "EXPERIMENTAL AND NOT OFFICIAL! Please share feedback." — feedback is welcome through [Support](#support).
 
+## Siri
+
+Ask on iPhone, iPad, Mac, AirPods or in CarPlay. Siri answers out loud and shows the same words:
+
+| Say | Report |
+|---|---|
+| "Hey Siri, beach report in Beach and Sea" | The Beach widget's report: every alert, seas, run-up index, ratio, wind, tide |
+| "Hey Siri, waves report in Beach and Sea" | The Sea Waves report |
+| "Hey Siri, wind report in Beach and Sea" | The Sea Wind report |
+| "Hey Siri, weather report in Beach and Sea" | The Sea Weather report |
+| "Hey Siri, sea report in Beach and Sea" | Every alert, then the Sea report (waves, wind and weather) |
+| "Hey Siri, beach report for Southbeach in Beach and Sea" | The Beach report for a saved location by name |
+
+**Which beach.** Siri uses your location to find the nearest beach, saved or not, and starts with it: "Nearest beach: Southbeach, 3 miles away." A beach that isn't saved yet is added to your locations, so its widgets can show it too. If your location isn't available, Siri uses the location you last opened ("Couldn't get your location. Southbeach, the last one you opened."). It loads fresh data first, waiting up to 12 seconds, then uses saved data.
+
+## Alert notifications
+
+When a refresh finds a new alert at one of your saved locations, Beach & Sea sends a notification: the location's name, then the alert in the same words as read aloud ("Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."). Each alert notifies once. Alerts already in effect when you allow notifications or add a location don't notify; they're in the app, the widgets and Siri's report. Tapping a notification opens that location.
+
+Choose which alerts notify in **Settings › Apps › Beach & Sea** on iPhone and iPad, or in **About & Disclaimers** on the Mac:
+
+| Choice | Warnings (red alerts, sneaker waves, bar restricted or closed) | Advisories | Watches and statements |
+|---|---|---|---|
+| Warnings urgent, advisories quiet (default) | Time Sensitive, with sound | Quiet notification | None |
+| Every alert urgent | Time Sensitive, with sound | Time Sensitive, with sound | Time Sensitive, with sound |
+| Warnings only | Time Sensitive, with sound | None | None |
+
+Time Sensitive notifications get through Focus modes, and Siri can announce them on AirPods and in CarPlay. Notifications come from your device; there's no server. They're checked when the widgets refresh (about every 30 minutes) and when iOS gives the app background time, so they can arrive some minutes after NWS posts an alert.
+
 ## Apple TV
 
 The Apple TV app has every section of the location page in the same order, with the widget previews as Top Shelf cards. Each block can be selected with the remote, and VoiceOver reads each block in order. The **Top Shelf** row (when Beach & Sea is in the top row of the Home Screen) shows each location's Beach card and Sea card side by side ("Southbeach · Beach", "Southbeach · Sea"); select one to open that location. The Apple TV redraws the row when it chooses; highlighting Beach & Sea in the top row for a few seconds prompts it.
@@ -275,7 +336,7 @@ Beach & Sea collects nothing: no account, tracking, ads or analytics. Your locat
 
 ## Accessibility
 
-Accessibility was built in before porting to other platforms, because a port copies the gaps. Every spoken word comes from one shared source (`Speech` in TideKit), so VoiceOver, read aloud and, later, Siri, CarPlay and Android say exactly the same thing, and tests check it word for word.
+Accessibility was built in before porting to other platforms, because a port copies the gaps. Every spoken word comes from one shared source (`Speech` in TideKit), so VoiceOver, read aloud, Siri, notifications and, later, Android say exactly the same thing, and tests check it word for word.
 
 ### Spoken text
 
@@ -294,7 +355,7 @@ Accessibility was built in before porting to other platforms, because a port cop
 | Feels like, rain, fog, thunder (Weather) | "Feels like as low as 50 degrees tomorrow at 2:00 AM. Chance of rain up to 80 percent at 9:00 PM. Fog, visibility under 1 mile, tomorrow from 2:00 AM to 8:00 AM." ("Fog …" alone when the NWS forecast names fog; thunder from 10%) |
 | Old data in words | "Buoy readings are 4 hours old and may be out of date" |
 
-Two lengths are used: **full** (read aloud and VoiceOver in the app) and **brief** (widgets, and later Siri and drivers), which leaves out the second tide event, the minus tide and the age of fresh data.
+Two lengths are used: **full** (read aloud and VoiceOver in the app) and **brief** (widgets and Siri), which leaves out the second tide event, the minus tide and the age of fresh data.
 
 Abbreviations that speech engines misread are spelled out for listening only; the screen still shows NOAA's text exactly:
 
@@ -314,6 +375,7 @@ Abbreviations that speech engines misread are spelled out for listening only; th
 | Where | Behavior |
 |---|---|
 | Each widget | One VoiceOver stop. Beach: the brief summary. Each Sea widget: its own topic, its alerts first, then its status sentence (for example "For your 30 ft cruiser: danger, gusts up to 40 knots at 18:00" or "Heat index: extreme caution, up to 96 degrees at 15:00"). |
+| Lock Screen | Beach Glance reads the brief summary; Beach Value reads its one value in words |
 | Charts | Audio Graphs: the tide curve and the Sea graphs can be heard as tones |
 | App sections | Each section title is a heading, so the rotor can jump between them |
 | Right now | One stop per line, using the sentences above |
@@ -385,8 +447,10 @@ IDs: the app is `cc.gluck.sea`, the widget `cc.gluck.sea.widget`, the Top Shelf 
 ### Layout
 
 ```
-Sea/                    App: locations, Right now, sections, read aloud, alert feedback, boat guide, overrides
-SeaWidget/              Widget extension: 5 widget kinds, timeline provider, location and next-page intents
+Sea/                    App: locations, Right now, sections, read aloud, alert feedback, boat guide, overrides,
+                        Siri (BeachReport), alert notifications, Settings.bundle (the notification choice)
+SeaWidget/              Widget extension: 7 widget kinds, timeline provider (one shared refresh per location),
+                        location, value and next-page intents
 TopShelf/               Apple TV Top Shelf extension: a Beach and a Sea card per location
 Config/                 Entitlements (per platform) and Info.plists
 Packages/TideKit/

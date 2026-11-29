@@ -18,9 +18,25 @@ struct ContentView: View {
                     .frame(minWidth: 460, minHeight: 520)
                     #endif
             }
+            .onChange(of: model.openRequest) { _, id in
+                guard let id, model.favorites.contains(where: { $0.id == id }) else { return }
+                selection = id
+                model.openRequest = nil
+            }
+            .onChange(of: selection) { _, id in
+                if let id { SharedStore.shared.saveLastOpened(id) }
+            }
             .task {
                 #if DEBUG
                 await seedForTesting()
+                #endif
+                // A notification tapped while the app wasn't running arrives before this view.
+                if let id = model.openRequest, model.favorites.contains(where: { $0.id == id }) {
+                    selection = id
+                    model.openRequest = nil
+                }
+                #if !os(tvOS)
+                if !model.favorites.isEmpty { AlertNotifications.requestPermission() }
                 #endif
                 await model.refreshAll()
             }

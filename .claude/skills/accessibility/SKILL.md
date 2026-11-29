@@ -80,3 +80,13 @@ Follow this to move fast without redoing past work. The user's checklist is "Bea
 - **Widgets ignore an enlarged hit area** (`.padding().contentShape().padding(-n)`): only the button's own frame takes taps.
 - **Floating controls on Apple TV need focus moved to them.** When read-aloud starts, focus stays on the page, so the remote's centre button and Play/Pause act on page blocks. Give the Pause button `@FocusState` + `.defaultFocus`, put `.focusSection()` and `.onPlayPauseCommand` on the controls, and also answer `MPRemoteCommandCenter` (speech playback makes the app "Now Playing"). Debounce toggles: one press can arrive twice.
 - **Test tvOS state without a remote:** a Debug launch option that calls the action after a delay (`-pauseAfter 6`) separates "the action is broken" from "the button press never reaches it".
+
+## Lessons at the end of the task list (steps 1–6 and read aloud, sessions 5–6)
+
+- **Ask open questions one at a time**, each with a recommendation; the user answers fastest that way and often adds a refinement (e.g. "swimming impossible", not "fails").
+- **Status words only when there's a danger.** A word that shows every day (cold northern seas) becomes a note instead.
+- **Spoken text has its own approval loop:** show exact sentences, then pin them in `SpeechTests` word for word.
+- **Page order is an accessibility decision:** read aloud goes top to bottom and people stop early, so everyday safety information comes first and technical detail last.
+- **Read aloud** (`AVSpeechSynthesizer`): use `prefersAssistiveTechnologySettings` (the Spoken Content voice), share the page's own paragraph text (`PageText`, `BoatText`) so speech and screen never drift, hide it while VoiceOver runs, and scroll with `ScrollViewReader.scrollTo(part, anchor: UnitPoint(y: progress))` so long parts move along sentence by sentence.
+- **Abbreviations:** speech engines misread units stuck to numbers ("20NM" → nanometers). Spell them out for listening only (`Speech.spokenAbbreviations`); NOAA's text stays verbatim on screen.
+- **Document decisions where users read them:** the README (also the website) carries every final table, including the accessibility decisions.

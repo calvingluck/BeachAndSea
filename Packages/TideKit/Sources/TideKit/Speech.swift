@@ -221,8 +221,9 @@ public struct Speech: Sendable {
     /// 2:55 PM. Seas rough: waves 6.2 feet every 9 seconds. Wind from the northwest at 15 knots,
     /// gusting 22. Tide 5.9 feet and falling. Low tide 2.8 feet at 1:07 PM. Wave readings
     /// updated 38 minutes ago."
-    public func summary(_ d: StationSnapshot.Display, boat: Boat? = nil, length: Length = .full) -> String {
-        var s: [String] = [d.stationName]
+    /// `intro` replaces the opening place name (Siri: "Nearest beach: Southbeach, 3 miles away").
+    public func summary(_ d: StationSnapshot.Display, boat: Boat? = nil, length: Length = .full, intro: [String]? = nil) -> String {
+        var s: [String] = intro ?? [d.stationName]
         s += warnings(d, length: length)
         s += sea(d)
         // Every Beach widget shows the run-up index (session 7), so it's spoken too.
@@ -403,6 +404,79 @@ public struct Speech: Sendable {
             if stale { return "\(name) are \(duration(from: time, to: d.date)) old and may be out of date" }
             return length == .full ? "\(name) \(updated(time, now: d.date))" : nil
         }
+    }
+
+    // MARK: - Reports (Siri)
+
+    /// One report per widget type, with the same words as that widget's VoiceOver text.
+    public enum Report: String, CaseIterable, Sendable {
+        case beach, waves, wind, weather, sea
+    }
+
+    public func report(_ r: Report, _ d: StationSnapshot.Display, boat: Boat?) -> String {
+        switch r {
+        case .beach: summary(d, boat: boat, length: .brief)
+        case .waves: graph(.waves, d, boat: boat)
+        case .wind: graph(.wind, d, boat: boat)
+        case .weather: graph(.weather, d, boat: boat)
+        case .sea: seaWidget(d, boat: boat)
+        }
+    }
+
+    // MARK: - Siri ("Beach report in Beach & Sea")
+
+    /// How Siri chose the location it reports on (user-approved, session 9).
+    public enum Pick: Sendable, Equatable {
+        /// The nearest beach to the person's GPS position, saved or not.
+        case nearest(miles: Double)
+        /// No GPS fix: the location last opened in the app.
+        case lastOpened
+        /// No GPS fix and nothing opened yet: the first saved location.
+        case firstSaved
+        /// The person named a saved location.
+        case named
+    }
+
+    /// The opening of Siri's report, in place of the bare place name.
+    public func intro(_ name: String, pick: Pick) -> [String] {
+        switch pick {
+        case .nearest(let miles): ["Nearest beach: \(name), \(Self.milesAway(miles))"]
+        case .lastOpened: ["Couldn't get your location", "\(name), the last one you opened"]
+        case .firstSaved: ["Couldn't get your location", "\(name), your first saved location"]
+        case .named: [name]
+        }
+    }
+
+    /// "under a mile away", "1 mile away", "3 miles away".
+    static func milesAway(_ miles: Double) -> String {
+        let m = Int(miles.rounded())
+        return m < 1 ? "under a mile away" : m == 1 ? "1 mile away" : "\(m) miles away"
+    }
+
+    /// Siri's whole answer: the brief report with the intro.
+    public func report(_ d: StationSnapshot.Display, boat: Boat?, pick: Pick) -> String {
+        summary(d, boat: boat, length: .brief, intro: intro(d.stationName, pick: pick))
+    }
+
+    /// Siri's topic reports (user-approved, session 9): the widget's words, with the intro in place of
+    /// the place name: "Nearest beach: Southbeach, 3 miles away. Waves. Sneaker waves, …".
+    public func report(_ r: Report, _ d: StationSnapshot.Display, boat: Boat?, pick: Pick) -> String {
+        guard r != .beach else { return report(d, boat: boat, pick: pick) }
+        let text = report(r, d, boat: boat)
+        var head = intro(d.stationName, pick: pick).map(sentence).joined(separator: " ")
+        // The Sea widget shows no alerts, so Siri's Sea report reads them all first (user, session 9).
+        if r == .sea { head += " " + warnings(d, length: .brief).map(sentence).joined(separator: " ") }
+        let topic = r == .sea ? "sea conditions" : r.rawValue
+        let named = "\(d.stationName) \(topic). "
+        guard text.hasPrefix(named) else { return head + " " + text }
+        return head + " " + sentence(topic) + " " + text.dropFirst(named.count)
+    }
+
+    public static let noLocationNoSaved =
+        "Couldn't get your location, and there are no saved locations. Open Beach & Sea to add one."
+
+    public static func couldNotLoad(_ name: String) -> String {
+        "Couldn't load the report for \(name). Check your internet connection and try again."
     }
 }
 

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Saved in the App Group, so the widgets (which also post notifications) see the choice. -->
+	<key>ApplicationGroupContainerIdentifier</key>
+	<string>group.cc.gluck.sea</string>
+	<key>StringsTable</key>
+	<string>Root</string>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>Type</key>
+			<string>PSRadioGroupSpecifier</string>
+			<key>Title</key>
+			<string>Alert notifications</string>
+			<key>FooterText</key>
+			<string>Urgent (Time Sensitive) gets through Focus and can be announced by Siri. Sneaker waves and bar closures count as warnings.</string>
+			<key>Key</key>
+			<string>alertNotifications</string>
+			<key>DefaultValue</key>
+			<string>standard</string>
+			<key>Titles</key>
+			<array>
+				<string>Warnings urgent, advisories quiet</string>
+				<string>Every alert urgent</string>
+				<string>Warnings only</string>
+			</array>
+			<key>Values</key>
+			<array>
+				<string>standard</string>
+				<string>allUrgent</string>
+				<string>warningsOnly</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

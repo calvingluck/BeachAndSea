@@ -75,6 +75,49 @@ import TideKit
         }
     }
 
+    @Test func renderGlance() {
+        let now = Date.now
+        for (name, snap) in [("warn", StationSnapshot.preview(now: now)), ("calm", StationSnapshot.preview(now: now, rough: false, warnings: false))] {
+            for dark in [false, true] {
+                render(GlanceView(snap.display(at: now)), CGSize(width: 170, height: 170), "glance-\(name)", dark: dark, padding: 16)
+                render(GlanceView(snap.display(at: now)), CGSize(width: 141, height: 141), "glance141-\(name)", dark: dark, padding: 12)
+            }
+        }
+    }
+
+    @Test func renderLockScreen() {
+        let now = Date.now
+        for (name, snap) in [("warn", StationSnapshot.preview(now: now)), ("calm", StationSnapshot.preview(now: now, rough: false, warnings: false))] {
+            let d = snap.display(at: now)
+            render(GlanceInlineView(d), CGSize(width: 300, height: 40), "lock-inline-\(name)", dark: true)
+            render(GlanceRectangularView(d), CGSize(width: 170, height: 76), "lock-rect-\(name)", dark: true)
+            render(GlanceCircularView(d), CGSize(width: 76, height: 76), "lock-circle-\(name)", dark: true)
+            render(GlanceView(d), CGSize(width: 170, height: 170), "glance-tideft-\(name)", dark: true, padding: 16)
+        }
+        let d = StationSnapshot.seaPreview(now: now).display(at: now)
+        for v in BeachValue.allCases {
+            render(ValueCircularView(v, d), CGSize(width: 76, height: 76), "lock-value-\(v.rawValue)", dark: true)
+        }
+        render(ValueRectangularView(.nextLow, d), CGSize(width: 170, height: 76), "lock-valuerect-nextLow", dark: true)
+        render(ValueRectangularView(.waveHeight, d), CGSize(width: 170, height: 76), "lock-valuerect-waveHeight", dark: true)
+    }
+
+    /// Session 9 accessibility pass: Beach Glance and the Lock Screen widgets at four text sizes.
+    @Test func renderGlanceTypeSizes() {
+        let now = Date.now
+        let d = StationSnapshot.preview(now: now).display(at: now)
+        let sea = StationSnapshot.seaPreview(now: now).display(at: now)
+        for (t, type) in [("L", DynamicTypeSize.large), ("XL", .xLarge), ("XXL", .xxLarge), ("XXXL", .xxxLarge), ("AX2", .accessibility2), ("AX5", .accessibility5)] {
+            render(GlanceView(d).environment(\.dynamicTypeSize, type), CGSize(width: 170, height: 170), "a11y-glance-\(t)", dark: true, padding: 16)
+            render(GlanceView(d).environment(\.dynamicTypeSize, type), CGSize(width: 141, height: 141), "a11y-glance141-\(t)", dark: true, padding: 12)
+            render(GlanceInlineView(d).environment(\.dynamicTypeSize, type), CGSize(width: 300, height: 40), "a11y-inline-\(t)", dark: true)
+            render(GlanceRectangularView(d).environment(\.dynamicTypeSize, type), CGSize(width: 170, height: 76), "a11y-rect-\(t)", dark: true)
+            render(GlanceCircularView(d).environment(\.dynamicTypeSize, type), CGSize(width: 76, height: 76), "a11y-circle-\(t)", dark: true)
+            render(ValueCircularView(.nextLow, sea).environment(\.dynamicTypeSize, type), CGSize(width: 76, height: 76), "a11y-vcircle-\(t)", dark: true)
+            render(ValueRectangularView(.windDirection, sea).environment(\.dynamicTypeSize, type), CGSize(width: 170, height: 76), "a11y-vrect-\(t)", dark: true)
+        }
+    }
+
     /// Renders a real snapshot saved by `LIVE=1 RENDER_DIR=… swift test --filter seaWidgetData`.
     @Test func renderLiveSea() throws {
         let url = dir.appendingPathComponent("live-snapshot.json")

@@ -10,6 +10,8 @@ struct TideEntry: TimelineEntry {
     /// Tap-to-page: which page this entry shows, and the key its "next page" button advances.
     var page: Int = 0
     var pageKey: String = ""
+    /// The Beach Value widget's choice.
+    var value: BeachValue = .waveHeight
 }
 
 /// One key per widget kind, size and location, so each widget pages on its own.
@@ -49,9 +51,7 @@ struct Provider: AppIntentTimelineProvider {
             return Timeline(entries: [TideEntry(date: now, snapshot: nil)], policy: .after(now + 3600))
         }
         let store = SharedStore.shared
-        let snap = await SnapshotLoader().refresh(store.snapshot(for: fav.id), favorite: fav, now: now)
-        store.save(snap)
-        store.appendRunUpLog(snap, now: now)
+        let snap = await RefreshGate.shared.snapshot(for: fav, now: now)
         let boat = store.boat()
         let entries = (0..<entryCount).map { i in
             let date = now + Double(i) * entrySpacing
@@ -90,5 +90,64 @@ struct SeaProvider: AppIntentTimelineProvider {
     func timeline(for configuration: SelectStationIntent, in context: Context) async -> Timeline<TideEntry> {
         let fav = favoriteFor(configuration.station)
         return await Provider.timeline(for: fav, graph: graph, pageKey: pageKey(combined ? "sea-all" : "sea-\(graph.rawValue)", context.family, fav), now: .now)
+    }
+}
+
+#if os(iOS)
+/// The Beach Value widget: same data and refresh as the others, plus the chosen value.
+struct ValueProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> TideEntry {
+        TideEntry(date: .now, snapshot: .preview(warnings: false))
+    }
+
+    func snapshot(for configuration: SelectValueIntent, in context: Context) async -> TideEntry {
+        let fav = favoriteFor(configuration.station)
+        var e = TideEntry(date: .now, snapshot: fav.flatMap { SharedStore.shared.snapshot(for: $0.id) } ?? .preview())
+        e.value = configuration.value.beachValue
+        return e
+    }
+
+    func timeline(for configuration: SelectValueIntent, in context: Context) async -> Timeline<TideEntry> {
+        let fav = favoriteFor(configuration.station)
+        let t = await Provider.timeline(for: fav, pageKey: pageKey("value", context.family, fav), now: .now)
+        let entries = t.entries.map { e -> TideEntry in
+            var e = e
+            e.value = configuration.value.beachValue
+            return e
+        }
+        return Timeline(entries: entries, policy: t.policy)
+    }
+}
+#endif
+
+/// One refresh per location at a time, shared by every widget showing it. With Beach Glance, the Lock
+/// Screen widgets and the Home Screen ones all reloading together, separate refreshes each held their own
+/// copy of the data and iOS stopped the widget process for using too much memory (about 30 MB), which lost
+/// page taps (session 9). A result from the last 2 minutes is reused (a page turn needs no download).
+actor RefreshGate {
+    static let shared = RefreshGate()
+    static let reuseFor: TimeInterval = 120
+
+    private var running: [String: Task<StationSnapshot, Never>] = [:]
+    private var recent: [String: (Date, Favorite, StationSnapshot)] = [:]
+
+    func snapshot(for fav: Favorite, now: Date) async -> StationSnapshot {
+        if let (at, f, snap) = recent[fav.id], f == fav, now.timeIntervalSince(at) < Self.reuseFor { return snap }
+        if let task = running[fav.id] { return await task.value }
+        let task = Task<StationSnapshot, Never> {
+            let store = SharedStore.shared
+            let snap = await SnapshotLoader().refresh(store.snapshot(for: fav.id), favorite: fav, now: now)
+            store.save(snap)
+            store.appendRunUpLog(snap, now: now)
+            // Not awaited: a stalled notification check must never hold up the widgets.
+            Task.detached { await AlertNotifier.check(snap, favoriteID: fav.id, now: now) }
+            return snap
+        }
+        running[fav.id] = task
+        let snap = await task.value
+        running[fav.id] = nil
+        // Keep only the latest location's data in memory.
+        recent = [fav.id: (now, fav, snap)]
+        return snap
     }
 }

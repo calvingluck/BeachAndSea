@@ -518,3 +518,78 @@ private enum Scene {
     }
 
 }
+
+/// Siri's answer (user-approved wording, session 9).
+@Suite struct SiriReportTests {
+    @Test func nearestBeachReplacesTheName() {
+        let d = Scene.snapshot(warnings: []).display(at: Scene.now)
+        let r = Scene.speech.report(d, boat: nil, pick: .nearest(miles: 3.2))
+        #expect(r.hasPrefix("Nearest beach: Southbeach, 3 miles away. No beach warnings. Seas rough"))
+    }
+
+    @Test func topicReports() {
+        let d = Scene.snapshot(warnings: Scene.threeWarnings).display(at: Scene.now)
+        let waves = Scene.speech.report(.waves, d, boat: nil, pick: .nearest(miles: 3))
+        #expect(waves.hasPrefix("Nearest beach: Southbeach, 3 miles away. Waves. Sneaker waves, from a Beach Hazards Statement"))
+        #expect(Scene.speech.report(.wind, d, boat: nil, pick: .lastOpened)
+            .hasPrefix("Couldn't get your location. Southbeach, the last one you opened. Wind. "))
+        #expect(Scene.speech.report(.sea, d, boat: nil, pick: .named).hasPrefix("""
+            Southbeach. Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM. \
+            Gale Warning from 5:00 PM until tomorrow at 11:00 AM. Yaquina Bay bar restricted, all recreational. Sea conditions. Wave height
+            """))
+    }
+
+    @Test func distances() {
+        #expect(Speech.milesAway(0.3) == "under a mile away")
+        #expect(Speech.milesAway(0.6) == "1 mile away")
+        #expect(Speech.milesAway(12.4) == "12 miles away")
+    }
+
+    @Test func withoutLocation() {
+        let d = Scene.snapshot(warnings: []).display(at: Scene.now)
+        #expect(Scene.speech.report(d, boat: nil, pick: .lastOpened)
+            .hasPrefix("Couldn't get your location. Southbeach, the last one you opened. No beach warnings."))
+        #expect(Scene.speech.report(d, boat: nil, pick: .firstSaved)
+            .hasPrefix("Couldn't get your location. Southbeach, your first saved location. No beach warnings."))
+        #expect(Scene.speech.report(d, boat: nil, pick: .named).hasPrefix("Southbeach. No beach warnings."))
+        #expect(Scene.speech.report(d, boat: nil, pick: .named) == Scene.speech.summary(d, length: .brief))
+    }
+}
+
+/// Which alerts notify, by the setting (user-approved, session 9).
+@Suite struct AlertNotificationTests {
+    @Test func levels() {
+        let m = AlertNotificationMode.self
+        #expect(m.standard.level(isWarning: true, severity: .statement) == .urgent)   // sneaker waves in a statement
+        #expect(m.standard.level(isWarning: false, severity: .advisory) == .quiet)
+        #expect(m.standard.level(isWarning: false, severity: .statement) == .none)
+        #expect(m.allUrgent.level(isWarning: false, severity: .statement) == .urgent)
+        #expect(m.warningsOnly.level(isWarning: false, severity: .advisory) == .none)
+        #expect(m.warningsOnly.level(isWarning: true, severity: .warning) == .urgent)
+    }
+
+    #if !os(tvOS)
+    @Test func itemsUseTheReadAloudLines() {
+        let d = Scene.snapshot(warnings: Scene.threeWarnings).display(at: Scene.now)
+        let items = AlertNotifier.items(d, speech: Scene.speech)
+        #expect(items.map(\.line).contains("Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."))
+        #expect(items.first { $0.id.hasPrefix("bar|") }?.isWarning == true)
+        #expect(items.allSatisfy { !$0.line.isEmpty })
+    }
+    #endif
+}
+
+/// Beach Value wording (user-approved, session 9).
+@Suite struct BeachValueTests {
+    @Test func spoken() {
+        let d = Scene.snapshot(warnings: []).display(at: Scene.now)
+        #expect(Scene.speech.reading(.waveHeight, d).spoken == "Southbeach, wave height 6.2 feet.")
+        #expect(Scene.speech.reading(.nextLow, d).spoken == "Southbeach, low tide 2.8 feet at 1:07 PM.")
+        #expect(Scene.speech.reading(.alerts, d).spoken == "Southbeach, no beach warnings.")
+        #expect(Scene.speech.reading(.swellHeight, d).spoken.hasSuffix("not available.") || Scene.speech.reading(.swellHeight, d).spoken.contains("swell height"))
+    }
+
+    @Test func everyValueHasALabel() {
+        for v in BeachValue.allCases { #expect(!v.label.isEmpty && !v.spokenName.isEmpty) }
+    }
+}

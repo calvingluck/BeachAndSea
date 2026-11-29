@@ -109,6 +109,24 @@ public struct SharedStore: Sendable {
         defaults.set(all, forKey: "widgetPages")
     }
 
+    // Which alerts send notifications: Settings → Apps → Beach & Sea on iPhone and iPad (the settings
+    // page writes to the App Group), the About screen on the Mac.
+    public func alertNotificationMode() -> AlertNotificationMode {
+        defaults?.string(forKey: AlertNotificationMode.key).flatMap(AlertNotificationMode.init) ?? .standard
+    }
+
+    // Alerts already notified, per location (shared, so the app and widgets don't both notify).
+    public func notifiedAlerts(for id: String) -> Set<String>? {
+        defaults?.stringArray(forKey: "notifiedAlerts.\(id)").map(Set.init)
+    }
+    public func saveNotifiedAlerts(_ ids: [String], for id: String) {
+        defaults?.set(ids, forKey: "notifiedAlerts.\(id)")
+    }
+
+    // The location last opened in the app: Siri's fallback when there's no GPS fix.
+    public func lastOpened() -> String? { defaults?.string(forKey: "lastOpened") }
+    public func saveLastOpened(_ id: String) { defaults?.set(id, forKey: "lastOpened") }
+
     // Top Shelf diagnostics (Apple TV): what the extension did the last time it ran.
     public func topShelfStatus() -> TopShelfStatus? {
         defaults?.data(forKey: "topShelfStatus").flatMap { try? Self.decoder().decode(TopShelfStatus.self, from: $0) }

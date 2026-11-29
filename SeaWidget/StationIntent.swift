@@ -65,3 +65,38 @@ struct NextPageIntent: AppIntent {
     }
 }
 
+
+#if os(iOS)
+/// The Beach Value widget's choices (session 9).
+enum ValueChoice: String, AppEnum {
+    case waveHeight, dominantPeriod, averagePeriod, ratio, runUp, swellHeight, swellPeriod
+    case windSpeed, gust, windDirection
+    case airTemperature, seaTemperature, feelsLike, pressure
+    case tideNow, nextHigh, nextLow, nextTide
+    case alerts
+
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Value"
+    static let caseDisplayRepresentations: [ValueChoice: DisplayRepresentation] = [
+        .waveHeight: "Wave height (WVHT)", .dominantPeriod: "Dominant wave period (DPD)",
+        .averagePeriod: "Average wave period (APD)", .ratio: "DPD÷WVHT ratio",
+        .runUp: "Run-up index (experimental)", .swellHeight: "Swell height (SwH)", .swellPeriod: "Swell period (SwP)",
+        .windSpeed: "Wind speed (WSPD)", .gust: "Wind gust (GST)", .windDirection: "Wind direction (WDIR)",
+        .airTemperature: "Air temperature", .seaTemperature: "Sea temperature", .feelsLike: "Feels like",
+        .pressure: "Air pressure (PRES)", .tideNow: "Tide now", .nextHigh: "Next high tide",
+        .nextLow: "Next low tide", .nextTide: "Next tide", .alerts: "Active alerts",
+    ]
+
+    var beachValue: BeachValue { BeachValue(rawValue: rawValue) ?? .waveHeight }
+}
+
+struct SelectValueIntent: WidgetConfigurationIntent {
+    static let title: LocalizedStringResource = "Value"
+    static let description = IntentDescription("Choose a saved location and the reading to show.")
+
+    @Parameter(title: "Location")
+    var station: StationEntity?
+
+    @Parameter(title: "Value", default: .waveHeight)
+    var value: ValueChoice
+}
+#endif

@@ -12,8 +12,86 @@ struct SeaWidgetBundle: WidgetBundle {
         SeaWindWidget()
         SeaWeatherWidget()
         SeaConditionsWidget()
+        BeachGlanceWidget()
+        #if os(iOS)
+        BeachValueWidget()
+        #endif
     }
 }
+
+/// Large text for CarPlay (iOS 26 shows small widgets there) and quick looks.
+struct BeachGlanceWidget: Widget {
+    let kind = "BeachGlanceWidget"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: kind, intent: SelectStationIntent.self, provider: Provider()) { entry in
+            GlanceEntryView(entry: entry)
+                .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Beach Glance")
+        .description("Large text for CarPlay and quick looks, and for the Lock Screen.")
+        #if os(iOS)
+        .supportedFamilies([.systemSmall, .accessoryInline, .accessoryRectangular, .accessoryCircular])
+        #else
+        .supportedFamilies([.systemSmall])
+        #endif
+    }
+}
+
+struct GlanceEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: TideEntry
+
+    var body: some View {
+        if let snap = entry.snapshot {
+            let d = snap.display(at: entry.date)
+            switch family {
+            #if os(iOS)
+            case .accessoryInline: GlanceInlineView(d)
+            case .accessoryRectangular: GlanceRectangularView(d)
+            case .accessoryCircular: GlanceCircularView(d)
+            #endif
+            default: GlanceView(d)
+            }
+        } else {
+            Text("Add a location in Beach & Sea.").font(.headline)
+        }
+    }
+}
+
+#if os(iOS)
+/// One value of your choice, for the Lock Screen: four can sit side by side (session 9).
+struct BeachValueWidget: Widget {
+    let kind = "BeachValueWidget"
+
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: kind, intent: SelectValueIntent.self, provider: ValueProvider()) { entry in
+            Group {
+                if let snap = entry.snapshot {
+                    let d = snap.display(at: entry.date)
+                    ValueEntryView(value: entry.value, d: d)
+                } else {
+                    Text("Add a location").font(.caption)
+                }
+            }
+            .containerBackground(.background, for: .widget)
+        }
+        .configurationDisplayName("Beach Value")
+        .description("One reading of your choice: waves, wind, temperatures, tides or alerts.")
+        .supportedFamilies([.accessoryCircular, .accessoryRectangular])
+    }
+}
+
+struct ValueEntryView: View {
+    @Environment(\.widgetFamily) private var family
+    let value: BeachValue
+    let d: StationSnapshot.Display
+
+    var body: some View {
+        if family == .accessoryRectangular { ValueRectangularView(value, d) } else { ValueCircularView(value, d) }
+    }
+}
+#endif
 
 struct SeaWidget: Widget {
     let kind = "SeaWidget"

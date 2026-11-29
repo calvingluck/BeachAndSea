@@ -4,6 +4,9 @@ import TideKit
 
 @MainActor @Observable
 final class AppModel {
+    /// One model for the app and its Siri intent, which run in the same process.
+    static let shared = AppModel()
+
     private(set) var favorites: [Favorite]
     private(set) var snapshots: [String: StationSnapshot] = [:]
     private(set) var allStations: [TideStation] = []
@@ -17,6 +20,9 @@ final class AppModel {
 
     /// My boat: one setting for every location, read by the Sea widget and Top Shelf too.
     private(set) var boat: Boat?
+
+    /// A location to show, set when a notification is tapped.
+    var openRequest: String?
 
     func setBoat(_ b: Boat?) {
         boat = b
@@ -55,13 +61,18 @@ final class AppModel {
     /// so its widgets, overrides and run-up log carry over.
     func upgradable(_ s: TideStation) -> Favorite? { favorites.first { $0.place == nil && $0.station.id == s.id } }
 
-    func addLocation(name: String, beach: Coast.Beach, station: TideStation) {
+    @discardableResult
+    func addLocation(name: String, beach: Coast.Beach, station: TideStation, refreshNow: Bool = true) -> Favorite {
         let old = upgradable(station)
         let place = Place(id: old?.id ?? UUID().uuidString, name: name, latitude: beach.latitude, longitude: beach.longitude)
         let fav = Favorite(station: station, overrides: old?.overrides ?? .init(), place: place)
         if let i = favorites.firstIndex(where: { $0.id == fav.id }) { favorites[i] = fav } else { favorites.append(fav) }
         saveFavorites()
-        Task { await refresh(fav, force: true) }
+        #if !os(tvOS)
+        AlertNotifications.requestPermission()
+        #endif
+        if refreshNow { Task { await refresh(fav, force: true) } }
+        return fav
     }
 
     func setTideStation(_ id: String, _ station: TideStation) {
@@ -98,6 +109,10 @@ final class AppModel {
     private func saveFavorites() {
         store.saveFavorites(favorites)
         reloadWidgets()
+        #if !os(tvOS)
+        // Siri's "Beach report for <location>" phrases list the saved locations.
+        BeachReportShortcuts.updateAppShortcutParameters()
+        #endif
     }
 
     // MARK: Refresh
@@ -117,6 +132,9 @@ final class AppModel {
         store.save(snap)
         store.appendRunUpLog(snap)
         reloadWidgets()
+        #if !os(tvOS)
+        await AlertNotifier.check(snap, favoriteID: fav.id)
+        #endif
     }
 
     func refreshAll() async {
