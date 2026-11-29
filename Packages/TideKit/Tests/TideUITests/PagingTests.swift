@@ -28,7 +28,6 @@ import TideKit
 
     @Test func seaPages() {
         #expect(WidgetPlan.sea(graph: .wind, size: .small, type: .large) == [.normal])
-        #expect(WidgetPlan.sea(graph: .wind, size: .small, type: .xxxLarge) == [.bigValues(.wind), .bigChart(.wind)])
         #expect(WidgetPlan.sea(graph: nil, size: .large, type: .accessibility2).count == 7)
     }
 

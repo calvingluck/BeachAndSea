@@ -22,12 +22,18 @@ public struct SmallTideView: View {
             if pages.count == 1 && !pager.isDisabled {
                 // One page: tide times on the left, waves and wind on the right (the user's layout).
                 // At 100% text it shrinks to fit (iPhone SE); above 100% the wind drops, then it pages.
-                FitOrShrink(shrink: typeSize <= .large) {
-                    oneColumn(wind: true)
-                } fallback: {
+                // No warnings: the medium widget's tide graph below the text, where it fits at full size (session 7).
+                FirstFitting {
+                    // With time labels where they fit, else without (iPhone and iPad mini sizes).
+                    if d.warnings.isEmpty { oneColumn(wind: true, chart: true) }
+                    if d.warnings.isEmpty { oneColumn(wind: true, chart: true, times: false) }
+                    FitOrShrink(shrink: typeSize <= .large) {
+                        oneColumn(wind: true)
+                    } fallback: {
                     ViewThatFits {
                         oneColumn(wind: false)
                         BeachPageView(d: d, size: .small, pages: [.main(d.warnings.count), .seas], pager: pager) { k in pagedMain(k, count: 2) }
+                    }
                     }
                 }
             } else {
@@ -63,16 +69,12 @@ public struct SmallTideView: View {
                 Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
             }
-            // The tide height never gets cut off: if both don't fit, the ratio is left out (ROUGH still shows).
+            // The tide height never gets cut off: if both don't fit, the run-up index is left out.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
                     TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
                     Spacer(minLength: 0)
-                    Text("r\(d.ratioText)")
-                        .font(.subheadline.weight(d.seaState.isRough ? .bold : .medium))
-                        .foregroundStyle(d.seaState.isRough ? .red : .secondary)
-                        .opacity(d.wavesStale ? 0.45 : 1)
-                        .fixedSize()
+                    SmallRunUp(d: d)
                 }
                 HStack(spacing: 4) {
                     TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
@@ -92,22 +94,18 @@ public struct SmallTideView: View {
 
     /// The one-page layout: header, then four tide times in a column on the left and waves and wind on
     /// the right (two lines each), then the warning.
-    private func oneColumn(wind: Bool) -> some View {
+    private func oneColumn(wind: Bool, chart: Bool = false, times: Bool = true) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 4) {
                 Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
             }
-            // The tide height never gets cut off: if both don't fit, the ratio is left out (ROUGH still shows).
+            // The tide height never gets cut off: if both don't fit, the run-up index is left out.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
                     TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
                     Spacer(minLength: 0)
-                    Text("r\(d.ratioText)")
-                        .font(.subheadline.weight(d.seaState.isRough ? .bold : .medium))
-                        .foregroundStyle(d.seaState.isRough ? .red : .secondary)
-                        .opacity(d.wavesStale ? 0.45 : 1)
-                        .fixedSize()
+                    SmallRunUp(d: d)
                 }
                 HStack(spacing: 4) {
                     TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
@@ -132,7 +130,14 @@ public struct SmallTideView: View {
             }
             .font(.caption2.weight(.medium))
             .monospacedDigit()
-            Spacer(minLength: 0)
+            if chart {
+                TideChart(d: d, compact: true, small: true, times: times)
+                    .frame(minHeight: times ? 34 : 18, maxHeight: .infinity)
+                    .padding(.top, 2)
+                    .padding(.horizontal, SmallSeaView.graphBleed)
+            } else {
+                Spacer(minLength: 0)
+            }
             ForEach(Array(d.warnings.prefix(1))) { ShortWarningRow(w: $0, bold: true) }
         }
         .lineLimit(1)
@@ -168,16 +173,12 @@ public struct SmallTideView: View {
                 Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
             }
-            // The tide height never gets cut off: if both don't fit, the ratio is left out (ROUGH still shows).
+            // The tide height never gets cut off: if both don't fit, the run-up index is left out.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) {
                     TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
                     Spacer(minLength: 0)
-                    Text("r\(d.ratioText)")
-                        .font(.subheadline.weight(d.seaState.isRough ? .bold : .medium))
-                        .foregroundStyle(d.seaState.isRough ? .red : .secondary)
-                        .opacity(d.wavesStale ? 0.45 : 1)
-                        .fixedSize()
+                    SmallRunUp(d: d)
                 }
                 HStack(spacing: 4) {
                     TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
@@ -591,9 +592,9 @@ struct BuoyPanelTwoColumn: View {
         let w = d.waves, m = d.wind
         let p = m?.pressureHPa ?? w?.pressureHPa, t = m?.pressureTendency ?? w?.pressureTendency
         VStack(alignment: .leading, spacing: 3) {
-            BuoySourceLabel(station: d.waveStation, time: d.waveTime, now: d.date)
-            if let ws = d.windStation, ws.id != d.waveStation?.id { BuoySourceLabel(station: ws, time: d.windTime, now: d.date) }
-            Text("DPD÷WVHT \(d.ratioText)")
+            BuoySourceLabel(station: d.waveStation, time: nil, now: d.date)
+            if let ws = d.windStation, ws.id != d.waveStation?.id { BuoySourceLabel(station: ws, time: nil, now: d.date) }
+            Text("r\(d.ratioText)")
                 .font(.caption.weight(d.seaState.isRough ? .bold : .regular))
                 .foregroundStyle(d.seaState.isRough ? .red : .secondary)
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
@@ -650,16 +651,13 @@ struct BuoyPanel: View {
         let w = d.waves, m = d.wind
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                BuoySourceLabel(station: d.waveStation, time: d.waveTime, now: d.date)
+                // Buoy IDs and the ratio only (session 8: no age or steepness, so the row fits).
+                BuoySourceLabel(station: d.waveStation, time: nil, now: d.date)
                 if let ws = d.windStation, ws.id != d.waveStation?.id {
-                    BuoySourceLabel(station: ws, time: d.windTime, now: d.date)
-                }
-                if let steep = w?.steepness, steep != "N/A" {
-                    Text(steep.replacingOccurrences(of: "_", with: " ").lowercased())
-                        .font(.caption2).foregroundStyle(Contrast.secondary).lineLimit(1)
+                    BuoySourceLabel(station: ws, time: nil, now: d.date)
                 }
                 Spacer(minLength: 0)
-                Text("DPD÷WVHT \(d.ratioText)")
+                Text("r\(d.ratioText)")
                     .font(.caption2.weight(d.seaState.isRough ? .bold : .regular))
                     .foregroundStyle(d.seaState.isRough ? .red : .secondary)
             }
@@ -704,12 +702,32 @@ struct BuoyPanel: View {
     }
 }
 
+/// The small Beach widget's run-up index beside the tide height: "RU 21↑" (user's wording, session 8).
+struct SmallRunUp: View {
+    let d: Display
+
+    var body: some View {
+        if let r = d.runUp, let last = r.latest {
+            Text("RU \(Fmt.num(last.value))\(r.isRising ? "↑" : "")")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Contrast.runUp)
+                .monospacedDigit()
+                .opacity(d.wavesStale ? 0.45 : 1)
+                .fixedSize()
+        }
+    }
+}
+
 // MARK: - Chart
 
 struct TideChart: View {
     let d: Display
     /// Medium widget: fewer labels and no run-up caption (the text column beside it has the number).
     var compact = false
+    /// Small widget (session 8): the plot spans the full width, with its scale numbers drawn inside it.
+    var small = false
+    /// Time labels along the bottom (the small widget leaves them out when it's short of room).
+    var times = true
 
     /// 24 hours behind "now" and 24 ahead, so the run-up index (measured only) has a day of history
     /// (user-approved, session 7; was 6 h back and 30 h ahead).
@@ -743,7 +761,8 @@ struct TideChart: View {
                 .lineStyle(StrokeStyle(lineWidth: 0.75, dash: [3, 3]))
                 // Labeled, so the line doesn't rely on its orange color.
                 .annotation(position: .top, alignment: .trailing, spacing: 1) {
-                    Text("−2 ft").font(.caption2.weight(.semibold)).foregroundStyle(.orange)
+                    // Small widget: no room beside the scale numbers; the line is dashed.
+                    if !small { Text("−2 ft").font(.caption2.weight(.semibold)).foregroundStyle(.orange) }
                 }
             RuleMark(x: .value("Now", d.date))
                 .foregroundStyle(Color.gray.opacity(0.5))
@@ -794,10 +813,15 @@ struct TideChart: View {
         .chartXAxis {
             AxisMarks(values: .stride(by: .hour, count: compact ? 12 : 6)) { _ in
                 AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
-                AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .narrow)))
+                if times { AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .narrow))) }
             }
         }
         .chartYAxis {
+            if small {
+                AxisMarks(position: .leading, values: SeaChart.ticks(minY, maxY)) { _ in
+                    AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
+                }
+            } else {
             AxisMarks(position: .leading, values: .automatic(desiredCount: compact ? 3 : 4)) { v in
                 AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
                 AxisValueLabel {
@@ -814,9 +838,33 @@ struct TideChart: View {
                     }
                 }
             }
+            }
+        }
+        .chartOverlay { proxy in
+            if small {
+                GeometryReader { geo in
+                    if let pf = proxy.plotFrame {
+                        let plot = geo[pf]
+                        ForEach(SeaChart.ticks(minY, maxY), id: \.self) { v in
+                            if let y = proxy.position(forY: v) {
+                                InsetTick(text: Fmt.num(v), color: Contrast.teal, trailing: false)
+                                    .position(x: plot.minX + 20, y: plot.minY + min(max(y, 6), plot.height - 6))
+                            }
+                        }
+                        if !runPts.isEmpty {
+                            ForEach(SeaChart.ticks(0, rMax), id: \.self) { v in
+                                if let y = proxy.position(forY: toY(v)) {
+                                    InsetTick(text: Fmt.num(v), color: Contrast.runUp, trailing: true)
+                                        .position(x: plot.maxX - 20, y: plot.minY + min(max(y, 6), plot.height - 6))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         .overlay(alignment: .topTrailing) {
-            if d.tideIsInterpolated {
+            if d.tideIsInterpolated, !small {
                 // Clear of the run-up scale's labels on the right.
                 Text("interpolated from hi/lo").font(.system(size: compact ? 8 : 10)).foregroundStyle(Contrast.secondary)
                     .padding(.trailing, runPts.isEmpty ? 0 : 24)

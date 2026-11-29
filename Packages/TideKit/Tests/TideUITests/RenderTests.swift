@@ -84,6 +84,7 @@ import TideKit
         for g in SeaGraph.allCases {
             render(SmallSeaView(d, graph: g, boat: boat), CGSize(width: 158, height: 158), "live-small-\(g)", dark: false, padding: SmallTideView.margin)
             render(MediumSeaView(d, graph: g, boat: boat), CGSize(width: 364, height: 170), "live-medium-\(g)", dark: false)
+            render(LargeTopicSeaView(d, graph: g, boat: boat), CGSize(width: 364, height: 382), "live-large-\(g)", dark: false)
         }
         render(LargeSeaView(d, boat: boat), CGSize(width: 364, height: 382), "live-large", dark: true)
         render(ExtraLargeSeaView(d, boat: boat), CGSize(width: 715.5, height: 337.5), "live-xl", dark: false)
@@ -125,8 +126,16 @@ import TideKit
             r({ SmallTideView(d, pager: $0) }, .small, small, "small", pages: WidgetPlan.beach(warnings: w, size: .small, type: type).count, pad: SmallTideView.margin)
             r({ MediumTideView(d, pager: $0) }, .medium, medium, "medium", pages: WidgetPlan.beach(warnings: w, size: .medium, type: type).count)
             r({ LargeTideView(d, pager: $0) }, .large, large, "large", pages: WidgetPlan.beach(warnings: w, size: .large, type: type).count)
-            r({ SmallSeaView(sea, graph: .wind, boat: boat, pager: $0) }, .small, small, "seasmall", pages: WidgetPlan.sea(graph: .wind, size: .small, type: type).count, pad: SmallTideView.margin)
-            r({ MediumSeaView(sea, graph: .waves, boat: boat, pager: $0) }, .medium, medium, "seamedium", pages: WidgetPlan.sea(graph: .waves, size: .medium, type: type).count)
+            // Small and medium Sea: above 100%, the graph page and then the text pages.
+            func seaPages(_ g: SeaGraph, _ size: WidgetSize) -> Int {
+                let t = min(type, size.textCeiling)
+                // Pages are measured when drawn; render enough to see them all (they wrap around).
+                return t > .large ? 7 : 1
+            }
+            for g in SeaGraph.allCases {
+                r({ SmallSeaView(sea, graph: g, boat: boat, pager: $0) }, .small, small, "seasmall-\(g)", pages: seaPages(g, .small), pad: SmallTideView.margin)
+                r({ MediumSeaView(sea, graph: g, boat: boat, pager: $0) }, .medium, medium, "seamedium-\(g)", pages: seaPages(g, .medium))
+            }
         }
     }
 

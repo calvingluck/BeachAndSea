@@ -43,26 +43,26 @@ Every widget is chosen and set to a location the same way: add it, then pick the
 
 | Size | Layout at 100% text |
 |---|---|
-| Small | Place name; tide height and trend with the ratio ("r1.44"); the next four tide times in a column on the left; waves ("6.2 ft / @ 9 s") and wind ("G 22 / 15kt NW") on the right; the most important warning at the bottom. |
+| Small | Place name; tide height and trend with the run-up index ("RU 21↑", purple); the next four tide times in a column on the left; waves ("6.2 ft / @ 9 s") and wind ("G 22 / 15kt NW") on the right; the most important warning at the bottom, or, with no warnings, the tide and run-up graph, reaching to 4 pt from the widget's edges with its scale numbers inside it (time labels where there's room; on the smallest widgets there's no room for the graph). |
 | Medium | The tide and run-up graph on the left; the tide height and trend, the next four tide times and "◆ Run-up 33↑ exp." on the right; the most important warning and "Air 61° Sea 56°" across the bottom. |
-| Large | The tide and run-up graph with the next four highs and lows, the buoy panel (wave, swell, wind, pressure and temperature readings) and up to three warnings. |
+| Large | The tide and run-up graph with the next four highs and lows, the buoy panel (a row with the buoy IDs and the ratio, "r1.44", then wave, swell, wind, pressure and temperature readings) and up to three warnings. |
 | Extra-large | The large layout side by side: the graph on the left, buoy panel and up to six warnings on the right. |
 
 **The tide graph** shows 24 hours before "now" and 24 hours ahead. On the same graph, with its own scale on the right, the purple line is the **sneaker-wave run-up index** measured by the buoy over the last 24 hours (see [Rules the app uses](#rules-the-app-uses)). It is solid up to "now" (◆), then dashed for the next 24 hours: a forecast from NOAA's WaveWatch III swell model (or the NWS wave forecast when it uses the whole sea). The forecast comes from a wave model and can miss a sudden jump in swell period. It uses the swell (swell period × √swell height) when the buoy reports swell, otherwise the whole sea (DPD × √WVHT), and the large sizes say which: "◆ run-up (swell, exp.)". An ↑ after the number means it rose by more than 5 in the last 6 hours, the kind of sudden jump in swell period that came before the sneaker waves of 16 January 2016 (an idea being tested, not a rule). The tide scale is labeled in feet so the two scales can be told apart without color.
 
-The ratio is shown in red and bold when the sea is rough, grey otherwise. When there are no warnings, the bottom line shows the next daylight minus tide instead.
+On the large sizes, the ratio ("r1.44") is shown in red and bold when the sea is rough, grey otherwise. When there are no warnings, the bottom line shows the next daylight minus tide instead.
 
 ### Sea widgets
 
-The graphs show 24 hours measured (solid line, from the buoy's history) and 24 hours of NWS forecast (dashed, whole hours), with a line for "now". Labels are colored to match their lines, wind arrows point downwind every 6 hours, and both axes have fixed widths so stacked graphs line up. The small Weather widget shows air temperature only.
+The graphs show 24 hours measured (solid line, from the buoy's history) and 24 hours of NWS forecast (dashed, whole hours), with a line for "now". Labels are colored to match their lines, wind arrows point downwind every 6 hours, and both axes have fixed widths so stacked graphs line up. The graph comes first: it is drawn as wide and tall as the text allows. The medium widgets have the place name and buoy across the top, the graph on the left and, beside it, a left-aligned key of values one to a line, only as wide as their largest possible values; the topic line ("Waves CAUTION") and its alerts run along the bottom. When it doesn't all fit, "┄ forecast" goes first, then the less important values. The small widgets show the place name, one line of values, the graph (reaching to 4 pt from the widget's edges, with its scale numbers drawn inside it) and the topic line: Waves "HT 5.2 ft DPD 12 s RU 28↑ exp." (to fit the largest possible values, "exp." goes first, then "DPD" becomes "P", then the "↑", then the units; heights of 10 ft and more are shown in whole feet), Wind "WSPD 15 kt GST 22 kt", Weather "Air 50 °F Sea 57 °F Feels 54 °F" (if "Feels" doesn't fit, it moves to the bottom right when there are no weather alerts, and is left out otherwise). The small Weather graph has no pressure line, and the small Wind graph no direction arrows.
 
-| Graph | Lines | Values beside the graph (medium, two to a row) |
+| Graph | Lines | Values beside the graph (medium, one to a line) |
 |---|---|---|
-| Waves | Wave height (WVHT), dominant period (DPD, ○ markers), average period (APD, dotted) | WVHT, DPD, APD, the ratio, "◆ Run-up 33↑ exp.", swell, wind waves, sea temperature with its risk note |
-| Wind | Wind speed (WSPD), gusts (GST, ▲ markers), wind speed at 10 m and 20 m above sea level (dotted) | WSPD, GST, direction, wind speed at 10 m and 20 m above sea level |
-| Weather | Air temperature (○ markers), sea temperature, pressure (dotted; its forecast from NOAA's GFS model, dashed); feels like (magenta, ▼ markers: solid in the past, computed from the buoy's air temperature, wind and dew point with the NWS wind-chill and heat-index formulas; dash-dot ahead, from the NWS forecast; buoy wind is about 4 m above the sea, so the past can read colder than on shore); on the past side, rain (a thin blue strip along the bottom) and fog (the "≡ fog" band, visibility under 1 mile) reported by the nearest airport weather station; on the forecast side, chance of rain (light-blue bars from the bottom, the highest labeled, e.g. "80%") and a "≡ fog" band where forecast visibility is under 1 mile | Sea temperature with its risk note, air, feels like, pressure and its 3-hour change, dew point, "▮ rain 80% 21:00  ≡ fog 02–08" |
+| Waves | Wave height (WVHT), dominant period (DPD, ○ markers), average period (APD, dotted) | WVHT, DPD, "RU 26 (exp.)" (the run-up index, ↑ when rising), Sea |
+| Wind | Wind speed (WSPD), gusts (GST, ▲ markers), wind speed at 10 m and 20 m above sea level (dotted) | WSPD, GST, WDIR ("E 80°T") |
+| Weather | Air temperature (○ markers), sea temperature, pressure (dotted; its forecast from NOAA's GFS model, dashed); feels like (magenta, ▼ markers: solid in the past, computed from the buoy's air temperature, wind and dew point with the NWS wind-chill and heat-index formulas; dash-dot ahead, from the NWS forecast; buoy wind is about 4 m above the sea, so the past can read colder than on shore); on the past side, rain (a thin blue strip along the bottom) and fog (the "≡ fog" band, visibility under 1 mile) reported by the nearest airport weather station; on the forecast side, chance of rain (light-blue bars from the bottom, the highest labeled, e.g. "80%") and a "≡ fog" band where forecast visibility is under 1 mile | Sea, Air, Feels, PRES and its 3-hour change, "▮ rain 97% 10:00" (fog stays on the line below) |
 
-When there isn't room for every value, the least important are dropped first: dew point, then the wind speed at 10 m and 20 m above sea level.
+When there isn't room for every value, "┄ forecast" goes first, then the least important values (feels like and rain, then sea temperature).
 
 **Large sizes** (Sea Waves, Sea Wind, Sea Weather) show one topic with a bigger graph, its values two to a row, and up to two lines of alerts:
 
@@ -70,7 +70,7 @@ When there isn't room for every value, the least important are dropped first: de
 |---|---|
 | Sea Waves | Two lanes under the waves graph, on the same time axis: **DPD÷WVHT** (■, measured then forecast, with the rough zone below 2 shaded red and a dashed line) and the **run-up index** (◆, measured, then the WaveWatch III forecast dashed). Then swell, wind waves, steepness, MWD, sea temperature, and the boat check. |
 | Sea Wind | Peak gust and peak wind in the forecast, pressure, air temperature, and your boat's gust levels ("30 ft cruiser REEF 18 · LOWER SAILS 27 · DANGER 34 kt") with "Forecast peak gust 35 kt → DANGER". |
-| Sea Weather | Next 24 hours' range, "Feels like as low as 50°F", chance of rain, fog times, dew point, chance of thunder, and the sea-temperature sentence ("Sea 56°F cold shock: swimming impossible within minutes"). |
+| Sea Weather | "Feels" (feels like now) appears once: in the top line if it fits, else beside "Dew", else in place of "Dew". Then the next 24 hours' range, "Feels like as low as 50°F", chance of rain, fog times, dew point, chance of thunder, and the sea-temperature sentence ("Sea 56°F cold shock: swimming impossible within minutes"). |
 
 The combined **Sea** widget shows the same lanes on iPad and Mac (extra-large); the large size leaves them out so the wind and weather graphs stay readable.
 
@@ -80,7 +80,7 @@ The combined **Sea** widget shows the same lanes on iPad and Mac (extra-large); 
 |---|---|---|---|
 | Waves | CAUTION or DANGER from the boat check (nothing when OK) | `Waves DANGER ▲ Sneaker Waves ⬣ High Surf Warning` | `Waves DANGER need ≥39ft` |
 | Wind | REEF, LOWER SAILS or DANGER from the forecast peak gust, for your boat | `Wind DANGER ⬣ Gale Warning 17:39 ▲ Small Craft Advisory` | `Wind REEF peak G 22 kt 16:39` |
-| Weather | The NWS heat-index category, from 80°F | `Weather ▲ Dense Fog Advisory 13:26` | `Weather next 24 h 54–57°F · rain 80% · fog` (rain from 20%) |
+| Weather | The NWS heat-index category, from 80°F | `Weather ▲ Dense Fog Advisory 13:26` | `Weather next 24 h 54–57°F · fog` (the chance of rain is with the values beside the graph) |
 
 **Which alerts go on which widget** (a tsunami alert goes on all three):
 
@@ -352,9 +352,9 @@ Widgets have a fixed size, so larger text can't simply make them taller. At the 
 | Text size | Small and medium Beach | Large and extra-large Beach | Sea widgets |
 |---|---|---|---|
 | Default (100%) | One page. On narrow phones (iPhone SE) the whole layout is drawn up to 18% smaller rather than paging. Medium: the tide and run-up graph is shown only at this size; above it the medium widget uses its text layout. | One page | One page |
-| One and two sizes larger (about 110–120%) | Page 1: tide and warnings. Page 2: the later tide times, waves and wind (small) or Air and Sea (medium). Warning names switch to mixed case, which is narrower. | One page at 110%. At 120%: page 1 tide chart, tide times and warnings; page 2 the buoy readings. The iPad mini's shorter widget uses two pages from 110% rather than squash the chart. | Small and medium: one page. Large: large-text pages from 120%. |
-| Largest standard size (about 135%) | Large-text pages: one or two warnings per page, then tide, seas and wind on pages of their own | Two pages, as at 120% | Large-text pages: each graph's values, then its chart |
-| Accessibility sizes | Large-text pages, capped as described above | Large-text pages | Large-text pages |
+| One and two sizes larger (about 110–120%) | Page 1: tide and warnings. Page 2: the later tide times, waves and wind (small) or Air and Sea (medium). Warning names switch to mixed case, which is narrower. | One page at 110%. At 120%: page 1 tide chart, tide times and warnings; page 2 the buoy readings. The iPad mini's shorter widget uses two pages from 110% rather than squash the chart. | Small and medium: page 1 is the graph, as large as possible, with one row of values ("HT 6.2 ft DPD 9 s RU 33↑") and the page number at the far right; every line of text follows on the next pages, measured so nothing is cut off. Large: large-text pages from 120%. |
+| Largest standard size (about 135%) | Large-text pages: one or two warnings per page, then tide, seas and wind on pages of their own | Two pages, as at 120% | Small and medium: as above. Large: each graph's values, then its chart |
+| Accessibility sizes | Large-text pages, capped as described above | Large-text pages | Small and medium: as above. Large: large-text pages |
 
 On large-text pages, a warning already in effect shows no time; one starting later shows its start time today, or its start day.
 

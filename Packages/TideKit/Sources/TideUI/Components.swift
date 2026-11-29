@@ -225,8 +225,22 @@ struct BuoySourceLabel: View {
     let station: BuoyStation?
     let time: Date?
     let now: Date
+    /// One piece of text that can wrap onto a second line (large-text pages).
+    var wraps = false
 
     var body: some View {
+        if wraps {
+            (Text(Image(systemName: "dot.radiowaves.up.forward")) + Text(" \(station?.id ?? "No buoy")")
+                + Text(time.map { " · \(Fmt.age($0, now: now))" } ?? ""))
+                .font(.caption2)
+                .foregroundStyle(Contrast.secondary)
+                .lineLimit(2)
+        } else {
+            line
+        }
+    }
+
+    private var line: some View {
         HStack(spacing: 3) {
             Image(systemName: "dot.radiowaves.up.forward")
             Text(station?.id ?? "No buoy")

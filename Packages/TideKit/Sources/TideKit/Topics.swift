@@ -125,8 +125,12 @@ public extension StationSnapshot.Display {
         }
     }
 
-    /// The forecast "feels like" temperature now (the first forecast hour).
-    var feelsLikeNow: BuoyReading? { seaForecast?.series("FEEL", from: date, to: date + 3600).first }
+    /// "Feels like" now: computed from the buoy's latest reading (within 2 hours), so it matches the air
+    /// temperature shown beside it (user's choice, session 8); else the forecast for this hour.
+    var feelsLikeNow: BuoyReading? {
+        if let last = feelsLikePast.filter({ $0.time <= date }).max(by: { $0.time < $1.time }), date.timeIntervalSince(last.time) <= 2 * 3600 { return last }
+        return seaForecast?.series("FEEL", from: date, to: date + 3600).first
+    }
 
     /// The highest chance of rain in the next 24 hours, from 20% (lower isn't worth a line).
     var rainPeak: BuoyReading? {
