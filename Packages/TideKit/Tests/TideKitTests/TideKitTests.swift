@@ -504,3 +504,11 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(store.snapshot(for: "9435380") == nil)
     }
 }
+
+@Suite struct DiagnosticLogTests {
+    @Test func refreshLine() {
+        #expect(SnapshotLoader.logLine("Lincoln City, OR", fetched: ["tide", "forecast"], errors: ["forecast": "HTTP 503"], seconds: 2.84)
+                == "Refresh Lincoln City, OR: tide, forecast in 2.8 s; failed: forecast (HTTP 503)")
+        #expect(SnapshotLoader.logLine("Southbeach", fetched: [], errors: ["buoy": "old"], seconds: 0) == "Refresh Southbeach: nothing due in 0.0 s")
+    }
+}

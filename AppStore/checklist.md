@@ -1,0 +1,62 @@
+# Before App Store submission
+
+A checklist of what's left before Beach & Sea goes to TestFlight and App Review. Started November 29, 2026.
+Listing text and review notes are in [metadata.md](metadata.md).
+
+## App changes
+
+- [ ] **Run-up index log: off by default, handled like the diagnostic log.** Today every refresh appends to
+  `logs/runup-<id>.csv` (app and widgets). Make it a switch (off by default) next to "Diagnostic logging" in
+  About; turning it off deletes the run-up logs; the existing per-location share button stays. Show the wording
+  for approval first. Update `privacy.md` and the About privacy text to match.
+- [ ] **Privacy manifests:** the diagnostic log reads file sizes with `attributesOfItem`, which Apple counts as
+  file-timestamp access. Either read the size another way (`FileHandle.seekToEnd()`) or declare
+  `NSPrivacyAccessedAPICategoryFileTimestamp` (reason `C617.1`) in the app, widget and Top Shelf
+  `PrivacyInfo.xcprivacy`. Check the other required-reason APIs again (only UserDefaults is declared today).
+- [ ] **Remove the Top Shelf `Logger` lines** (`TopShelf/ContentProvider.swift`), or keep only errors.
+- [ ] **Debug-only code stays out of Release:** confirm the launch options (`-seedLocation`, `-readAloud`, …)
+  are inside `#if DEBUG`, and build and run a **Release** build on the devices.
+- [ ] **Widget memory, Beach widgets:** give the small and medium Beach widgets the same chart-slot fix as the
+  Sea widgets (they still build their tide chart several times per draw).
+- [ ] **Large Sea widget at 120% and larger text:** offer the two-page layout (it splits into seven sparse pages).
+- [ ] **Decide or drop the open questions:** inHg or hPa; fallback stations for 46097; iCloud sync of locations
+  and boat; full location name on the TV card; "midnight" in spoken times.
+- [ ] **App icon:** final icon (the current one is the `make_icons.py` draft; Icon Composer is an option).
+
+## Testing on devices
+
+- [ ] Beach Glance in a car (CarPlay).
+- [ ] Whether a notification posted by a widget arrives as Time Sensitive (if not, have the app post them).
+- [ ] iPad mini: everything since the last install, including the smallest widgets.
+- [ ] Read aloud on the Mac.
+- [ ] The "Please share feedback." link.
+- [ ] Diagnostic log on iPad and Mac (share sheet, turning it off deletes it).
+- [ ] A week of normal use with diagnostic logging on: no widget memory kills, no empty widgets.
+
+## App Store Connect
+
+- [ ] Create the app record and reserve the name "Beach & Sea" (bundle ID `cc.gluck.sea`, SKU, primary language).
+- [ ] Category Weather; price Free; availability (US-only data; decide which storefronts).
+- [ ] **App Privacy:** "Data Not Collected". Confirm the optional, user-shared diagnostic and run-up logs still fit
+  Apple's definition (sent only when the person chooses to share).
+- [ ] Age rating questionnaire.
+- [ ] **Accessibility labels** on the product page (VoiceOver, Larger Text, Sufficient Contrast, Differentiate
+  Without Color, …), matching what the README's Accessibility section claims.
+- [ ] Export compliance: `ITSAppUsesNonExemptEncryption` is set; confirm the answer (HTTPS only).
+- [ ] Support URL, privacy policy URL, marketing URL, copyright line.
+- [ ] Description, keywords, promotional text, subtitle (from `metadata.md`; "open-source" in the first sentence).
+- [ ] Screenshots: iPhone 6.9", iPad 13", Mac, Apple TV; widgets and Lock Screen included.
+- [ ] Review notes: US-only data, try "Newport, OR"; location permission optional; how to add widgets; Top Shelf.
+
+## Build and release
+
+- [ ] Version 1.0, build number raised for each upload (`CURRENT_PROJECT_VERSION`, now 4).
+- [ ] Archive in Xcode (Product › Archive), validate, upload.
+- [ ] TestFlight: internal testing on the iPhone, iPad mini and Apple TV, then decide on external testers.
+- [ ] Submit for review (iOS/iPadOS, macOS and tvOS).
+
+## Website and support
+
+- [ ] Donations: set up GitHub Sponsors (or similar) and link it from the README and maybe About.
+- [ ] README and `privacy.md` match the shipped app.
+- [ ] Later in the 2026–27 winter: compare the run-up log with NWS sneaker-wave alerts (not blocking).

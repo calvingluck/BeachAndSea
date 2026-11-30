@@ -34,6 +34,8 @@ public struct SnapshotLoader: Sendable {
         let previous = previous.flatMap { $0.station.id == favorite.station.id && $0.place == favorite.place ? $0 : nil }
         var snap = previous ?? StationSnapshot(station: favorite.station, place: favorite.place)
         snap.station = favorite.station
+        let started = Date()
+        var fetched: [String] = []
         let st = favorite.station
 
         func stale(_ d: Date?, _ maxAge: TimeInterval) -> Bool { force || d.map { now.timeIntervalSince($0) > maxAge } ?? true }
@@ -43,7 +45,8 @@ public struct SnapshotLoader: Sendable {
             do {
                 snap.sources = try await resolveSources(for: favorite, previous: snap.sources, now: now)
                 snap.errors["sources"] = nil
-            } catch { snap.errors["sources"] = error.localizedDescription }
+                fetched.append("sources")
+            } catch { snap.errors["sources"] = error.localizedDescription; fetched.append("sources") }
         }
         snap.sources = snap.sources.map { applyOverrides(favorite.overrides, to: $0) }
         let sources = snap.sources
@@ -68,19 +71,29 @@ public struct SnapshotLoader: Sendable {
                 ? capture { try await loadSeaForecast(latitude: point.0, longitude: point.1, gridURL: previousGrid, now: now,
                                                       beach: (favorite.latitude, favorite.longitude)) } : nil
 
-        apply(await tideTask, to: &snap.tide, key: "tide", errors: &snap.errors)
-        apply(await seaTask, to: &snap.seaForecast, key: "seaForecast", errors: &snap.errors)
-        apply(await buoyTask, to: &snap.buoy, key: "buoy", errors: &snap.errors)
-        apply(await warnTask, to: &snap.warnings, key: "warnings", errors: &snap.errors)
-        apply(await forecastTask, to: &snap.forecast, key: "forecast", errors: &snap.errors)
+        apply(await tideTask, to: &snap.tide, key: "tide", errors: &snap.errors, fetched: &fetched)
+        apply(await seaTask, to: &snap.seaForecast, key: "seaForecast", errors: &snap.errors, fetched: &fetched)
+        apply(await buoyTask, to: &snap.buoy, key: "buoy", errors: &snap.errors, fetched: &fetched)
+        apply(await warnTask, to: &snap.warnings, key: "warnings", errors: &snap.errors, fetched: &fetched)
+        apply(await forecastTask, to: &snap.forecast, key: "forecast", errors: &snap.errors, fetched: &fetched)
+        DiagnosticLog.log(Self.logLine(favorite.displayName, fetched: fetched, errors: snap.errors, seconds: Date().timeIntervalSince(started)))
         return snap
+    }
+
+    /// "Refresh Lincoln City, OR: tide, buoy in 2.8 s; failed: forecast (HTTP 503)".
+    static func logLine(_ name: String, fetched: [String], errors: [String: String], seconds: TimeInterval) -> String {
+        var line = "Refresh \(name): " + (fetched.isEmpty ? "nothing due" : fetched.joined(separator: ", ")) + String(format: " in %.1f s", seconds)
+        let failed = fetched.compactMap { k in errors[k].map { "\(k) (\($0))" } }
+        if !failed.isEmpty { line += "; failed: " + failed.joined(separator: ", ") }
+        return line
     }
 
     private func capture<T: Sendable>(_ op: @Sendable () async throws -> T) async -> Result<T, Error> {
         do { return .success(try await op()) } catch { return .failure(error) }
     }
 
-    private func apply<T>(_ r: Result<T, Error>?, to slot: inout T?, key: String, errors: inout [String: String]) {
+    private func apply<T>(_ r: Result<T, Error>?, to slot: inout T?, key: String, errors: inout [String: String], fetched: inout [String]) {
+        if r != nil { fetched.append(key) }
         switch r {
         case .success(let v): slot = v; errors[key] = nil
         case .failure(let e): errors[key] = e.localizedDescription

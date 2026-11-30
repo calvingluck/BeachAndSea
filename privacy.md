@@ -15,7 +15,9 @@ Beach & Sea is a free, open-source app. It does not collect, store or share pers
 
 **Notifications.** Alert notifications are created on your device from the NOAA data it already downloads. No push service or server is involved.
 
-**Stored on your device only.** Your saved locations, your boat's size and cached NOAA data are stored only on your device (shared between the app and its widgets). Deleting the app deletes them. Nothing is sent to the developer.
+**Diagnostic log.** Diagnostic logging is off unless you turn it on in About. While it's on, the app keeps a short log of its own activity on your device: when it and its widgets refreshed, errors from NOAA's services, timing and memory use, and your saved locations' names, but not your position. Entries older than 7 days are left out, and turning logging off deletes the log. The log is never sent automatically. It leaves your device only if you tap "Share diagnostic log" in About and choose where to send it.
+
+**Stored on your device only.** Your saved locations, your boat's size and cached NOAA data are stored only on your device (shared between the app and its widgets). Deleting the app deletes them. Nothing is sent to the developer unless you choose to share the diagnostic log.
 
 **Children.** The app collects no information from anyone, including children.
 

@@ -22,6 +22,7 @@ struct BeachReportIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        DiagnosticLog.log("Siri: \(report) report\(location == nil ? "" : " for a saved location")")
         let text = await BeachReport.text(report.speech, named: location?.id)
         return .result(dialog: "\(text)")
     }

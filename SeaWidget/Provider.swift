@@ -53,6 +53,7 @@ struct Provider: AppIntentTimelineProvider {
             return Timeline(entries: [TideEntry(date: now, snapshot: nil)], policy: .after(now + 3600))
         }
         let store = SharedStore.shared
+        let started = Date()
         let snap = await RefreshGate.shared.snapshot(for: fav, now: now)
         let boat = store.boat()
         let entries = (0..<entryCount).map { i in
@@ -61,6 +62,8 @@ struct Provider: AppIntentTimelineProvider {
             return TideEntry(date: date, snapshot: snap, graph: graph, boat: boat,
                              page: store.widgetPage(pageKey, now: date), pageKey: pageKey)
         }
+        // "Widget sea-weather systemMedium, Lincoln City, OR: 4 entries in 0.1 s" (the key without its location id).
+        DiagnosticLog.log("Widget \(pageKey.split(separator: "|").prefix(2).joined(separator: " ")), \(fav.displayName): \(entries.count) entries in \(String(format: "%.1f", Date().timeIntervalSince(started))) s")
         return Timeline(entries: entries, policy: .after(now + reloadAfter))
     }
 }

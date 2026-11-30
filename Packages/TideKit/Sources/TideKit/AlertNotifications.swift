@@ -83,6 +83,7 @@ public enum AlertNotifier {
             // The same identifier from the app and a widget replaces rather than duplicates.
             let req = UNNotificationRequest(identifier: "\(favoriteID)|\(item.id)", content: c, trigger: nil)
             try? await center.add(req)
+            DiagnosticLog.log("Notified \(level == .urgent ? "(urgent) " : "")\(d.stationName): \(item.line)")
         }
     }
 }

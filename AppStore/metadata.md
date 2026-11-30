@@ -67,5 +67,5 @@ Beach & Sea covers US coasts only (it uses US NOAA/National Weather Service data
 
 ## App Privacy answers
 
-- Data collection: **"No, we do not collect data from this app."** The beach position is sent to NOAA only to answer that request; nothing is sent to the developer or kept by a third party for the developer.
+- Data collection: **"No, we do not collect data from this app."** The beach position is sent to NOAA only to answer that request; nothing is sent to the developer or kept by a third party for the developer. The optional diagnostic log (off by default) is sent only when the user taps "Share diagnostic log" and picks where to send it; check this still fits Apple's definition of "not collected" (optional, user-initiated sharing) before submitting.
 - Tracking: **No.**

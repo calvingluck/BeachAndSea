@@ -1,5 +1,6 @@
 import SwiftUI
 import TideKit
+import UniformTypeIdentifiers
 
 enum AppLinks {
     static let website = URL(string: "https://calvingluck.github.io/BeachAndSea/")!
@@ -29,6 +30,7 @@ struct AboutView: View {
     private var notificationMode = AlertNotificationMode.standard.rawValue
     #endif
     @Environment(\.dismiss) private var dismiss
+    @State private var diagnosticLogging = DiagnosticLog.isEnabled
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -82,9 +84,27 @@ struct AboutView: View {
                 }
 
                 Section("Privacy") {
-                    Text("No account, no tracking, no ads, no analytics. Your location is used once, on your device, when you ask, to find the nearest beach; only the beach's position is sent to NOAA's services. Your locations and boat are stored only on your device.")
+                    Text("No account, no tracking, no ads, no analytics. Your location is used once, on your device, when you ask, to find the nearest beach; only the beach's position is sent to NOAA's services. Your locations and boat are stored only on your device. Diagnostic logging is off unless you turn it on, and the log stays on your device unless you share it.")
                     link("Privacy policy", AppLinks.privacy)
                 }
+
+                #if !os(tvOS)
+                // Off by default (user's choice, session 10); turning it off deletes the log.
+                Section {
+                    Toggle("Diagnostic logging", isOn: Binding(
+                        get: { diagnosticLogging },
+                        set: { DiagnosticLog.isEnabled = $0; diagnosticLogging = $0 }))
+                    if diagnosticLogging {
+                        ShareLink(item: DiagnosticLogFile(), preview: SharePreview("Beach & Sea diagnostic log")) {
+                            Label("Share diagnostic log", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                } header: {
+                    Text("Diagnostics")
+                } footer: {
+                    Text("When on, the app keeps a short log of what it and its widgets did in the last 7 days: refreshes, errors from NOAA's services, timing and memory use, with your locations' names. It stays on this device unless you share it; turning it off deletes it. If something isn't working, please enable logging, reproduce the problem and send it to \(AppLinks.email).")
+                }
+                #endif
 
                 #if os(tvOS)
                 Button("Done") { dismiss() }
@@ -116,3 +136,25 @@ struct AboutView: View {
         #endif
     }
 }
+
+#if !os(tvOS)
+/// The diagnostic log as a text file for the share sheet, written when shared: the last 7 days after a
+/// header with the app version and system, so a report says what it came from.
+struct DiagnosticLogFile: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(exportedContentType: .plainText) { _ in
+            SentTransferredFile(try DiagnosticLog.exportFile(header: header))
+        }
+    }
+
+    private static var header: String {
+        let info = Bundle.main.infoDictionary
+        let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+        var sys = utsname()
+        uname(&sys)
+        let model = withUnsafeBytes(of: &sys.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        let os = ProcessInfo.processInfo.operatingSystemVersionString
+        return "Beach & Sea \(version), \(model), \(os), time zone \(TimeZone.current.identifier)"
+    }
+}
+#endif

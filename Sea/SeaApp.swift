@@ -1,4 +1,5 @@
 import SwiftUI
+import TideKit
 #if !os(tvOS)
 import UserNotifications
 #endif
@@ -14,6 +15,7 @@ struct SeaApp: App {
     #endif
 
     init() {
+        DiagnosticLog.log("App launched")
         #if !os(tvOS)
         UNUserNotificationCenter.current().delegate = AlertNotifications.handler
         #endif
@@ -30,10 +32,16 @@ struct SeaApp: App {
         #endif
         #if os(iOS)
         // Checks saved locations for new alerts about every 30 minutes, when iOS allows.
-        .onChange(of: phase) { _, p in if p == .background { AlertNotifications.scheduleRefresh() } }
+        .onChange(of: phase) { _, p in
+            if p == .background { AlertNotifications.scheduleRefresh() }
+            // A copy of the logs where `devicectl` can read them (/wrapup backs them up, session 10).
+            if p != .inactive { DiagnosticLog.mirrorForDevelopment() }
+        }
         .backgroundTask(.appRefresh(AlertNotifications.refreshTask)) {
             await AlertNotifications.scheduleRefresh()
+            DiagnosticLog.log("Background refresh started")
             await AppModel.shared.refreshAll()
+            DiagnosticLog.log("Background refresh finished")
         }
         #endif
     }

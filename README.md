@@ -322,7 +322,7 @@ The tide station is the nearest one, but each mile a station sits inland (up a r
 
 ## Privacy
 
-Beach & Sea collects nothing: no account, tracking, ads or analytics. Your locations and boat stay on your device. Read the [privacy policy](https://calvingluck.github.io/BeachAndSea/privacy.html).
+Beach & Sea collects nothing: no account, tracking, ads or analytics. Your locations and boat stay on your device. An optional diagnostic log (off unless you turn it on in About) stays on your device unless you share it. Read the [privacy policy](https://calvingluck.github.io/BeachAndSea/privacy.html).
 
 ## Disclaimers
 
