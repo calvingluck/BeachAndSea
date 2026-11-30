@@ -31,6 +31,7 @@ struct AboutView: View {
     #endif
     @Environment(\.dismiss) private var dismiss
     @State private var diagnosticLogging = DiagnosticLog.isEnabled
+    @State private var runUpLogging = SharedStore.shared.runUpLoggingEnabled
 
     private var version: String {
         let info = Bundle.main.infoDictionary
@@ -84,13 +85,14 @@ struct AboutView: View {
                 }
 
                 Section("Privacy") {
-                    Text("No account, no tracking, no ads, no analytics. Your location is used once, on your device, when you ask, to find the nearest beach; only the beach's position is sent to NOAA's services. Your locations and boat are stored only on your device. Diagnostic logging is off unless you turn it on, and the log stays on your device unless you share it.")
+                    Text("No account, no tracking, no ads, no analytics. Your location is used once, on your device, when you ask, to find the nearest beach; only the beach's position is sent to NOAA's services. Your locations and boat are stored only on your device. Diagnostic logging and the run-up index log are off unless you turn them on, and the logs stay on your device unless you share them.")
                     link("Privacy policy", AppLinks.privacy)
                 }
 
-                #if !os(tvOS)
-                // Off by default (user's choice, session 10); turning it off deletes the log.
+                // Both off by default (user's choice, session 10); turning either off deletes its log. A device that
+                // already had run-up logs starts with that one on (SharedStore.runUpLoggingEnabled).
                 Section {
+                    #if !os(tvOS)
                     Toggle("Diagnostic logging", isOn: Binding(
                         get: { diagnosticLogging },
                         set: { DiagnosticLog.isEnabled = $0; diagnosticLogging = $0 }))
@@ -99,12 +101,19 @@ struct AboutView: View {
                             Label("Share diagnostic log", systemImage: "square.and.arrow.up")
                         }
                     }
+                    #endif
+                    Toggle("Run-up index log", isOn: Binding(
+                        get: { runUpLogging },
+                        set: { SharedStore.shared.setRunUpLogging($0); runUpLogging = $0; reloadWidgets() }))
                 } header: {
                     Text("Diagnostics")
                 } footer: {
-                    Text("When on, the app keeps a short log of what it and its widgets did in the last 7 days: refreshes, errors from NOAA's services, timing and memory use, with your locations' names. It stays on this device unless you share it; turning it off deletes it. If something isn't working, please enable logging, reproduce the problem and send it to \(AppLinks.email).")
+                    #if os(tvOS)
+                    Text("Run-up index log: when on, the app saves the sneaker-wave run-up index for each saved location after every refresh, with the buoy readings, tide and NWS alert names it came from, so you can compare them over time. It stays on this device; turning it off deletes it.")
+                    #else
+                    Text("When on, the app keeps a short log of what it and its widgets did in the last 7 days: refreshes, errors from NOAA's services, timing and memory use, with your locations' names. It stays on this device unless you share it; turning it off deletes it. If something isn't working, please enable logging, reproduce the problem and send it to \(AppLinks.email).\n\nRun-up index log: when on, the app saves the sneaker-wave run-up index for each saved location after every refresh, with the buoy readings, tide and NWS alert names it came from, so you can compare them over time. It stays on this device unless you export it; turning it off deletes it.")
+                    #endif
                 }
-                #endif
 
                 #if os(tvOS)
                 Button("Done") { dismiss() }

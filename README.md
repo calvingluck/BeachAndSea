@@ -169,7 +169,7 @@ Small Craft Advisory, Hazardous Seas and every other alert type (including count
 | DPD÷WVHT ratio | Dominant period ÷ wave height | Low is rough. Sneaker waves come from the opposite condition (long-period swell, a high ratio), so a "good" ratio does not mean the beach is safe. |
 | Daylight minus tide | A low tide of **−2.0 ft or lower while the sun is above the horizon**, searching 3 months ahead | For tide-pool planning. Shown when there are no warnings, and always in the app. |
 | Old data | Readings **3 hours or more** old | Dimmed on widgets and said in words when spoken. Opening a location with old data announces it once. |
-| Sneaker-wave run-up index | Period × √height, for the swell (from the swell buoy) and the whole sea | **Experimental and not official.** It rises with long-period swell, when sneaker waves happen. It has no thresholds yet and never replaces an NWS alert. Each refresh is logged on the device for comparison with NWS alerts over the 2026–27 winter. |
+| Sneaker-wave run-up index | Period × √height, for the swell (from the swell buoy) and the whole sea | **Experimental and not official.** It rises with long-period swell, when sneaker waves happen. It has no thresholds yet and never replaces an NWS alert. With the run-up index log turned on in About (off by default), each refresh is logged on the device for comparison with NWS alerts. |
 
 ## Your boat
 
@@ -322,7 +322,7 @@ The tide station is the nearest one, but each mile a station sits inland (up a r
 
 ## Privacy
 
-Beach & Sea collects nothing: no account, tracking, ads or analytics. Your locations and boat stay on your device. An optional diagnostic log (off unless you turn it on in About) stays on your device unless you share it. Read the [privacy policy](https://calvingluck.github.io/BeachAndSea/privacy.html).
+Beach & Sea collects nothing: no account, tracking, ads or analytics. Your locations and boat stay on your device. The optional diagnostic and run-up index logs (off unless you turn them on in About) stay on your device unless you share them. Read the [privacy policy](https://calvingluck.github.io/BeachAndSea/privacy.html).
 
 ## Disclaimers
 

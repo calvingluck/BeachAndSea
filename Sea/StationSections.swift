@@ -540,7 +540,9 @@ private struct RunUpLogView: View {
             // The "Log" heading and its summary are one block, so the Apple TV reads them in order.
             VStack(alignment: .leading, spacing: 4) {
                 Text("Log").font(.headline).padding(.top, 6).accessibilityAddTraits(.isHeader)
-                Text(rows.isEmpty
+                Text(!store.runUpLoggingEnabled
+                     ? "Logging is off. To keep a log of this index here, turn on \"Run-up index log\" in About & Disclaimers."
+                     : rows.isEmpty
                      ? "Nothing saved yet. A row is added after each refresh that brings new buoy readings or a change in NWS alerts."
                      : "\(rows.count) readings since \(rows.first?["logged_at"] ?? "—") on this device. A row is added after each refresh (app or widget) that brings new buoy readings or a change in NWS alerts.")
                     .foregroundStyle(.secondary)

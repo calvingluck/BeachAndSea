@@ -99,6 +99,8 @@ public extension SharedStore {
     /// Appends a row after a refresh unless nothing has changed since the last row. Returns true if a row was written.
     @discardableResult
     func appendRunUpLog(_ snap: StationSnapshot, now: Date = .now) -> Bool {
+        // Off unless turned on in About (session 10).
+        guard runUpLoggingEnabled else { return false }
         let entry = RunUpLogEntry(snapshot: snap, now: now)
         guard entry.hasData else { return false }
         let id = snap.key

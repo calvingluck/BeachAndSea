@@ -5,7 +5,7 @@ Listing text and review notes are in [metadata.md](metadata.md).
 
 ## App changes
 
-- [ ] **Run-up index log: off by default, handled like the diagnostic log.** Today every refresh appends to
+- [x] **Run-up index log: off by default, handled like the diagnostic log.** Done (November 29, 2026): switch in About › Diagnostics (also on Apple TV); devices that already had run-up logs start with it on. Today every refresh appends to
   `logs/runup-<id>.csv` (app and widgets). Make it a switch (off by default) next to "Diagnostic logging" in
   About; turning it off deletes the run-up logs; the existing per-location share button stays. Show the wording
   for approval first. Update `privacy.md` and the About privacy text to match.
@@ -13,6 +13,11 @@ Listing text and review notes are in [metadata.md](metadata.md).
   file-timestamp access. Either read the size another way (`FileHandle.seekToEnd()`) or declare
   `NSPrivacyAccessedAPICategoryFileTimestamp` (reason `C617.1`) in the app, widget and Top Shelf
   `PrivacyInfo.xcprivacy`. Check the other required-reason APIs again (only UserDefaults is declared today).
+- [ ] **Review the on-device storage draft** (kept outside the repo): decide
+  whether it goes into `privacy.md`, check its backup statement, and decide on the reductions it lists
+  (diagnostic log with IDs instead of names, no network cache, delete the exported log after sharing).
+- [ ] **`Documents/DeviceLogs` copy: Debug builds only** (`DiagnosticLog.mirrorForDevelopment()`): it exists
+  for copies of the logs during development (on the developer's own devices) and shouldn't run in App Store builds.
 - [ ] **Remove the Top Shelf `Logger` lines** (`TopShelf/ContentProvider.swift`), or keep only errors.
 - [ ] **Debug-only code stays out of Release:** confirm the launch options (`-seedLocation`, `-readAloud`, …)
   are inside `#if DEBUG`, and build and run a **Release** build on the devices.

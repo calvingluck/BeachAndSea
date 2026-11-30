@@ -55,6 +55,32 @@ public struct SharedStore: Sendable {
     public var usesAppGroup: Bool { defaultsSuite != nil }
     private var defaults: UserDefaults? { defaultsSuite.flatMap { UserDefaults(suiteName: $0) } }
 
+    // Run-up index log switch (session 10): off by default; a device that already had run-up logs before the
+    // switch existed starts with it on, so the developer's winter comparison carries on (user's choice).
+    public static let runUpLoggingKey = "runUpLogging"
+
+    public var runUpLoggingEnabled: Bool {
+        // No App Group (tests, unsigned builds): log, as before the switch existed.
+        guard let defaults else { return true }
+        if let on = defaults.object(forKey: Self.runUpLoggingKey) as? Bool { return on }
+        let had = !runUpLogFiles().isEmpty
+        defaults.set(had, forKey: Self.runUpLoggingKey)
+        return had
+    }
+
+    /// Turning it off deletes every run-up log on this device.
+    public func setRunUpLogging(_ on: Bool) {
+        defaults?.set(on, forKey: Self.runUpLoggingKey)
+        if !on { for f in runUpLogFiles() { try? FileManager.default.removeItem(at: f) } }
+    }
+
+    /// The run-up CSVs and their ".last" markers (only those: other files may share the folder).
+    func runUpLogFiles() -> [URL] {
+        let dir = directory.appendingPathComponent("logs", isDirectory: true)
+        return ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [])
+            .filter { $0.lastPathComponent.hasPrefix("runup-") }
+    }
+
     // Favorites
     // tvOS may purge files at any time (only UserDefaults is kept), so on Apple TV the favorites
     // also go in the group's UserDefaults, which the Top Shelf extension reads too.
