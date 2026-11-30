@@ -82,9 +82,72 @@ public enum COOPSParser {
     }
 
     public static func points(_ data: Data) throws -> [TidePoint] {
-        try predictions(data).compactMap { p in
+        let scanned = scanPoints(data)
+        if !scanned.isEmpty { return scanned }
+        // Nothing scanned (an error answer, or an unexpected layout): the decoder reports it.
+        return try predictions(data).compactMap { p in
             guard let t = DateParsing.ymdhm(p.t), let v = Double(p.v) else { return nil }
             return TidePoint(time: t, height: v)
         }
+    }
+
+    /// Reads `{"t":"2026-11-27 00:00", "v":"4.722"}` entries straight from the bytes. Three months of
+    /// 6-minute predictions are ~23,000 entries: JSONDecoder took ~9.5 MB for them, which with the rest of
+    /// a refresh pushed the widget extension past its ~30 MB limit (session 10). This takes ~0.4 MB.
+    static func scanPoints(_ data: Data) -> [TidePoint] {
+        var pts: [TidePoint] = []
+        pts.reserveCapacity(data.count / 34)
+        data.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
+            let b = raw.bindMemory(to: UInt8.self)
+            let c = b.count
+            let quote: UInt8 = 0x22
+            /// Reads `len` digits at `i`, or nil if any isn't a digit.
+            func digits(_ i: inout Int, _ len: Int) -> Int? {
+                guard i + len <= c else { return nil }
+                var v = 0
+                for _ in 0..<len {
+                    let d = Int(b[i]) - 48
+                    guard (0...9).contains(d) else { return nil }
+                    v = v * 10 + d
+                    i += 1
+                }
+                return v
+            }
+            /// True if `"k":` starts at `i`.
+            func key(_ i: Int, _ k: UInt8) -> Bool {
+                i + 3 < c && b[i] == quote && b[i + 1] == k && b[i + 2] == quote && b[i + 3] == 0x3A
+            }
+            var i = 0
+            while i < c {
+                guard key(i, 0x74) else { i += 1; continue } // "t":
+                var j = i + 4
+                while j < c, b[j] != quote { j += 1 }
+                j += 1
+                // yyyy-MM-dd HH:mm, separators skipped.
+                guard let y = digits(&j, 4) else { i = j; continue }
+                j += 1
+                guard let mo = digits(&j, 2) else { i = j; continue }
+                j += 1
+                guard let d = digits(&j, 2) else { i = j; continue }
+                j += 1
+                guard let h = digits(&j, 2) else { i = j; continue }
+                j += 1
+                guard let mi = digits(&j, 2) else { i = j; continue }
+                // Then "v":"<number>" within the same entry.
+                while j < c, b[j] != 0x7D, !key(j, 0x76) { j += 1 }
+                guard key(j, 0x76) else { i = j; continue }
+                j += 4
+                while j < c, b[j] != quote { j += 1 }
+                j += 1
+                let start = j
+                while j < c, b[j] != quote { j += 1 }
+                guard j < c else { break }
+                if let v = Double(String(decoding: UnsafeBufferPointer(rebasing: b[start..<j]), as: UTF8.self)) {
+                    pts.append(TidePoint(time: DateParsing.gmt(y, mo, d, h, mi), height: v))
+                }
+                i = j + 1
+            }
+        }
+        return pts
     }
 }

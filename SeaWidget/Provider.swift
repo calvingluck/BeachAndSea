@@ -23,7 +23,9 @@ struct Provider: AppIntentTimelineProvider {
     /// Tide height/countdowns are recomputed locally for each entry; network data is refreshed
     /// on reload (buoys & warnings every ~30 min, tide predictions twice a day).
     static let entrySpacing: TimeInterval = 15 * 60
-    static let entryCount = 9 // 2 hours
+    /// 4 entries (45 min): the widget reloads after 30 min, so later entries were never shown, and iOS
+    /// renders every entry ahead. 9 entries × ~20 widgets pushed the extension past its ~30 MB limit (session 10).
+    static let entryCount = 4
     static let reloadAfter: TimeInterval = 30 * 60
 
     func placeholder(in context: Context) -> TideEntry {
@@ -45,7 +47,7 @@ struct Provider: AppIntentTimelineProvider {
         favoriteFor(configuration.station)
     }
 
-    /// Refreshes the location's data (shared by both widgets) and builds 2 hours of entries.
+    /// Refreshes the location's data (shared by both widgets) and builds 45 minutes of entries.
     static func timeline(for fav: Favorite?, graph: SeaGraph = .waves, pageKey: String, now: Date) async -> Timeline<TideEntry> {
         guard let fav else {
             return Timeline(entries: [TideEntry(date: now, snapshot: nil)], policy: .after(now + 3600))

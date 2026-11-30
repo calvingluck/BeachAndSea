@@ -58,6 +58,17 @@ enum DateParsing {
         return components(parts[2], parts[0], parts[1], parts[3], parts[4], parts.count > 5 ? parts[5] : 0, timeZone)
     }
 
+    /// A GMT date by arithmetic (Howard Hinnant's days_from_civil), for parsing thousands of tide points.
+    static func gmt(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ mi: Int) -> Date {
+        let y2 = m <= 2 ? y - 1 : y
+        let era = (y2 >= 0 ? y2 : y2 - 399) / 400
+        let yoe = y2 - era * 400
+        let doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        let days = era * 146097 + doe - 719468
+        return Date(timeIntervalSince1970: Double(days * 86400 + h * 3600 + mi * 60))
+    }
+
     static func components(_ y: Int, _ mo: Int, _ d: Int, _ h: Int, _ mi: Int, _ s: Int, _ tz: TimeZone) -> Date? {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = tz

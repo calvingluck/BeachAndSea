@@ -432,18 +432,22 @@ struct BeachPageView<Main: View>: View {
     }
 }
 
-/// Medium widget: the 4th tide time and the temperatures that page 1 had no room for.
+/// Medium widget: the temperatures (and above 100% text the later tide times) that page 1 had no room for.
 struct MediumExtrasPage: View {
     let d: Display
     let pager: WidgetPager
     let count: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let w = d.waves, m = d.wind
         VStack(alignment: .leading, spacing: 3) {
             Text(d.stationName).font(.subheadline.weight(.semibold)).foregroundStyle(Contrast.secondary).lineLimit(1)
-            // Page 1 shows the next two tide times when paging; the later two are here.
-            ForEach(Array(d.nextEvents.dropFirst(2).prefix(2).enumerated()), id: \.offset) { _, e in EventRow(e: e, now: d.date) }
+            // Above 100% text, page 1 is the text layout with the next two tide times, so the later two are
+            // here. At 100% page 1 is the graph layout, which already lists all four (user, session 10).
+            if typeSize > .large {
+                ForEach(Array(d.nextEvents.dropFirst(2).prefix(2).enumerated()), id: \.offset) { _, e in EventRow(e: e, now: d.date) }
+            }
             Spacer(minLength: 0)
             PagedRow(pager: pager, count: count) {
                 HStack(spacing: 8) {
@@ -469,7 +473,7 @@ struct FitOrShrink<Content: View, Fallback: View>: View {
             // layout is drawn a little larger and scaled down evenly instead.
             if shrink {
                 ForEach([0.94, 0.88, 0.82], id: \.self) { scale in
-                    ScaledLayout(scale: scale) { content() }
+                    ScaledLayout(scale: scale) { content().environment(\.chartSlotScale, scale) }
                         .scaleEffect(scale, anchor: .topLeading)
                 }
             }
@@ -492,6 +496,50 @@ struct ScaledLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width / scale, height: bounds.height / scale))
+    }
+}
+
+// MARK: - Chart slots
+
+/// Where a chart goes in a layout that `FirstFitting` / `FitOrShrink` measures in several versions: an empty,
+/// flexible frame. `.chartHost { … }` then draws the real chart once, in the slot of the version shown.
+/// Every version used to hold its own chart; iOS builds and archives all of them (parked ones too), and the
+/// medium and large Sea Weather widgets, with up to 14 versions, pushed the widget process past its ~30 MB
+/// limit and drew empty on the iPhone (session 10).
+struct ChartSlot: View {
+    @Environment(\.chartSlotScale) private var scale
+    var body: some View {
+        Color.clear.anchorPreference(key: ChartSlotKey.self, value: .bounds) { [ChartSlotKey.Slot(anchor: $0, scale: scale)] }
+    }
+}
+
+struct ChartSlotKey: PreferenceKey {
+    struct Slot { let anchor: Anchor<CGRect>; let scale: CGFloat }
+    static let defaultValue: [Slot] = []
+    static func reduce(value: inout [Slot], nextValue: () -> [Slot]) { value += nextValue() }
+}
+
+extension EnvironmentValues {
+    /// The shrink applied by `FitOrShrink` around a chart slot, so the chart is drawn at the same scale.
+    @Entry var chartSlotScale: CGFloat = 1
+}
+
+extension View {
+    /// Draws `chart` once, over the `ChartSlot` of the layout version that's on screen (unused versions are
+    /// parked far outside the widget by `FirstFitting`).
+    func chartHost<C: View>(@ViewBuilder _ chart: @escaping () -> C) -> some View {
+        overlayPreferenceValue(ChartSlotKey.self, alignment: .topLeading) { slots in
+            GeometryReader { g in
+                let bounds = CGRect(origin: .zero, size: g.size).insetBy(dx: -2, dy: -2)
+                if let s = slots.first(where: { bounds.contains(CGPoint(x: g[$0.anchor].midX, y: g[$0.anchor].midY)) }) {
+                    let r = g[s.anchor]
+                    chart()
+                        .frame(width: r.width / s.scale, height: r.height / s.scale)
+                        .scaleEffect(s.scale, anchor: .topLeading)
+                        .offset(x: r.minX, y: r.minY)
+                }
+            }
+        }
     }
 }
 

@@ -39,6 +39,7 @@ public struct SmallSeaView: View {
                 SeaZoomedView(d: d, graph: graph, size: .small, boat: boat, pager: pager)
             } else {
                 FitOrShrink(shrink: true) { content } fallback: { content }
+                    .chartHost { SeaChart(d: d, graph: graph, axes: true, inset: true) }
             }
         }
         .dynamicTypeSize(...WidgetSize.small.textCeiling)
@@ -71,7 +72,7 @@ public struct SmallSeaView: View {
             }
             SmallHeadline(d: d, graph: graph, feels: feelsOnTop)
             // The graph runs to 4 pt from the widget's edges (session 8).
-            SeaChart(d: d, graph: graph, axes: true, inset: true)
+            ChartSlot()
                 .frame(maxHeight: .infinity)
                 .padding(.horizontal, SmallSeaView.graphBleed)
             HStack(spacing: 4) {
@@ -196,6 +197,7 @@ public struct MediumSeaView: View {
                 layout(values: 1, key: false, twoLines: false)
             }
         }
+        .chartHost { SeaChart(d: d, graph: graph, axes: true) }
     }
 
     private var title: some View {
@@ -213,7 +215,7 @@ public struct MediumSeaView: View {
             title
             HStack(alignment: .top, spacing: 6) {
                 VStack(alignment: .leading, spacing: 3) {
-                    SeaChart(d: d, graph: graph, axes: true)
+                    ChartSlot()
                         .frame(minWidth: 120, maxWidth: .infinity, minHeight: 58, maxHeight: .infinity)
                     TopicLine(d: d, graph: graph, boat: boat)
                         .fixedSize(horizontal: false, vertical: true)
@@ -230,7 +232,7 @@ public struct MediumSeaView: View {
         VStack(alignment: .leading, spacing: 3) {
             title
             HStack(alignment: .top, spacing: 6) {
-                SeaChart(d: d, graph: graph, axes: true)
+                ChartSlot()
                     .frame(minWidth: 120, maxWidth: .infinity, minHeight: 58, maxHeight: .infinity)
                 MediumStats(d: d, graph: graph, count: values, showKey: key).keyColumn
             }
@@ -1495,6 +1497,9 @@ public struct LargeTopicSeaView: View {
                     }
                 }
             } fallback: { content(feels: graph == .weather ? .noDew : .top) }
+            .chartHost {
+                if graph == .waves { WavesWithLanes(d: d) } else { SeaChart(d: d, graph: graph, axes: true) }
+            }
         }
         .dynamicTypeSize(...WidgetSize.large.textCeiling)
         .spoken(Speech().graph(graph, d, boat: boat), chart: SeaChartDescriptor(d: d, graph: graph, boat: boat))
@@ -1511,11 +1516,7 @@ public struct LargeTopicSeaView: View {
                 if graph == .waves { RoughBadge(sea: d.seaState) }
             }
             SeaHeadline(d: d, graph: graph, compact: false, feels: graph == .weather ? feels == .top : nil)
-            if graph == .waves {
-                WavesWithLanes(d: d).frame(maxHeight: .infinity)
-            } else {
-                SeaChart(d: d, graph: graph, axes: true).frame(minHeight: graph == .weather ? 110 : 0, maxHeight: .infinity)
-            }
+            ChartSlot().frame(minHeight: graph == .weather ? 110 : 0, maxHeight: .infinity)
             LargeTopicStats(d: d, graph: graph, feels: feels != .top, dew: feels != .noDew)
             switch graph {
             case .waves: BoatBlock(d: d, boat: boat, detailed: false)

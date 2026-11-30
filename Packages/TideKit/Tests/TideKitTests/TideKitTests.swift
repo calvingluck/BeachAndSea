@@ -95,6 +95,31 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         let c = TideCurve(points: pts)
         #expect(abs(c.height(at: utc("2026-11-22 00:03"))! - (0.448 + 0.467) / 2) < 1e-6)
     }
+
+    /// The byte scanner (used to keep the widget under its memory limit) gives exactly what the decoder did.
+    @Test func scannedPointsMatchDecoder() throws {
+        let data = try fixture("six_9435380.json")
+        struct R: Decodable { struct P: Decodable { let t: String; let v: String }; let predictions: [P] }
+        let decoded = try JSONDecoder().decode(R.self, from: data).predictions.compactMap { p -> TidePoint? in
+            guard let t = DateParsing.ymdhm(p.t), let v = Double(p.v) else { return nil }
+            return TidePoint(time: t, height: v)
+        }
+        let scanned = COOPSParser.scanPoints(data)
+        #expect(scanned.count == decoded.count)
+        #expect(scanned == decoded)
+        // An unexpected layout (spaces around ":") isn't scanned, so the decoder handles it; empty values are skipped.
+        let odd = Data(#"{ "predictions" : [ {"t":"2028-02-29 23:54" , "v" : "-1.5"}, {"t":"2026-01-01 00:00", "v":""} ] }"#.utf8)
+        #expect(COOPSParser.scanPoints(odd).isEmpty)
+        #expect(try COOPSParser.points(odd) == [TidePoint(time: utc("2028-02-29 23:54"), height: -1.5)])
+    }
+
+    @Test func gmtArithmeticMatchesCalendar() {
+        for (y, m, d) in [(2024, 2, 29), (2025, 1, 1), (2026, 3, 1), (2026, 12, 31), (2100, 2, 28), (2000, 2, 29)] {
+            for (h, mi) in [(0, 0), (13, 6), (23, 54)] {
+                #expect(DateParsing.gmt(y, m, d, h, mi) == DateParsing.components(y, m, d, h, mi, 0, .gmt))
+            }
+        }
+    }
 }
 
 @Suite struct MinusTideTests {
