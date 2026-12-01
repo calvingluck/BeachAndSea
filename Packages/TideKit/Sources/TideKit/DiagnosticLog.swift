@@ -126,10 +126,10 @@ extension DiagnosticLog {
     /// iPhone/iPad: copies the diagnostic and run-up logs from the App Group (which `devicectl` can't read on
     /// iOS) into the app's Documents/DeviceLogs, so the developer's /wrapup can back them up from their own
     /// devices (session 10). The copies stay on the device like the originals.
+    /// Called from Debug builds only.
     public static func mirrorForDevelopment() {
         let fm = FileManager.default
-        guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        let dest = docs.appendingPathComponent("DeviceLogs", isDirectory: true)
+        guard let dest = mirrorDirectory else { return }
         try? fm.removeItem(at: dest)
         try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
         let runUp = SharedStore.shared.directory.appendingPathComponent("logs", isDirectory: true)
@@ -139,5 +139,16 @@ extension DiagnosticLog {
                 try? fm.copyItem(at: file, to: dest.appendingPathComponent(file.lastPathComponent))
             }
         }
+    }
+
+    /// Release builds: deletes a copy left by an earlier Debug build.
+    public static func removeDevelopmentMirror() {
+        guard let dest = mirrorDirectory else { return }
+        try? FileManager.default.removeItem(at: dest)
+    }
+
+    private static var mirrorDirectory: URL? {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("DeviceLogs", isDirectory: true)
     }
 }

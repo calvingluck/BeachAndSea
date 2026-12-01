@@ -35,8 +35,13 @@ struct SeaApp: App {
         // Checks saved locations for new alerts about every 30 minutes, when iOS allows.
         .onChange(of: phase) { _, p in
             if p == .background { AlertNotifications.scheduleRefresh() }
-            // A copy of the logs where `devicectl` can read them (/wrapup backs them up, session 10).
+            // Debug builds only: a copy of the logs where `devicectl` can read them (/wrapup backs them up,
+            // session 10). Release builds remove any copy an earlier Debug build left (session 11).
+            #if DEBUG
             if p != .inactive { DiagnosticLog.mirrorForDevelopment() }
+            #else
+            if p == .active { DiagnosticLog.removeDevelopmentMirror() }
+            #endif
         }
         .backgroundTask(.appRefresh(AlertNotifications.refreshTask)) {
             await AlertNotifications.scheduleRefresh()

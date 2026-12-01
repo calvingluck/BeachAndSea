@@ -3,7 +3,7 @@ layout: page
 title: Privacy Policy
 ---
 
-_Effective November 29, 2026_
+_Effective November 30, 2026_
 
 Beach & Sea is a free, open-source app. It does not collect, store or share personal information about you.
 
@@ -19,7 +19,16 @@ Beach & Sea is a free, open-source app. It does not collect, store or share pers
 
 **Run-up index log.** Off unless you turn it on in About. While it's on, the app saves the sneaker-wave run-up index after each refresh for each saved location, with the buoy readings, tide and NWS alert names it came from. It identifies locations only by an internal ID, not by name or position. Turning it off deletes it. It leaves your device only if you export it.
 
-**Stored on your device only.** Your saved locations, your boat's size and cached NOAA data are stored only on your device (shared between the app and its widgets). Deleting the app deletes them. Nothing is sent to the developer unless you choose to share the diagnostic log.
+**Stored on your device.** The app never saves your own position, and with no account it never stores your name, email or contacts. What it does keep stays on your device, shared only among the app, its widgets and, on Apple TV, its Top Shelf:
+
+- **Your saved locations:** a name and the beach's position. The name starts as the place name (for example "Lincoln City, OR"), but you can type any name. A beach you saved with "Use My Current Location" or Siri can hint at where you live or go.
+- **NOAA data** downloaded for each saved location.
+- **Settings:** your boat's size, notification choices, and which alerts you've already been told about.
+- **The two logs above**, only if you turn them on.
+
+**Kept by your device's system.** Like any app, iOS keeps some things for Beach & Sea: a picture of its last screen for the app switcher, delivered notifications, your saved locations' names for Siri, and each widget's location and last picture. Anyone who can unlock your device can see your saved locations in the app, its widgets and the app switcher, as with any app.
+
+Deleting the app deletes its data, and the system removes most of its own copies. Like other app data, your locations and settings are included in your iCloud or computer backup. Nothing is sent to the developer unless you share the diagnostic log yourself.
 
 **Children.** The app collects no information from anyone, including children.
 

@@ -85,7 +85,7 @@ struct AboutView: View {
                 }
 
                 Section("Privacy") {
-                    Text("No account, no tracking, no ads, no analytics. Your location is used once, on your device, when you ask, to find the nearest beach; only the beach's position is sent to NOAA's services. Your locations and boat are stored only on your device. Diagnostic logging and the run-up index log are off unless you turn them on, and the logs stay on your device unless you share them.")
+                    Text("No account, no tracking, no ads, no analytics. Your location is used once, on your device, when you ask, to find the nearest beach; only the beach's position is sent to NOAA's services. Your locations and boat are stored only on your device. Diagnostic logging and the run-up index log are off unless you turn them on, and the logs stay on your device unless you share them. The privacy policy lists everything stored on your device.")
                     link("Privacy policy", AppLinks.privacy)
                 }
 

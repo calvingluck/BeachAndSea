@@ -13,14 +13,14 @@ Listing text and review notes are in [metadata.md](metadata.md).
   `FileHandle.seekToEnd()` instead of `attributesOfItem`, so nothing reads file timestamps. A search found no
   other required-reason APIs. The app's manifest adds UserDefaults reason `CA92.1` for its own defaults (the
   new-alert sound and haptic switch), next to `1C8F.1` for the App Group.
-- [ ] **Review the on-device storage draft** (kept outside the repo): decide
+- [x] **Review the on-device storage draft** (kept outside the repo): decide
   whether it goes into `privacy.md`, check its backup statement, and decide on the reductions it lists
   (diagnostic log with IDs instead of names, no network cache, delete the exported log after sharing).
   **Reductions decided (November 30, 2026):** the diagnostic log names locations "Location N" (About footer
   and `privacy.md` updated); NOAA requests save no network cache or cookies; the shared log copy is deleted
   when About closes, logging is turned off, or at launch; the app-switcher picture stays (an optional cover is
-  on the after-release list). Still to do: the privacy wording (website, a line in About with a privacy link).
-- [ ] **`Documents/DeviceLogs` copy: Debug builds only** (`DiagnosticLog.mirrorForDevelopment()`): it exists
+  on the after-release list). Privacy wording added to `privacy.md` ("Stored on your device", "Kept by your device's system") and a line in About.
+- [x] **`Documents/DeviceLogs` copy: Debug builds only** Done (November 30, 2026); Release builds delete a leftover copy. (`DiagnosticLog.mirrorForDevelopment()`): it exists
   for copies of the logs during development (on the developer's own devices) and shouldn't run in App Store builds.
 - [ ] **Remove the Top Shelf `Logger` lines** (`TopShelf/ContentProvider.swift`), or keep only errors.
 - [ ] **Debug-only code stays out of Release:** confirm the launch options (`-seedLocation`, `-readAloud`, …)

@@ -31,6 +31,19 @@ The pre-submission list is [checklist.md](checklist.md).
   in `privacy.md`. iPhone, iPad and Apple TV; not needed on the Mac. Tradeoff: the cover flashes briefly
   when Control Center, Notification Center, Face ID or a call banner appears. Widgets, Lock Screen and
   notifications still show location names.
+- [ ] **Research: Coast Guard 47 ft Motor Lifeboat limits vs NOAA data** (user's request, November 30, 2026).
+  Search studies and publications (USCG 47 MLB Operator's Handbook COMDTINST M16114.25, R&D Center test
+  reports, seakeeping and surf-zone studies, rescue case reports) for vessel limits that could be compared
+  with what NOAA provides (WVHT, DPD, steepness, breaking surf, wind and gusts, bar reports). Goal: a widget
+  that shows how conditions compare with the limits of 47s that may be out saving lives right now.
+- [ ] **Coast Guard 47 content in the app and widgets** (user's request, November 30, 2026): a "47 ft Motor
+  Lifeboat (US Coast Guard)" boat preset, and widget and/or app content about the 47s. Figures: 47 ft 11 in,
+  14 ft beam, about 40,000 lb (20 short tons); USCG rates it for 30 ft seas, 20 ft breaking surf and 50 kt
+  winds; self-rights in under 10 s (uscg.mil asset page; Wikipedia citing USCG). The yacht checks don't fit it
+  (they'd say CAUTION at ~8 ft seas, DANGER at ~16 ft, and "REEF" at 23 kt). Open question A, recommended:
+  judge the 47 against the USCG limits with no sail words; Boat guide line "47 ft Motor Lifeboat (US Coast
+  Guard): rated for 30 ft seas, 20 ft surf and 50 kt winds. The yacht figures below don't apply to this
+  self-righting boat." Then ask where CAUTION and DANGER start. Builds on the research item above.
 - [ ] Tip jar (In-App Purchase) if people ask how to support the app; GitHub Sponsors first.
 - [ ] Compare the run-up log with NWS sneaker-wave alerts over the 2026–27 winter.
 - [ ] Android, Google TV and Android Auto (phase 3).
