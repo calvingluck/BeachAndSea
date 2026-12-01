@@ -3,7 +3,7 @@ import AppIntents
 import CoreLocation
 import TideKit
 
-/// "Hey Siri, beach report in Beach & Sea": the brief spoken report (the widgets' wording) for the
+/// "Hey Siri, beach report in Beach and Sea": the brief spoken report (the widgets' wording) for the
 /// nearest beach to where you are, saved or not, or for a saved location you name. A beach that
 /// isn't saved yet is added to the list, as Add Location would (user's choice, session 9).
 struct BeachReportIntent: AppIntent {
@@ -59,7 +59,7 @@ enum ReportType: String, AppEnum {
     var speech: Speech.Report { Speech.Report(rawValue: rawValue) ?? .beach }
 }
 
-/// A saved location, for "Beach report for Southbeach in Beach & Sea".
+/// A saved location, for "Beach report for Southbeach in Beach and Sea".
 struct SavedLocationEntity: AppEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Location"
     static let defaultQuery = SavedLocationQuery()

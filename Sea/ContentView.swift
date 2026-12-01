@@ -26,6 +26,10 @@ struct ContentView: View {
             .onChange(of: selection) { _, id in
                 if let id { SharedStore.shared.saveLastOpened(id) }
             }
+            #if !os(tvOS)
+            // Each location's "Pause … for 24 hours" and "Turn off … alerts" notification buttons.
+            .onChange(of: model.favorites, initial: true) { _, favs in AlertNotifications.registerActions(for: favs) }
+            #endif
             .task {
                 #if DEBUG
                 await seedForTesting()
@@ -82,7 +86,7 @@ struct ContentView: View {
             return "The App Group isn't available, so the Top Shelf can't see your locations. Check Signing & Capabilities in Xcode."
         }
         guard let s = topShelf else {
-            return "The Top Shelf hasn't run yet. Move Beach & Sea to the top row of the Home Screen and highlight it."
+            return "The Top Shelf hasn't run yet. Move Beach and Sea to the top row of the Home Screen and highlight it."
         }
         var text = "Last updated \(s.ran.formatted(date: .abbreviated, time: .shortened)): \(s.cards) card\(s.cards == 1 ? "" : "s") for \(s.locations) location\(s.locations == 1 ? "" : "s")."
         if !s.problems.isEmpty { text += " " + s.problems.joined(separator: ". ") + "." }
@@ -105,13 +109,13 @@ struct ContentView: View {
                 }
                 Button { showingSearch = true } label: { Label("Add Location", systemImage: "plus") }
                     .accessibilityInputLabels(["Add Location", "Add", "New location"])
-                Button { showingAbout = true } label: { Label("About & Disclaimers", systemImage: "info.circle") }
-                    .accessibilityInputLabels(["About & Disclaimers", "About", "Info", "Disclaimers"])
+                Button { showingAbout = true } label: { Label("About and Disclaimers", systemImage: "info.circle") }
+                    .accessibilityInputLabels(["About and Disclaimers", "About", "Info", "Disclaimers"])
                 Section("Top Shelf") {
                     Text(topShelfText).font(.caption).foregroundStyle(.secondary).tvFocusable()
                 }
             }
-            .navigationTitle("Beach & Sea")
+            .navigationTitle("Beach and Sea")
             .onAppear { topShelf = SharedStore.shared.topShelfStatus() }
             .task {
                 // The extension usually runs a few seconds after the locations change.
@@ -147,15 +151,15 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationTitle("Beach & Sea")
+            .navigationTitle("Beach and Sea")
             .toolbar {
                 ToolbarItem {
                     Button { showingSearch = true } label: { Label("Add Location", systemImage: "plus") }
                     .accessibilityInputLabels(["Add Location", "Add", "New location"])
                 }
                 ToolbarItem {
-                    Button { showingAbout = true } label: { Label("About & Disclaimers", systemImage: "info.circle") }
-                    .accessibilityInputLabels(["About & Disclaimers", "About", "Info", "Disclaimers"])
+                    Button { showingAbout = true } label: { Label("About and Disclaimers", systemImage: "info.circle") }
+                    .accessibilityInputLabels(["About and Disclaimers", "About", "Info", "Disclaimers"])
                 }
             }
             .refreshable { await model.refreshAll() }

@@ -24,6 +24,14 @@ struct SourceLink: View {
 
 // MARK: - 1. Active alerts (raw text)
 
+extension StationSnapshot {
+    /// The alert's title in the app, as on the widgets: a sneaker-wave alert that NWS names otherwise is
+    /// "Sneaker waves (Beach Hazards Statement)"; the NWS name stays word for word (session 11).
+    func alertTitle(_ a: NWSAlert) -> String {
+        widgetKind(a) == .sneakerWave && !a.event.lowercased().contains("sneaker") ? "Sneaker waves (\(a.event))" : a.event
+    }
+}
+
 struct AlertsSection: View {
     let snap: StationSnapshot
 
@@ -42,10 +50,14 @@ struct AlertsSection: View {
                 }
                 ForEach(alerts) { a in
                     let area = zones.first { a.isIn([$0]) } ?? zones.first
-                    AlertText(alert: a, onWidget: kind(a) != nil, zone: area, url: area.flatMap(link))
+                    AlertText(alert: a, title: snap.alertTitle(a), onWidget: kind(a) != nil, zone: area, url: area.flatMap(link))
                     Divider()
                 }
                 if let bar { BarText(report: bar).tvFocusable() }
+                #if !os(tvOS)
+                LocationAlertsRow(id: snap.key)
+                Divider()
+                #endif
                 SafetyNote()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -88,7 +100,7 @@ struct AlertTitles: View {
                     badge(a)
                     // One run of text, so at large sizes the time wraps after the name instead of
                     // squeezing it into a narrow column ("Advi-sory").
-                    Text("\(Text(a.event).fontWeight(onWidget ? .semibold : .regular).foregroundColor(onWidget ? .red : .primary)) \(Text(Fmt.span(a.onset, a.ends, now: now)).font(.callout).foregroundColor(.secondary))")
+                    Text("\(Text(snap.alertTitle(a)).fontWeight(onWidget ? .semibold : .regular).foregroundColor(onWidget ? .red : .primary)) \(Text(Fmt.span(a.onset, a.ends, now: now)).font(.callout).foregroundColor(.secondary))")
                 }
                 // One VoiceOver stop per alert: "Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."
                 .accessibilityElement(children: .ignore)
@@ -123,9 +135,7 @@ struct AlertTitles: View {
     /// Sneaker-wave alerts are titled the way the widgets show them before being spoken.
     private func spokenLine(_ a: NWSAlert, now: Date) -> String {
         var named = a
-        if snap.widgetKind(a) == .sneakerWave, !a.event.lowercased().contains("sneaker") {
-            named.event = "Sneaker waves (\(a.event))"
-        }
+        named.event = snap.alertTitle(a)
         return Speech().alertLine(named, now: now)
     }
 }
@@ -197,8 +207,51 @@ private struct RightNowRows: View {
     }
 }
 
+#if !os(tvOS)
+/// This location's notifications: on, paused until a time, or off, with the button that changes it
+/// (user-approved, session 11). The same choices are on each notification (press and hold).
+private struct LocationAlertsRow: View {
+    let id: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let _ = model.locationAlertsChanged
+        let now = Date.now
+        let state = SharedStore.shared.locationAlerts(for: id, now: now)
+        let (icon, text, spoken, button, next): (String, String, String, String, LocationAlerts) = switch state {
+        case .on:
+            ("bell", "Notifications on for this location", "Notifications on for this location.", "Turn off", .off)
+        case .off:
+            ("bell.slash", "Notifications off for this location", "Notifications off for this location.", "Turn on", .on)
+        case .paused(let until):
+            ("bell.slash", "Notifications paused until \(until.formatted(.dateTime.weekday(.abbreviated).hour().minute()))",
+             "Notifications paused for this location until \(until.formatted(.dateTime.weekday(.wide).hour().minute())).", "Resume", .on)
+        }
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                Label(text, systemImage: icon)
+                Spacer()
+                Button(button) { AlertNotifications.set(next, for: id) }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Label(text, systemImage: icon)
+                Button(button) { AlertNotifications.set(next, for: id) }
+            }
+        }
+        .font(.callout)
+        // One VoiceOver stop: "Notifications paused for this location until Tuesday 6:40 PM. Resume, button."
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("\(spoken) \(button)"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { AlertNotifications.set(next, for: id) }
+        .accessibilityInputLabels([button])
+    }
+}
+#endif
+
 private struct AlertText: View {
     let alert: NWSAlert
+    let title: String
     let onWidget: Bool
     let zone: String?
     let url: URL?
@@ -208,7 +261,7 @@ private struct AlertText: View {
             // The alert's name is in the same block as its headline, so the Apple TV reads them in order.
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(alert.event).font(.headline).foregroundStyle(onWidget ? .red : .primary)
+                    Text(title).font(.headline).foregroundStyle(onWidget ? .red : .primary)
                     if !onWidget { Text("not shown on widget").font(.caption).foregroundStyle(.secondary) }
                 }
                 SpokenText(alert.headline).font(.subheadline).foregroundStyle(.secondary)
@@ -541,7 +594,7 @@ private struct RunUpLogView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Log").font(.headline).padding(.top, 6).accessibilityAddTraits(.isHeader)
                 Text(!store.runUpLoggingEnabled
-                     ? "Logging is off. To keep a log of this index here, turn on \"Run-up index log\" in About & Disclaimers."
+                     ? "Logging is off. To keep a log of this index here, turn on \"Run-up index log\" in About and Disclaimers."
                      : rows.isEmpty
                      ? "Nothing saved yet. A row is added after each refresh that brings new buoy readings or a change in NWS alerts."
                      : "\(rows.count) readings since \(rows.first?["logged_at"] ?? "—") on this device. A row is added after each refresh (app or widget) that brings new buoy readings or a change in NWS alerts.")

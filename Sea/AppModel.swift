@@ -23,6 +23,8 @@ final class AppModel {
 
     /// A location to show, set when a notification is tapped.
     var openRequest: String?
+    /// Raised when a location's notifications are paused, turned off or back on, so its page redraws.
+    var locationAlertsChanged = 0
 
     func setBoat(_ b: Boat?) {
         boat = b

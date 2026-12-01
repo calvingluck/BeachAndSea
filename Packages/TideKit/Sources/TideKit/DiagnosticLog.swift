@@ -107,7 +107,7 @@ public enum DiagnosticLog {
         return header + "\n\n" + (lines.isEmpty ? "(no entries)" : lines.joined(separator: "\n")) + "\n"
     }
 
-    static var exportURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Beach & Sea diagnostic log.txt") }
+    static var exportURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Beach and Sea diagnostic log.txt") }
 
     /// Writes the export to a temporary file named for sharing.
     public static func exportFile(header: String) throws -> URL {

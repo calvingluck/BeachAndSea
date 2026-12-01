@@ -1,6 +1,6 @@
-# Beach & Sea
+# Beach and Sea
 
-**Beach & Sea is a free, open-source app** (MIT license) for iPhone, iPad, Mac and Apple TV that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA. It was built for three things: knowing the tide, planning tide-pool visits, and knowing when the sea is rough. **Beach-walking safety comes first.**
+**Beach and Sea is a free, open-source app** for iPhone, iPad, Mac and Apple TV that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA. It was built for three things: knowing the tide, planning tide-pool visits, and knowing when the sea is rough. **Beach-walking safety comes first.**
 
 Add a location with your current position or a city, state or ZIP code. The app finds the nearest beach, then its tide station, the nearest wave buoy and wind station, the marine and shore forecast zones, and the nearest harbor bar.
 
@@ -183,7 +183,7 @@ Set your boat once, in Add Location or in the Boat guide's "Change…"; it appli
 | Bluewater cruiser | 45 ft | 13.5 ft | 28,000 lb |
 | Large sailing yacht | 80 ft | 19 ft | 110,000 lb |
 
-**Wave check** (Waves widgets and the Boat guide). The largest wave is about 1.86 × the significant wave height (WVHT): the biggest of roughly 1,000 waves, 2–3 hours at sea. In model tests at Southampton University after the 1979 Fastnet race (Claughton & Handley 1984), a breaking wave 30% of a yacht's length capsized some of the boats tested, and one 60% of the length capsized all of them.
+**Wave check** (Waves widgets and the Boat guide). The largest wave is about 1.86 × the significant wave height (WVHT): the biggest of roughly 1,000 waves, 2–3 hours at sea. In model tests at Southampton University after the 1979 Fastnet race (Claughton and Handley 1984), a breaking wave 30% of a yacht's length capsized some of the boats tested, and one 60% of the length capsized all of them.
 
 | Largest wave as a share of your boat's length | Status |
 |---|---|
@@ -246,7 +246,7 @@ Each location's page reads top to bottom, everyday information first and technic
 
 **Read aloud.** The speaker button beside Refresh reads the page in the order above, using the voice and speed from Settings › Accessibility › Spoken Content. The part being read is outlined and the page scrolls with it, through long alerts too. A floating **Pause** button appears (it becomes **Resume**), with **■** to stop; stop whenever you've heard enough. On Apple TV, the remote's Play/Pause button starts, pauses and resumes it; headphone buttons, Control Center and the Lock Screen can pause and resume it too. The buttons are hidden while VoiceOver is on.
 
-**New-alert sound and vibration.** While the app is open, a refresh that finds an alert you haven't been told about gives this feedback once per alert and location (on by default; switch it off in About & Disclaimers):
+**New-alert sound and vibration.** While the app is open, a refresh that finds an alert you haven't been told about gives this feedback once per alert and location (on by default; switch it off in About and Disclaimers):
 
 | What happens | iPhone and iPad | Mac | Apple TV |
 |---|---|---|---|
@@ -274,9 +274,9 @@ Ask on iPhone, iPad, Mac, AirPods or in CarPlay. Siri answers out loud and shows
 
 ## Alert notifications
 
-When a refresh finds a new alert at one of your saved locations, Beach & Sea sends a notification: the location's name, then the alert in the same words as read aloud ("Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."). Each alert notifies once. Alerts already in effect when you allow notifications or add a location don't notify; they're in the app, the widgets and Siri's report. Tapping a notification opens that location.
+When a refresh finds a new alert at one of your saved locations, Beach and Sea sends a notification: the location's name, then the alert in the same words as read aloud ("Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."). Each alert notifies once. Alerts already in effect when you allow notifications or add a location don't notify; they're in the app, the widgets and Siri's report. Tapping a notification opens that location.
 
-Choose which alerts notify in **Settings › Apps › Beach & Sea** on iPhone and iPad, or in **About & Disclaimers** on the Mac:
+Choose which alerts notify in **Settings › Apps › Beach and Sea** on iPhone and iPad, or in **About and Disclaimers** on the Mac:
 
 | Choice | Warnings (red alerts, sneaker waves, bar restricted or closed) | Advisories | Watches and statements |
 |---|---|---|---|
@@ -286,9 +286,11 @@ Choose which alerts notify in **Settings › Apps › Beach & Sea** on iPhone an
 
 Time Sensitive notifications get through Focus modes, and Siri can announce them on AirPods and in CarPlay. Notifications come from your device; there's no server. They're checked when the widgets refresh (about every 30 minutes) and when iOS gives the app background time, so they can arrive some minutes after NWS posts an alert.
 
+**One location at a time.** Press and hold an alert notification for **Pause Southbeach for 24 hours** or **Turn off Southbeach alerts**. A paused or turned-off location sends no notifications at all; the app and widgets still show its alerts, and alerts that began meanwhile don't notify when it resumes. The bottom of each location's Active alerts box shows its state with a button: "Notifications on for this location" (Turn off), "Notifications paused until Tue 6:40 PM" (Resume) or "Notifications off for this location" (Turn on). iOS's own "Mute" options in the same menu mute the whole app.
+
 ## Apple TV
 
-The Apple TV app has every section of the location page in the same order, with the widget previews as Top Shelf cards. Each block can be selected with the remote, and VoiceOver reads each block in order. The **Top Shelf** row (when Beach & Sea is in the top row of the Home Screen) shows each location's Beach card and Sea card side by side ("Southbeach · Beach", "Southbeach · Sea"); select one to open that location. The Apple TV redraws the row when it chooses; highlighting Beach & Sea in the top row for a few seconds prompts it.
+The Apple TV app has every section of the location page in the same order, with the widget previews as Top Shelf cards. Each block can be selected with the remote, and VoiceOver reads each block in order. The **Top Shelf** row (when Beach and Sea is in the top row of the Home Screen) shows each location's Beach card and Sea card side by side ("Southbeach · Beach", "Southbeach · Sea"); select one to open that location. The Apple TV redraws the row when it chooses; highlighting Beach and Sea in the top row for a few seconds prompts it.
 
 ## Data sources
 
@@ -322,11 +324,11 @@ The tide station is the nearest one, but each mile a station sits inland (up a r
 
 ## Privacy
 
-Beach & Sea collects nothing: no account, tracking, ads or analytics. Your locations and boat stay on your device. The optional diagnostic and run-up index logs (off unless you turn them on in About) stay on your device unless you share them. Read the [privacy policy](https://calvingluck.github.io/BeachAndSea/privacy.html).
+Beach and Sea collects nothing: no account, tracking, ads or analytics. Your locations and boat stay on your device. The optional diagnostic and run-up index logs (off unless you turn them on in About) stay on your device unless you share them. Read the [privacy policy](https://calvingluck.github.io/BeachAndSea/privacy.html).
 
 ## Disclaimers
 
-- **Not official.** Beach & Sea is not affiliated with or endorsed by NOAA or the National Weather Service. It shows their public data; it is not a source of official warnings.
+- **Not official.** Beach and Sea is not affiliated with or endorsed by NOAA or the National Weather Service. It shows their public data; it is not a source of official warnings.
 - **Not for navigation.** Tide times and heights are predictions. Conditions at your beach can differ from the nearest buoy, tide station or forecast point.
 - **Data can be late, missing or wrong.** Buoy readings get only automated checks before they are published, and stations go offline.
 - **Always check official sources.** Read the National Weather Service's alerts, obey beach signs and lifeguards, and check Coast Guard bar reports before crossing a bar. Never turn your back on the ocean.
@@ -431,7 +433,7 @@ On large-text pages, a warning already in effect shows no time; one starting lat
 
 ## For developers
 
-The app is **Beach & Sea** on the device. In Xcode the project, scheme and most targets are named `Sea`; the Apple TV Top Shelf target is `BeachAndSeaTopShelf`, and the Top Shelf opens locations with `beachandsea://location?id=…` links. The GitHub repository is `BeachAndSea`.
+The app is **Beach and Sea** on the device. In Xcode the project, scheme and most targets are named `Sea`; the Apple TV Top Shelf target is `BeachAndSeaTopShelf`, and the Top Shelf opens locations with `beachandsea://location?id=…` links. The GitHub repository is `BeachAndSea`.
 
 Requirements: iOS and iPadOS 17+, macOS 14+, tvOS 18+. Xcode 16 or later.
 

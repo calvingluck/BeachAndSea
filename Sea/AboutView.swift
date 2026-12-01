@@ -25,7 +25,7 @@ struct AboutView: View {
     @AppStorage(AlertFeedback.settingKey) private var alertFeedback = true
     #endif
     #if os(macOS)
-    // iPhone and iPad have this in Settings → Apps → Beach & Sea; the Mac has no such page.
+    // iPhone and iPad have this in Settings → Apps → Beach and Sea; the Mac has no such page.
     @AppStorage(AlertNotificationMode.key, store: UserDefaults(suiteName: SharedStore.appGroup))
     private var notificationMode = AlertNotificationMode.standard.rawValue
     #endif
@@ -42,7 +42,7 @@ struct AboutView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Beach & Sea is a free, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA.")
+                    Text("Beach and Sea is a free, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA.")
                     LabeledContent("Version", value: version)
                     link("Website and support", AppLinks.website)
                     link("Source code (MIT license)", AppLinks.source)
@@ -68,7 +68,7 @@ struct AboutView: View {
                 #endif
 
                 Section("Disclaimers") {
-                    item("Not official", "Beach & Sea is not affiliated with or endorsed by NOAA or the National Weather Service. It shows their public data; it is not a source of official warnings.")
+                    item("Not official", "Beach and Sea is not affiliated with or endorsed by NOAA or the National Weather Service. It shows their public data; it is not a source of official warnings.")
                     item("Not for navigation", "Tide times and heights are predictions. Conditions at your beach can differ from the nearest buoy, tide station or forecast point.")
                     item("Data can be late, missing or wrong", "Buoy readings get only automated checks before they are published, and stations go offline. Each reading shows its age.")
                     item("Always check official sources", "Read the National Weather Service's alerts, obey beach signs and lifeguards, and check Coast Guard bar reports before crossing a bar. Never turn your back on the ocean.")
@@ -97,7 +97,7 @@ struct AboutView: View {
                         get: { diagnosticLogging },
                         set: { DiagnosticLog.isEnabled = $0; diagnosticLogging = $0 }))
                     if diagnosticLogging {
-                        ShareLink(item: DiagnosticLogFile(), preview: SharePreview("Beach & Sea diagnostic log")) {
+                        ShareLink(item: DiagnosticLogFile(), preview: SharePreview("Beach and Sea diagnostic log")) {
                             Label("Share diagnostic log", systemImage: "square.and.arrow.up")
                         }
                     }
@@ -120,7 +120,7 @@ struct AboutView: View {
                 #endif
             }
             .formStyle(.grouped)
-            .navigationTitle("About & Disclaimers")
+            .navigationTitle("About and Disclaimers")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         // The shared copy of the diagnostic log isn't needed once About closes.
@@ -165,7 +165,7 @@ struct DiagnosticLogFile: Transferable {
         uname(&sys)
         let model = withUnsafeBytes(of: &sys.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
         let os = ProcessInfo.processInfo.operatingSystemVersionString
-        return "Beach & Sea \(version), \(model), \(os), time zone \(TimeZone.current.identifier)"
+        return "Beach and Sea \(version), \(model), \(os), time zone \(TimeZone.current.identifier)"
     }
 }
 #endif

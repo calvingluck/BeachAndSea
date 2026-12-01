@@ -27,9 +27,10 @@ public struct SharedStore: Sendable {
     }
 
     /// For tests.
-    public init(directory: URL) {
+    /// Tests: a folder, and optionally a throwaway UserDefaults suite.
+    public init(directory: URL, defaultsSuite: String? = nil) {
         self.directory = directory
-        defaultsSuite = nil
+        self.defaultsSuite = defaultsSuite
         try? FileManager.default.createDirectory(at: directory.appendingPathComponent("snapshots"), withIntermediateDirectories: true)
     }
 
@@ -135,7 +136,7 @@ public struct SharedStore: Sendable {
         defaults.set(all, forKey: "widgetPages")
     }
 
-    // Which alerts send notifications: Settings → Apps → Beach & Sea on iPhone and iPad (the settings
+    // Which alerts send notifications: Settings → Apps → Beach and Sea on iPhone and iPad (the settings
     // page writes to the App Group), the About screen on the Mac.
     public func alertNotificationMode() -> AlertNotificationMode {
         defaults?.string(forKey: AlertNotificationMode.key).flatMap(AlertNotificationMode.init) ?? .standard
@@ -147,6 +148,21 @@ public struct SharedStore: Sendable {
     }
     public func saveNotifiedAlerts(_ ids: [String], for id: String) {
         defaults?.set(ids, forKey: "notifiedAlerts.\(id)")
+    }
+
+    /// Notifications for one location (session 11): paused for 24 hours or turned off from a notification's
+    /// buttons or the location page. Stored as a time: 0 on, -1 off, else paused until then.
+    public func locationAlerts(for id: String, now: Date = .now) -> LocationAlerts {
+        let v = defaults?.double(forKey: "locationAlerts.\(id)") ?? 0
+        if v < 0 { return .off }
+        return v > now.timeIntervalSince1970 ? .paused(until: Date(timeIntervalSince1970: v)) : .on
+    }
+    public func setLocationAlerts(_ state: LocationAlerts, for id: String) {
+        switch state {
+        case .on: defaults?.removeObject(forKey: "locationAlerts.\(id)")
+        case .off: defaults?.set(-1.0, forKey: "locationAlerts.\(id)")
+        case .paused(let until): defaults?.set(until.timeIntervalSince1970, forKey: "locationAlerts.\(id)")
+        }
     }
 
     // The location last opened in the app: Siri's fallback when there's no GPS fix.

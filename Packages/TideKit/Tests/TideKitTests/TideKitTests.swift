@@ -518,3 +518,23 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(DiagnosticLog.label(for: "Z", in: favs) == "a location not in the saved list")
     }
 }
+
+@Suite struct LocationAlertsTests {
+    @Test func pauseOffAndResume() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suite = "test.\(UUID().uuidString)"
+        defer { UserDefaults().removePersistentDomain(forName: suite) }
+        let store = SharedStore(directory: dir, defaultsSuite: suite)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let id = "A"
+        #expect(store.locationAlerts(for: id, now: now) == .on)
+        store.setLocationAlerts(.paused(until: now + AlertNotifier.pauseLength), for: id)
+        #expect(store.locationAlerts(for: id, now: now) == .paused(until: now + 86_400))
+        #expect(store.locationAlerts(for: id, now: now + 86_401) == .on)
+        store.setLocationAlerts(.off, for: id)
+        #expect(store.locationAlerts(for: id, now: now + 999_999) == .off)
+        store.setLocationAlerts(.on, for: id)
+        #expect(store.locationAlerts(for: id, now: now) == .on)
+    }
+}

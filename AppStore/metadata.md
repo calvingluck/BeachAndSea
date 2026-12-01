@@ -6,8 +6,8 @@ Copy each field into App Store Connect. Limits are Apple's; counts are for the t
 
 | Field | Value |
 |---|---|
-| Name (30) | Beach & Sea |
-| Subtitle (30) | Tides, buoys & beach warnings |
+| Name (30) | Beach and Sea |
+| Subtitle (30) | Tides, buoys, beach warnings |
 | Bundle ID | cc.gluck.sea (iOS, macOS and tvOS share it: one listing, universal purchase) |
 | Primary category | Weather |
 | Secondary category | Navigation |
@@ -24,9 +24,9 @@ Free and open-source: tides, buoy readings, forecasts and beach-safety warnings 
 
 ## Description (4000)
 
-Beach & Sea is a free, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA.
+Beach and Sea is a free, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA.
 
-Add a beach with your current location or a city, state or ZIP code. Beach & Sea finds the nearest beach and picks its tide station, wave buoy, wind station, forecast zones and harbor bar for you.
+Add a beach with your current location or a city, state or ZIP code. Beach and Sea finds the nearest beach and picks its tide station, wave buoy, wind station, forecast zones and harbor bar for you.
 
 BEACH WIDGETS
 • The tide now, rising or falling, and the next highs and lows
@@ -51,7 +51,7 @@ APPLE TV
 
 Free, open source (MIT license), no account, no ads, no tracking.
 
-Not official and not for navigation. Beach & Sea is not affiliated with or endorsed by NOAA or the National Weather Service. Always check official alerts, beach signs, lifeguards and Coast Guard bar reports, and never turn your back on the ocean.
+Not official and not for navigation. Beach and Sea is not affiliated with or endorsed by NOAA or the National Weather Service. Always check official alerts, beach signs, lifeguards and Coast Guard bar reports, and never turn your back on the ocean.
 
 ## Keywords (100)
 
@@ -63,7 +63,7 @@ First release.
 
 ## App Review notes
 
-Beach & Sea covers US coasts only (it uses US NOAA/National Weather Service data). To try it from anywhere: tap +, type "Newport, OR" (or ZIP 97365) and tap Find, then Add. Location permission is optional; typing a place works without it. No account or sign-in. Widgets: add any "Beach & Sea" widget from the widget gallery and pick the location in Edit Widget. Apple TV: move the app to the top row of the Home Screen to see its Top Shelf cards.
+Beach and Sea covers US coasts only (it uses US NOAA/National Weather Service data). To try it from anywhere: tap +, type "Newport, OR" (or ZIP 97365) and tap Find, then Add. Location permission is optional; typing a place works without it. No account or sign-in. Widgets: add any "Beach and Sea" widget from the widget gallery and pick the location in Edit Widget. Apple TV: move the app to the top row of the Home Screen to see its Top Shelf cards.
 
 ## App Privacy answers
 

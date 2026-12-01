@@ -99,7 +99,7 @@ struct BoatGuideSection: View {
                     Text("No wave height from the wave buoy right now.").foregroundStyle(.secondary).tvFocusable()
                 }
                 caveat
-                SourceLink(title: "Southampton capsize tests (Claughton & Handley 1984)", url: Links.southamptonCapsize)
+                SourceLink(title: "Southampton capsize tests (Claughton and Handley 1984)", url: Links.southamptonCapsize)
                 SourceLink(title: "US Naval Academy capsize tests in breaking waves", url: Links.usnaCapsizeTests)
                 SourceLink(title: "IMO MSC.1/Circ.1228 (2007)", url: Links.imoCirc1228)
                 SourceLink(title: "NDBC wave steepness definitions", url: Links.ndbcSteepness)

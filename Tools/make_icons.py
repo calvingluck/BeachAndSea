@@ -1,4 +1,4 @@
-"""Draws the Beach & Sea app icons: a red sailboat on blue waves with tan sand in the foreground.
+"""Draws the Beach and Sea app icons: a red sailboat on blue waves with tan sand in the foreground.
 
 Writes into Sea/Assets.xcassets:
   AppIcon.appiconset                         iPhone/iPad (1024) and Mac (16–1024, rounded-square shape)
@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "Sea", "Assets.xcassets")
 INFO = {"author": "xcode", "version": 1}
-TITLE = "Beach & Sea"
+TITLE = "Beach and Sea"
 SS = 4  # supersampling for smooth edges
 
 SKY_TOP, SKY_BOTTOM = (120, 200, 240), (175, 225, 248)

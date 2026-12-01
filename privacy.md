@@ -5,7 +5,7 @@ title: Privacy Policy
 
 _Effective November 30, 2026_
 
-Beach & Sea is a free, open-source app. It does not collect, store or share personal information about you.
+Beach and Sea is a free, open-source app. It does not collect, store or share personal information about you.
 
 **No account, tracking, ads or analytics.** The app has no sign-in, no advertising, no analytics and no tracking of any kind, and it includes no third-party code that does.
 
@@ -26,7 +26,7 @@ Beach & Sea is a free, open-source app. It does not collect, store or share pers
 - **Settings:** your boat's size, notification choices, and which alerts you've already been told about.
 - **The two logs above**, only if you turn them on.
 
-**Kept by your device's system.** Like any app, iOS keeps some things for Beach & Sea: a picture of its last screen for the app switcher, delivered notifications, your saved locations' names for Siri, and each widget's location and last picture. Anyone who can unlock your device can see your saved locations in the app, its widgets and the app switcher, as with any app.
+**Kept by your device's system.** Like any app, iOS keeps some things for Beach and Sea: a picture of its last screen for the app switcher, delivered notifications, your saved locations' names for Siri, and each widget's location and last picture. Anyone who can unlock your device can see your saved locations in the app, its widgets and the app switcher, as with any app.
 
 Deleting the app deletes its data, and the system removes most of its own copies. Like other app data, your locations and settings are included in your iCloud or computer backup. Nothing is sent to the developer unless you share the diagnostic log yourself.
 

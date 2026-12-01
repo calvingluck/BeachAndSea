@@ -1,6 +1,6 @@
 # Before App Store submission
 
-A checklist of what's left before Beach & Sea goes to TestFlight and App Review. Started November 29, 2026.
+A checklist of what's left before Beach and Sea goes to TestFlight and App Review. Started November 29, 2026.
 Listing text and review notes are in [metadata.md](metadata.md).
 
 ## App changes
@@ -22,11 +22,19 @@ Listing text and review notes are in [metadata.md](metadata.md).
   on the after-release list). Privacy wording added to `privacy.md` ("Stored on your device", "Kept by your device's system") and a line in About.
 - [x] **`Documents/DeviceLogs` copy: Debug builds only** Done (November 30, 2026); Release builds delete a leftover copy. (`DiagnosticLog.mirrorForDevelopment()`): it exists
   for copies of the logs during development (on the developer's own devices) and shouldn't run in App Store builds.
-- [ ] **Remove the Top Shelf `Logger` lines** (`TopShelf/ContentProvider.swift`), or keep only errors.
+- [x] **Remove the Top Shelf `Logger` lines.** Done (November 30, 2026): removed; start and finish go to the optional diagnostic log as counts only. No other `Logger`/`print`/`NSLog` in the code.
 - [ ] **Debug-only code stays out of Release:** confirm the launch options (`-seedLocation`, `-readAloud`, …)
   are inside `#if DEBUG`, and build and run a **Release** build on the devices.
+  Checked November 30, 2026: all five options are inside `#if DEBUG`; Release builds for iOS, tvOS and
+  macOS succeed and contain none of that code (`nm`: no `seedForTesting`). Still to do: run a Release build
+  on the devices.
 - [ ] **Widget memory, Beach widgets:** give the small and medium Beach widgets the same chart-slot fix as the
   Sea widgets (they still build their tide chart several times per draw).
+- [ ] **Sea Waves widgets: remove the run-up, use the space for the DPD ÷ WVHT graph** (user's request,
+  November 30, 2026). Today: small shows "RU 28↑ exp." in its value row; medium has "RU 26 (exp.)" in its
+  key; large (and XL Sea) has a ratio lane and a run-up lane under the waves graph. Show mockups for each
+  size first (small and medium have no ratio graph today; large would give the ratio lane the run-up's room).
+  The run-up stays on the Beach widgets and in the app.
 - [ ] **Large Sea widget at 120% and larger text:** offer the two-page layout (it splits into seven sparse pages).
 - [ ] **Decide or drop the open questions:** inHg or hPa; fallback stations for 46097; iCloud sync of locations
   and boat; full location name on the TV card; "midnight" in spoken times.
@@ -44,7 +52,7 @@ Listing text and review notes are in [metadata.md](metadata.md).
 
 ## App Store Connect
 
-- [ ] Create the app record and reserve the name "Beach & Sea" (bundle ID `cc.gluck.sea`, SKU, primary language).
+- [ ] Create the app record and reserve the name "Beach and Sea" (bundle ID `cc.gluck.sea`, SKU, primary language).
 - [ ] Category Weather; price Free; availability (US-only data; decide which storefronts).
 - [ ] **App Privacy:** "Data Not Collected". Confirm the optional, user-shared diagnostic and run-up logs still fit
   Apple's definition (sent only when the person chooses to share).

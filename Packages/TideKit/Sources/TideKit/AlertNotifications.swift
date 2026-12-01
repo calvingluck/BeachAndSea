@@ -28,6 +28,11 @@ public enum AlertNotificationMode: String, CaseIterable, Sendable {
     }
 }
 
+/// One location's notifications: on, paused until a time, or off (`SharedStore.locationAlerts`).
+public enum LocationAlerts: Equatable, Sendable {
+    case on, paused(until: Date), off
+}
+
 #if canImport(UserNotifications) && !os(tvOS)
 import UserNotifications
 
@@ -55,6 +60,13 @@ public enum AlertNotifier {
         }
     }
 
+    /// Each location's notifications carry its own buttons (registered by the app with its name):
+    /// pause that location for 24 hours, or turn its alerts off (session 11).
+    public static func category(for favoriteID: String) -> String { "alerts.\(favoriteID)" }
+    public static let pauseAction = "pause24"
+    public static let offAction = "off"
+    public static let pauseLength: TimeInterval = 24 * 3600
+
     public static func check(_ snap: StationSnapshot, favoriteID: String, now: Date = .now,
                              store: SharedStore = .shared) async {
         let center = UNUserNotificationCenter.current()
@@ -69,6 +81,9 @@ public enum AlertNotifier {
         // The first check after notifications are allowed, or for a newly added location, only notes
         // the alerts already in effect: they're in the app, widgets and Siri (user's choice, session 9).
         guard let seen = previous else { return }
+        // Paused or off: completely silent (user's choice); alerts that start meanwhile count as seen,
+        // so resuming doesn't bring a burst.
+        guard store.locationAlerts(for: favoriteID, now: now) == .on else { return }
         let mode = store.alertNotificationMode()
         for item in all where !seen.contains(item.id) {
             let level = mode.level(isWarning: item.isWarning, severity: item.severity)
@@ -77,6 +92,7 @@ public enum AlertNotifier {
             c.title = d.stationName
             c.body = item.line
             c.threadIdentifier = favoriteID
+            c.categoryIdentifier = category(for: favoriteID)
             c.userInfo = [locationKey: favoriteID]
             c.interruptionLevel = level == .urgent ? .timeSensitive : .active
             if level == .urgent { c.sound = .default }

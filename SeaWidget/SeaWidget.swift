@@ -54,7 +54,7 @@ struct GlanceEntryView: View {
             default: GlanceView(d)
             }
         } else {
-            Text("Add a location in Beach & Sea.").font(.headline)
+            Text("Add a location in Beach and Sea.").font(.headline)
         }
     }
 }
@@ -191,7 +191,7 @@ struct SeaConditionsEntryView: View {
         } else {
             VStack(spacing: 6) {
                 Image(systemName: "sailboat").font(.title2).foregroundStyle(.teal)
-                Text("Open Beach & Sea and add a location to get started.")
+                Text("Open Beach and Sea and add a location to get started.")
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
@@ -218,7 +218,7 @@ struct SeaWidgetEntryView: View {
         } else {
             VStack(spacing: 6) {
                 Image(systemName: "water.waves").font(.title2).foregroundStyle(.teal)
-                Text("Open Beach & Sea and add a location to get started.")
+                Text("Open Beach and Sea and add a location to get started.")
                     .font(.caption)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)

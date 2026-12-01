@@ -49,7 +49,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
         }
         current = script.first?.0
         isPaused = false
-        attachRemote(title: script.first?.1.first ?? "Beach & Sea")
+        attachRemote(title: script.first?.1.first ?? "Beach and Sea")
     }
 
     func pause() {
@@ -91,7 +91,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
                 return .success
             },
         ]
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: "Beach & Sea"]
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: "Beach and Sea"]
         updatePlaybackState()
     }
 
@@ -178,7 +178,7 @@ enum ReadAloudScript {
         var alerts = ["Active alerts."]
         let all = snap.ordered(snap.warnings?.alerts ?? [], now: now)
         for a in all {
-            alerts.append(a.event + (snap.widgetKind(a) == nil ? ", not shown on widget." : "."))
+            alerts.append(snap.alertTitle(a) + (snap.widgetKind(a) == nil ? ", not shown on widget." : "."))
             alerts.append(a.headline)
             if let h = a.nwsHeadline { alerts.append(h) }
             alerts += paragraphs(a.description)

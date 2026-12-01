@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "5EA000000000000000000301"
-               BuildableName = "Beach &amp; Sea.app"
+               BuildableName = "Beach and Sea.app"
                ReferencedContainer = "container:Sea.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -45,7 +45,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5EA000000000000000000301"
-            BuildableName = "Beach &amp; Sea.app"
+            BuildableName = "Beach and Sea.app"
             ReferencedContainer = "container:Sea.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -61,7 +61,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5EA000000000000000000301"
-            BuildableName = "Beach &amp; Sea.app"
+            BuildableName = "Beach and Sea.app"
             ReferencedContainer = "container:Sea.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

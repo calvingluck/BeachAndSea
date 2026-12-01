@@ -2,18 +2,15 @@ import SwiftUI
 import TVServices
 import TideKit
 import TideUI
-import os
-
-let log = Logger(subsystem: "cc.gluck.sea.topshelf", category: "TopShelf")
-
-/// Apple TV Top Shelf: one card per saved location, shown when Beach & Sea is in the top row of the
+/// Apple TV Top Shelf: one card per saved location, shown when Beach and Sea is in the top row of the
 /// Home Screen. Each card is the extra-large widget layout, rendered to an image.
 final class ContentProvider: TVTopShelfContentProvider {
     override func loadTopShelfContent() async -> (any TVTopShelfContent)? {
         let store = SharedStore.shared
         let favorites = Array(store.favorites().prefix(10))
         let now = Date.now
-        log.notice("Top Shelf: started; app group \(store.usesAppGroup), \(favorites.count) location(s), folder \(store.directory.path)")
+        // Only in the optional diagnostic log, and only counts (session 11: the system-log lines were removed).
+        DiagnosticLog.log("Top Shelf started: \(favorites.count) location(s)")
         var status = TopShelfStatus(ran: now, locations: favorites.count)
         // Saved first, so if tvOS stops the extension part-way the app still shows that it started.
         var started = status
@@ -36,7 +33,7 @@ final class ContentProvider: TVTopShelfContentProvider {
             }
             store.saveTopShelfStatus(status)
             let section = TVTopShelfItemCollection(items: [item])
-            section.title = "Beach & Sea"
+            section.title = "Beach and Sea"
             return TVTopShelfSectionedContent(sections: [section])
         }
 
@@ -68,7 +65,6 @@ final class ContentProvider: TVTopShelfContentProvider {
             item.title = "\(name) · Beach"
             item.imageShape = .hdtv
             if let url = await TopShelfCard.write(snap, now: now, store: store) {
-                log.notice("Top Shelf: card \(url.lastPathComponent)")
                 item.setImageURL(url, for: .screenScale1x)
                 item.setImageURL(url, for: .screenScale2x)
                 status.cards += 1
@@ -98,10 +94,10 @@ final class ContentProvider: TVTopShelfContentProvider {
             status.problems.append("No data yet for \(favorites.count - snapshots.count) location(s)")
         }
         store.saveTopShelfStatus(status)
-        log.notice("Top Shelf: finished; \(status.cards) card(s), problems: \(status.problems)")
+        DiagnosticLog.log("Top Shelf finished: \(status.cards) card(s), \(status.problems.count) problem(s)")
         guard !items.isEmpty else { return nil }
         let section = TVTopShelfItemCollection(items: items)
-        section.title = "Beach & Sea"
+        section.title = "Beach and Sea"
         return TVTopShelfSectionedContent(sections: [section])
     }
 }
@@ -145,8 +141,8 @@ enum TopShelfCard {
     static func writeEmpty(store: SharedStore) -> URL? {
         let view = VStack(spacing: 24) {
             Image(systemName: "water.waves").font(.system(size: 120))
-            Text("Beach & Sea").font(.system(size: 64, weight: .bold))
-            Text("Open Beach & Sea and add a location").font(.system(size: 40))
+            Text("Beach and Sea").font(.system(size: 64, weight: .bold))
+            Text("Open Beach and Sea and add a location").font(.system(size: 40))
         }
         .foregroundStyle(.white)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -423,7 +423,7 @@ public struct Speech: Sendable {
         }
     }
 
-    // MARK: - Siri ("Beach report in Beach & Sea")
+    // MARK: - Siri ("Beach report in Beach and Sea")
 
     /// How Siri chose the location it reports on (user-approved, session 9).
     public enum Pick: Sendable, Equatable {
@@ -473,7 +473,7 @@ public struct Speech: Sendable {
     }
 
     public static let noLocationNoSaved =
-        "Couldn't get your location, and there are no saved locations. Open Beach & Sea to add one."
+        "Couldn't get your location, and there are no saved locations. Open Beach and Sea to add one."
 
     public static func couldNotLoad(_ name: String) -> String {
         "Couldn't load the report for \(name). Check your internet connection and try again."

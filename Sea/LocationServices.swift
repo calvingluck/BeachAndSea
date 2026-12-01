@@ -6,7 +6,7 @@ enum LocationError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .denied: "Location access is off for Beach & Sea. Turn it on in Settings → Privacy & Security → Location Services, or type a city or ZIP code."
+        case .denied: "Location access is off for Beach and Sea. Turn it on in Settings → Privacy & Security → Location Services, or type a city or ZIP code."
         case .notFound: "That place wasn't found. Try a city and state (Newport, OR) or a ZIP code."
         }
     }

@@ -14,13 +14,9 @@
 	<array>
 		<string>fetch</string>
 	</array>
-	<!-- Names Siri accepts for the app: people say "and", not "&". -->
+	<!-- Another name Siri accepts for the app (its name is "Beach and Sea" since session 11). -->
 	<key>INAlternativeAppNames</key>
 	<array>
-		<dict>
-			<key>INAlternativeAppName</key>
-			<string>Beach and Sea</string>
-		</dict>
 		<dict>
 			<key>INAlternativeAppName</key>
 			<string>Beach Sea</string>

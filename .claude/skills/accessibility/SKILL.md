@@ -1,11 +1,11 @@
 ---
 name: accessibility
-description: Accessibility work on Beach & Sea (VoiceOver, spoken text, color, text size, widgets). Use when making or reviewing any accessibility, spoken-output, contrast or Dynamic Type change, or when planning the next accessibility step. Holds the process the user expects and the lessons learned so far.
+description: Accessibility work on Beach and Sea (VoiceOver, spoken text, color, text size, widgets). Use when making or reviewing any accessibility, spoken-output, contrast or Dynamic Type change, or when planning the next accessibility step. Holds the process the user expects and the lessons learned so far.
 ---
 
-# Accessibility on Beach & Sea: process and lessons learned
+# Accessibility on Beach and Sea: process and lessons learned
 
-Follow this to move fast without redoing past work. The user's checklist is "Beach & Sea Accessibility and Android Porting Checklist.md" in iCloud Drive/llm; CLAUDE.md has the decisions already approved.
+Follow this to move fast without redoing past work. The user's checklist is "Beach and Sea Accessibility and Android Porting Checklist.md" in iCloud Drive/llm; CLAUDE.md has the decisions already approved.
 
 ## Process the user expects
 
