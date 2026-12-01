@@ -16,6 +16,7 @@ struct SeaApp: App {
 
     init() {
         DiagnosticLog.log("App launched")
+        DiagnosticLog.deleteExport()
         #if !os(tvOS)
         UNUserNotificationCenter.current().delegate = AlertNotifications.handler
         #endif

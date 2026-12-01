@@ -62,8 +62,8 @@ struct Provider: AppIntentTimelineProvider {
             return TideEntry(date: date, snapshot: snap, graph: graph, boat: boat,
                              page: store.widgetPage(pageKey, now: date), pageKey: pageKey)
         }
-        // "Widget sea-weather systemMedium, Lincoln City, OR: 4 entries in 0.1 s" (the key without its location id).
-        DiagnosticLog.log("Widget \(pageKey.split(separator: "|").prefix(2).joined(separator: " ")), \(fav.displayName): \(entries.count) entries in \(String(format: "%.1f", Date().timeIntervalSince(started))) s")
+        // "Widget sea-weather systemMedium, Location 1: 4 entries in 0.1 s" (the key without its location id).
+        DiagnosticLog.log("Widget \(pageKey.split(separator: "|").prefix(2).joined(separator: " ")), \(DiagnosticLog.label(for: fav.id)): \(entries.count) entries in \(String(format: "%.1f", Date().timeIntervalSince(started))) s")
         return Timeline(entries: entries, policy: .after(now + reloadAfter))
     }
 }

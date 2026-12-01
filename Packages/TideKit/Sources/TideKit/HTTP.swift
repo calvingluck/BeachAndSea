@@ -24,7 +24,21 @@ public struct HTTPClient: Sendable {
     public var userAgent: String
     public var timeout: TimeInterval
 
-    public init(session: URLSession = .shared, userAgent: String = HTTPClient.defaultUserAgent, timeout: TimeInterval = 20) {
+    /// The session for NOAA requests saves nothing to disk (session 11): requests always load fresh data, so
+    /// the system's network cache was written and never read, and its addresses hold the beach's position.
+    /// Offline, the app shows its own saved snapshots (SharedStore). No cookies either; NOAA's APIs don't need them.
+    public static let noCacheSession: URLSession = {
+        // Clears what earlier versions left in the shared cache.
+        URLCache.shared.removeAllCachedResponses()
+        let config = URLSessionConfiguration.default
+        config.urlCache = nil
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        return URLSession(configuration: config)
+    }()
+
+    public init(session: URLSession = HTTPClient.noCacheSession, userAgent: String = HTTPClient.defaultUserAgent, timeout: TimeInterval = 20) {
         self.session = session
         self.userAgent = userAgent
         self.timeout = timeout

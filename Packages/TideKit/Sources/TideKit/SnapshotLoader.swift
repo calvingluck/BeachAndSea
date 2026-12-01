@@ -76,7 +76,7 @@ public struct SnapshotLoader: Sendable {
         apply(await buoyTask, to: &snap.buoy, key: "buoy", errors: &snap.errors, fetched: &fetched)
         apply(await warnTask, to: &snap.warnings, key: "warnings", errors: &snap.errors, fetched: &fetched)
         apply(await forecastTask, to: &snap.forecast, key: "forecast", errors: &snap.errors, fetched: &fetched)
-        DiagnosticLog.log(Self.logLine(favorite.displayName, fetched: fetched, errors: snap.errors, seconds: Date().timeIntervalSince(started)))
+        DiagnosticLog.log(Self.logLine(DiagnosticLog.label(for: favorite.id), fetched: fetched, errors: snap.errors, seconds: Date().timeIntervalSince(started)))
         return snap
     }
 

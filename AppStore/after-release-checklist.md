@@ -25,6 +25,12 @@ The pre-submission list is [checklist.md](checklist.md).
 
 ## Later
 
+- [ ] **Optional "Hide screen in app switcher" switch** (decided November 30, 2026: not in 1.0). About 40–50
+  lines in 3 files: a switch in About (off by default; show the wording first), a cover view (icon and
+  "Beach & Sea", hidden from VoiceOver) drawn when the scene stops being active, one stored setting, one sentence
+  in `privacy.md`. iPhone, iPad and Apple TV; not needed on the Mac. Tradeoff: the cover flashes briefly
+  when Control Center, Notification Center, Face ID or a call banner appears. Widgets, Lock Screen and
+  notifications still show location names.
 - [ ] Tip jar (In-App Purchase) if people ask how to support the app; GitHub Sponsors first.
 - [ ] Compare the run-up log with NWS sneaker-wave alerts over the 2026–27 winter.
 - [ ] Android, Google TV and Android Auto (phase 3).

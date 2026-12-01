@@ -12,12 +12,14 @@
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>
-			<!-- UserDefaults in the App Group, shared by the app, widgets and Top Shelf (SharedStore). -->
+			<!-- UserDefaults: 1C8F.1 for the App Group shared by the app, widgets and Top Shelf (SharedStore);
+			     CA92.1 for the app's own, the new-alert sound and haptic switch (AlertFeedback, @AppStorage). -->
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>1C8F.1</string>
+				<string>CA92.1</string>
 			</array>
 		</dict>
 	</array>

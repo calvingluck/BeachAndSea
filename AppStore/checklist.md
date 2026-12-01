@@ -9,13 +9,17 @@ Listing text and review notes are in [metadata.md](metadata.md).
   `logs/runup-<id>.csv` (app and widgets). Make it a switch (off by default) next to "Diagnostic logging" in
   About; turning it off deletes the run-up logs; the existing per-location share button stays. Show the wording
   for approval first. Update `privacy.md` and the About privacy text to match.
-- [ ] **Privacy manifests:** the diagnostic log reads file sizes with `attributesOfItem`, which Apple counts as
-  file-timestamp access. Either read the size another way (`FileHandle.seekToEnd()`) or declare
-  `NSPrivacyAccessedAPICategoryFileTimestamp` (reason `C617.1`) in the app, widget and Top Shelf
-  `PrivacyInfo.xcprivacy`. Check the other required-reason APIs again (only UserDefaults is declared today).
+- [x] **Privacy manifests.** Done (November 30, 2026): the diagnostic log now gets its size from
+  `FileHandle.seekToEnd()` instead of `attributesOfItem`, so nothing reads file timestamps. A search found no
+  other required-reason APIs. The app's manifest adds UserDefaults reason `CA92.1` for its own defaults (the
+  new-alert sound and haptic switch), next to `1C8F.1` for the App Group.
 - [ ] **Review the on-device storage draft** (kept outside the repo): decide
   whether it goes into `privacy.md`, check its backup statement, and decide on the reductions it lists
   (diagnostic log with IDs instead of names, no network cache, delete the exported log after sharing).
+  **Reductions decided (November 30, 2026):** the diagnostic log names locations "Location N" (About footer
+  and `privacy.md` updated); NOAA requests save no network cache or cookies; the shared log copy is deleted
+  when About closes, logging is turned off, or at launch; the app-switcher picture stays (an optional cover is
+  on the after-release list). Still to do: the privacy wording (website, a line in About with a privacy link).
 - [ ] **`Documents/DeviceLogs` copy: Debug builds only** (`DiagnosticLog.mirrorForDevelopment()`): it exists
   for copies of the logs during development (on the developer's own devices) and shouldn't run in App Store builds.
 - [ ] **Remove the Top Shelf `Logger` lines** (`TopShelf/ContentProvider.swift`), or keep only errors.

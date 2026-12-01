@@ -511,4 +511,10 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
                 == "Refresh Lincoln City, OR: tide, forecast in 2.8 s; failed: forecast (HTTP 503)")
         #expect(SnapshotLoader.logLine("Southbeach", fetched: [], errors: ["buoy": "old"], seconds: 0) == "Refresh Southbeach: nothing due in 0.0 s")
     }
+
+    @Test func locationLabels() {
+        let favs = ["A", "B"].map { Favorite(station: southbeach, place: Place(id: $0, name: "Mom's house", latitude: 44.6, longitude: -124.0)) }
+        #expect(DiagnosticLog.label(for: "B", in: favs) == "Location 2")
+        #expect(DiagnosticLog.label(for: "Z", in: favs) == "a location not in the saved list")
+    }
 }

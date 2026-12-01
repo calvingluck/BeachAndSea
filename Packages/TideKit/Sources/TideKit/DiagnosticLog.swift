@@ -7,7 +7,7 @@ import Darwin
 /// (session 10). Off unless turned on in About; turning it off deletes it. It stays on the device and is
 /// only shared by the person, from About. Kept in the App Group (the widgets write to it too), rolled at
 /// 200 KB into one older file, and lines older than 7 days are dropped when it's exported.
-/// Never log coordinates or anything about the person beyond their saved locations' names.
+/// Never log coordinates or names: saved locations appear as "Location N" (`label(for:)`).
 public enum DiagnosticLog {
     public static let enabledKey = "diagnosticLogging"
     static let maxBytes = 200_000
@@ -37,6 +37,7 @@ public enum DiagnosticLog {
             } else {
                 lock.lock(); defer { lock.unlock() }
                 try? FileManager.default.removeItem(at: directory)
+                deleteExport()
             }
         }
     }
@@ -55,17 +56,28 @@ public enum DiagnosticLog {
         let line = "\(formatter.string(from: now)) \(source) \(String(format: "%.1f", memoryMB())) MB  \(text)\n"
         let fm = FileManager.default
         try? fm.createDirectory(at: directory, withIntermediateDirectories: true)
-        if let size = (try? fm.attributesOfItem(atPath: current.path))?[.size] as? Int, size > maxBytes {
+        // The size comes from seeking to the end, not from the file's attributes: Apple counts reading
+        // attributes as file-timestamp access, which a privacy manifest would have to declare.
+        if let h = try? FileHandle(forWritingTo: current) {
+            let size = (try? h.seekToEnd()) ?? 0
+            if size <= UInt64(maxBytes) {
+                try? h.write(contentsOf: Data(line.utf8))
+                try? h.close()
+                return
+            }
+            try? h.close()
             try? fm.removeItem(at: previous)
             try? fm.moveItem(at: current, to: previous)
         }
-        if let h = try? FileHandle(forWritingTo: current) {
-            defer { try? h.close() }
-            _ = try? h.seekToEnd()
-            try? h.write(contentsOf: Data(line.utf8))
-        } else {
-            try? Data(line.utf8).write(to: current)
-        }
+        try? Data(line.utf8).write(to: current)
+    }
+
+    /// How the log names a saved location: "Location 2" by its place in the saved list, never its name
+    /// (people can type anything as a name) or position (session 11). Only read when logging is on.
+    public static func label(for favoriteID: String, in favorites: [Favorite]? = nil) -> String {
+        let list = favorites ?? SharedStore.shared.favorites()
+        guard let i = list.firstIndex(where: { $0.id == favoriteID }) else { return "a location not in the saved list" }
+        return "Location \(i + 1)"
     }
 
     /// This process's memory use (what iOS compares with the widget's ~30 MB limit).
@@ -95,11 +107,18 @@ public enum DiagnosticLog {
         return header + "\n\n" + (lines.isEmpty ? "(no entries)" : lines.joined(separator: "\n")) + "\n"
     }
 
+    static var exportURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Beach & Sea diagnostic log.txt") }
+
     /// Writes the export to a temporary file named for sharing.
     public static func exportFile(header: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Beach & Sea diagnostic log.txt")
-        try text(header: header).write(to: url, atomically: true, encoding: .utf8)
-        return url
+        try text(header: header).write(to: exportURL, atomically: true, encoding: .utf8)
+        return exportURL
+    }
+
+    /// Deletes the shared copy (session 11). The share button doesn't say when sharing is done, so this runs
+    /// when About closes, when logging is turned off and at the next launch, not right after sharing.
+    public static func deleteExport() {
+        try? FileManager.default.removeItem(at: exportURL)
     }
 }
 

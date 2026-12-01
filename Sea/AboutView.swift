@@ -111,7 +111,7 @@ struct AboutView: View {
                     #if os(tvOS)
                     Text("Run-up index log: when on, the app saves the sneaker-wave run-up index for each saved location after every refresh, with the buoy readings, tide and NWS alert names it came from, so you can compare them over time. It stays on this device; turning it off deletes it.")
                     #else
-                    Text("When on, the app keeps a short log of what it and its widgets did in the last 7 days: refreshes, errors from NOAA's services, timing and memory use, with your locations' names. It stays on this device unless you share it; turning it off deletes it. If something isn't working, please enable logging, reproduce the problem and send it to \(AppLinks.email).\n\nRun-up index log: when on, the app saves the sneaker-wave run-up index for each saved location after every refresh, with the buoy readings, tide and NWS alert names it came from, so you can compare them over time. It stays on this device unless you export it; turning it off deletes it.")
+                    Text("When on, the app keeps a short log of what it and its widgets did in the last 7 days: refreshes, errors from NOAA's services, timing and memory use. Saved locations appear by number (Location 1, Location 2), not by name. It stays on this device unless you share it; turning it off deletes it. If something isn't working, please enable logging, reproduce the problem and send it to \(AppLinks.email).\n\nRun-up index log: when on, the app saves the sneaker-wave run-up index for each saved location after every refresh, with the buoy readings, tide and NWS alert names it came from, so you can compare them over time. It stays on this device unless you export it; turning it off deletes it.")
                     #endif
                 }
 
@@ -123,6 +123,8 @@ struct AboutView: View {
             .navigationTitle("About & Disclaimers")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        // The shared copy of the diagnostic log isn't needed once About closes.
+        .onDisappear { DiagnosticLog.deleteExport() }
         #if os(macOS)
         .frame(minWidth: 520, minHeight: 600)
         #endif
