@@ -149,6 +149,24 @@ enum TopShelfCard {
         return render(view, name: "empty", now: .now, store: store)
     }
 
+    /// Draws into a plain bitmap rather than `renderer.uiImage`: in the Top Shelf extension that returned a
+    /// fully transparent image (every card was blank, gray on the TV; found November 30, 2026).
+    @MainActor
+    private static func bitmapPNG(_ view: some View) -> Data? {
+        let renderer = ImageRenderer(content: view)
+        renderer.proposedSize = ProposedViewSize(size)
+        var png: Data?
+        renderer.render { _, draw in
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                      bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return }
+            draw(ctx)
+            png = ctx.makeImage().flatMap { UIImage(cgImage: $0).pngData() }
+        }
+        return png
+    }
+
     @MainActor
     private static func render(_ content: some View, name: String, now: Date, store: SharedStore) -> URL? {
         let view = content
@@ -156,9 +174,7 @@ enum TopShelfCard {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .background(Color(white: 0.08))
             .environment(\.colorScheme, .dark)
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = 1
-        guard let data = renderer.uiImage?.pngData() else { return nil }
+        guard let data = bitmapPNG(view) else { return nil }
         let dir = store.directory.appendingPathComponent("topshelf", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let safe = name.replacingOccurrences(of: "/", with: "_")
