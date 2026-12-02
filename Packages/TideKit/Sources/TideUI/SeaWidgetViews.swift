@@ -318,41 +318,129 @@ public struct ExtraLargeSeaView: View {
     }
 
     public var body: some View {
-        SeaPageView(d: d, size: .extraLarge, pages: pager.isDisabled ? [.normal] : WidgetPlan.sea(graph: nil, size: .extraLarge, type: typeSize), boat: boat, pager: pager) { content }
+        let pages = pager.isDisabled ? [SeaPage.normal] : WidgetPlan.sea(graph: nil, size: .extraLarge, type: typeSize)
+        Group {
+            if pages.first == .graphs {
+                // 110%: the graphs and readings, then the boat check and key. 120%–135%: the graphs, the
+                // readings, then the boat check and key, each at full width (session 12).
+                switch pages[pager.page % pages.count] {
+                case .graphs: pages.count == 2 ? AnyView(graphsPage(count: pages.count)) : AnyView(graphsOnly(count: pages.count))
+                case .readings: AnyView(readingsPage(count: pages.count))
+                default: AnyView(boatPage(count: pages.count))
+                }
+            } else {
+                SeaPageView(d: d, size: .extraLarge, pages: pages, boat: boat, pager: pager) { content }
+            }
+        }
             .dynamicTypeSize(...WidgetSize.extraLarge.textCeiling)
             .spoken(Speech().seaWidget(d, boat: boat), chart: SeaChartDescriptor(d: d, graph: .waves, boat: boat))
     }
 
+    /// The key goes under the boat when it fits there, else under the graphs. Each graph is drawn once,
+    /// in the version on screen (`ChartSlot`, tagged by graph).
     private var content: some View {
+        FirstFitting {
+            layout(keyRight: true)
+            layout(keyRight: false)
+        }
+        .chartHost { tag in SeaChart(d: d, graph: SeaGraph.allCases[tag], axes: true).lineLimit(1) }
+    }
+
+    private func graphsPage(count: Int) -> some View {
+        layout(keyRight: false, boatShown: false, keyShown: false, count: count)
+            .chartHost { tag in SeaChart(d: d, graph: SeaGraph.allCases[tag], axes: true).dynamicTypeSize(...DynamicTypeSize.xLarge).lineLimit(1) }
+    }
+
+    private func titleRow(count: Int) -> some View {
+        HStack(spacing: 6) {
+            Text(d.stationName).font(.headline).lineLimit(1)
+            Spacer(minLength: 0)
+            RoughBadge(sea: d.seaState)
+            pager.button(pager.page % count, count)
+        }
+    }
+
+    /// The three graphs across the whole widget.
+    private func graphsOnly(count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            titleRow(count: count)
+            // Side by side, so each graph gets the full height (stacked, they were too short at 135%).
+            HStack(alignment: .top, spacing: 10) {
+                ForEach(SeaGraph.allCases, id: \.self) { g in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(g.title.uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(Contrast.secondary)
+                        SeaNameKey(graph: g, stacked: true)
+                        ChartSlot(tag: SeaGraph.allCases.firstIndex(of: g) ?? 0).frame(minHeight: 30, maxHeight: .infinity)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .lineLimit(1)
+        .chartHost { tag in SeaChart(d: d, graph: SeaGraph.allCases[tag], axes: true).dynamicTypeSize(...DynamicTypeSize.xLarge).lineLimit(1) }
+    }
+
+    /// The readings panel across the whole widget.
+    private func readingsPage(count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            titleRow(count: count)
+            BuoyPanel(d: d, spelled: true)
+            Spacer(minLength: 0)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+
+    /// The boat check alone, wrapping at full size.
+    private func boatPage(count: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text(d.stationName).font(.headline).lineLimit(1)
+                Spacer(minLength: 0)
+                RoughBadge(sea: d.seaState)
+            }
+            BoatBlock(d: d, boat: boat, detailed: true, wraps: true)
+            Spacer(minLength: 0)
+            HStack(alignment: .bottom) {
+                SeaKey(short: true)
+                Spacer(minLength: 0)
+                pager.button(pager.page % count, count)
+            }
+        }
+        .monospacedDigit()
+    }
+
+    private func layout(keyRight: Bool, boatShown: Bool = true, keyShown: Bool = true, count: Int? = nil) -> some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(d.stationName).font(.headline).lineLimit(1)
                     Spacer(minLength: 0)
                     RoughBadge(sea: d.seaState)
+                    if let count { pager.button(pager.page % count, count) }
                 }
                 ForEach(SeaGraph.allCases, id: \.self) { g in
                     VStack(alignment: .leading, spacing: 1) {
                         // Full names as a key; the values are in the panel on the right (user, session 12).
                         SeaNameKey(graph: g)
-                        if g == .waves {
-                            SeaChart(d: d, graph: .waves, axes: true).frame(maxHeight: .infinity).layoutPriority(1)
-                        } else {
-                            SeaChart(d: d, graph: g, axes: true)
-                                .frame(maxHeight: .infinity)
-                        }
+                        ChartSlot(tag: SeaGraph.allCases.firstIndex(of: g) ?? 0)
+                            .frame(minHeight: 30, maxHeight: .infinity)
+                            .layoutPriority(g == .waves ? 1 : 0)
                     }
                 }
+                if keyShown && !keyRight { SeaKey(short: true) }
             }
             .frame(maxWidth: .infinity)
             Divider()
             VStack(alignment: .leading, spacing: 6) {
                 BuoyPanel(d: d, spelled: true)
-                Divider()
-                BoatBlock(d: d, boat: boat, detailed: true)
+                if boatShown {
+                    Divider()
+                    BoatBlock(d: d, boat: boat, detailed: true)
+                }
                 Spacer(minLength: 0)
                 // The rest of the graph key, in the room under the boat (session 12).
-                SeaKey(short: true)
+                if keyShown && keyRight { SeaKey(short: true) }
             }
             .frame(maxWidth: .infinity)
         }
@@ -417,6 +505,8 @@ struct SeaSourceLabel: View {
 /// The dotted lines are named in the key at the bottom (`SeaKey(short:)`). Session 12.
 struct SeaNameKey: View {
     let graph: SeaGraph
+    /// One name per line, without the graph's title (the side-by-side graphs page, session 12).
+    var stacked = false
 
     private var names: [(String, String, Color)] {
         switch graph {
@@ -437,6 +527,20 @@ struct SeaNameKey: View {
     }
 
     var body: some View {
+        if stacked {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(names, id: \.1) { n in
+                    Text("\(n.0) \(n.1)").font(.caption2.weight(.semibold)).foregroundStyle(n.2).lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            line
+        }
+    }
+
+    private var line: some View {
         // The graph's name goes first if the line doesn't fit; the names never shrink or get cut.
         ViewThatFits(in: .horizontal) {
             row(title: true)
@@ -905,6 +1009,8 @@ struct BoatBlock: View {
     let d: Display
     let boat: Boat?
     let detailed: Bool
+    /// Lines wrap at their full size instead of shrinking (the large Sea widget's second page, session 12).
+    var wraps = false
 
     var body: some View {
         if let g = d.boatGuide {
@@ -942,8 +1048,9 @@ struct BoatBlock: View {
                 }
             }
             .font(.caption2)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
+            .lineLimit(wraps ? 3 : 1)
+            .minimumScaleFactor(wraps ? 1 : 0.75)
+            .fixedSize(horizontal: false, vertical: wraps)
             .opacity(d.wavesStale ? 0.45 : 1)
         }
     }
@@ -1330,6 +1437,117 @@ struct SeaPageView<Normal: View>: View {
                 }
             }
         case .bigBoat: BigBoatPage(d: d, boat: boat, pager: pager, count: count)
+        case .graphs: LargeSeaGraphsPage(d: d, pager: pager, count: count)
+        case .details, .readings: LargeSeaDetailsPage(d: d, boat: boat, pager: pager, count: count)
+        }
+    }
+}
+
+/// The large Sea widget's first page at 120% and 135% text: the three graphs, each headed by its two main
+/// values (session 12).
+struct LargeSeaGraphsPage: View {
+    let d: Display
+    let pager: WidgetPager
+    let count: Int
+
+    var body: some View {
+        let m = d.wind, w = d.waves
+        VStack(alignment: .leading, spacing: 2) {
+            PagedRow(pager: pager, count: count) {
+                HStack(spacing: 6) {
+                    Text(d.stationName).font(.headline).lineLimit(1)
+                    Spacer(minLength: 0)
+                    RoughBadge(sea: d.seaState, compact: true)
+                }
+            }
+            ForEach(SeaGraph.allCases, id: \.self) { g in
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 6) {
+                        Text(g.title.uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(Contrast.secondary)
+                        switch g {
+                        case .waves:
+                            Stat(label: "WVHT", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true, color: SeaColor.wvht)
+                            Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true, color: SeaColor.dpd)
+                        case .wind:
+                            Stat(label: Fmt.compass(m?.windDirection?.value).isEmpty ? "WSPD" : Fmt.compass(m?.windDirection?.value),
+                                 value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt", emphasize: true, color: SeaColor.wspd)
+                            Stat(label: "GST", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true, color: SeaColor.gst)
+                        case .weather:
+                            Stat(label: "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°", emphasize: true, color: SeaColor.atmp)
+                            Stat(label: "Sea", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°", emphasize: true, color: SeaColor.wtmp)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .opacity(g == .waves && d.wavesStale || g == .wind && d.windStale ? 0.45 : 1)
+                    // Axis numbers stay readable without colliding: they grow less than the rest.
+                    SeaChart(d: d, graph: g, axes: true)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .frame(maxHeight: .infinity)
+                }
+            }
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+}
+
+/// The large Sea widget's second page at 120% and 135% text: the other values two to a row, the graph key
+/// and the boat check, wrapping rather than cut off (session 12).
+struct LargeSeaDetailsPage: View {
+    let d: Display
+    let boat: Boat?
+    let pager: WidgetPager
+    let count: Int
+
+    private var items: [Stat] {
+        let w = d.waves, m = d.wind
+        var out: [Stat] = []
+        if let a = w?.averagePeriod { out.append(Stat(label: "APD", value: Fmt.num(a.value, 1), unit: "s", color: SeaColor.apd)) }
+        if let h = w?.swellHeightFeet { out.append(Stat(label: "Swell", value: "\(Fmt.num(h.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s")) }
+        if let h = w?.windWaveHeightFeet { out.append(Stat(label: "Wind wv", value: "\(Fmt.num(h.value, 1))ft \(Fmt.num(w?.windWavePeriod?.value))s")) }
+        if let mwd = w?.meanWaveDirection { out.append(Stat(label: "MWD", value: Fmt.compass(mwd.value))) }
+        if let v = m?.windSpeed10mKnots { out.append(Stat(label: "10m", value: Fmt.num(v.value), unit: "kt", color: SeaColor.wspd10)) }
+        if let v = m?.windSpeed20mKnots { out.append(Stat(label: "20m", value: Fmt.num(v.value), unit: "kt", color: SeaColor.wspd20)) }
+        let p = m?.pressureHPa ?? w?.pressureHPa, t = m?.pressureTendency ?? w?.pressureTendency
+        if let p { out.append(Stat(label: "PRES", value: Fmt.num(p.value), unit: t.map { ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? "", color: SeaColor.pres)) }
+        if let f = d.feelsLikeNow { out.append(Stat(label: "Feels", value: Fmt.num(f.value), unit: "°", color: Contrast.feelsLikeText)) }
+        return out
+    }
+
+    private func page(key: Bool) -> some View {
+        let s = items
+        return VStack(alignment: .leading, spacing: 3) {
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 1) {
+                ForEach(Array(stride(from: 0, to: s.count, by: 2)), id: \.self) { i in
+                    GridRow {
+                        s[i]
+                        if i + 1 < s.count { s[i + 1] } else { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                    }
+                }
+            }
+            if key {
+                WrapLayout(spacing: 8, lineSpacing: 0) {
+                    ForEach(["▬ measured", "┄ forecast", "○ DPD, air", "▲ gust", "⋯ APD, 10/20 m, pressure"], id: \.self) { Text($0) }
+                }
+                .font(.caption2)
+                .foregroundStyle(Contrast.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+            }
+            Divider()
+            BoatBlock(d: d, boat: boat, detailed: false, wraps: true)
+            Spacer(minLength: 0)
+            HStack { Spacer(minLength: 0); pager.button(pager.page % count, count) }
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+
+    var body: some View {
+        // The key is the first to go when it doesn't all fit.
+        FirstFitting {
+            page(key: true)
+            page(key: false)
         }
     }
 }

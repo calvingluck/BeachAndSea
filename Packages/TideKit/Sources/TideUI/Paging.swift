@@ -133,6 +133,11 @@ enum SeaPage: Equatable {
     case bigValues(SeaGraph)
     case bigChart(SeaGraph)
     case bigBoat
+    /// The large Sea widget at 120% and 135% text: all three graphs, then the values and the boat (session 12).
+    case graphs
+    case details
+    /// The extra-large Sea widget at 120% and 135%: the readings panel on a page of its own.
+    case readings
 }
 
 enum WidgetPlan {
@@ -171,7 +176,13 @@ enum WidgetPlan {
 
     /// Pages for a Sea widget: only very large text needs them (there are no warnings to overflow).
     static func sea(graph: SeaGraph?, size: WidgetSize, type: DynamicTypeSize) -> [SeaPage] {
+        // The large Sea widget from 120%, and the extra-large from 110%: two pages instead of seven sparse
+        // ones until the accessibility sizes (user's choice, session 12).
+        if graph == nil, size == .extraLarge, type >= .xLarge, type < .accessibility1 {
+            return type == .xLarge ? [.graphs, .details] : [.graphs, .readings, .details]
+        }
         guard type >= size.seaBigFrom else { return [.normal] }
+        if graph == nil, size == .large, type < .accessibility1 { return [.graphs, .details] }
         let graphs = graph.map { [$0] } ?? SeaGraph.allCases
         let pages = graphs.flatMap { [SeaPage.bigValues($0), .bigChart($0)] }
         return graph == nil ? pages + [.bigBoat] : pages
@@ -507,14 +518,16 @@ struct ScaledLayout: Layout {
 /// medium and large Sea Weather widgets, with up to 14 versions, pushed the widget process past its ~30 MB
 /// limit and drew empty on the iPhone (session 10).
 struct ChartSlot: View {
+    /// Tells the host which variant to draw (the small Beach graph with or without time labels).
+    var tag = 0
     @Environment(\.chartSlotScale) private var scale
     var body: some View {
-        Color.clear.anchorPreference(key: ChartSlotKey.self, value: .bounds) { [ChartSlotKey.Slot(anchor: $0, scale: scale)] }
+        Color.clear.anchorPreference(key: ChartSlotKey.self, value: .bounds) { [ChartSlotKey.Slot(anchor: $0, scale: scale, tag: tag)] }
     }
 }
 
 struct ChartSlotKey: PreferenceKey {
-    struct Slot { let anchor: Anchor<CGRect>; let scale: CGFloat }
+    struct Slot { let anchor: Anchor<CGRect>; let scale: CGFloat; let tag: Int }
     static let defaultValue: [Slot] = []
     static func reduce(value: inout [Slot], nextValue: () -> [Slot]) { value += nextValue() }
 }
@@ -528,12 +541,19 @@ extension View {
     /// Draws `chart` once, over the `ChartSlot` of the layout version that's on screen (unused versions are
     /// parked far outside the widget by `FirstFitting`).
     func chartHost<C: View>(@ViewBuilder _ chart: @escaping () -> C) -> some View {
+        chartHost { (_: Int) in chart() }
+    }
+
+    /// As above, passing the slot's `tag` to `chart`.
+    func chartHost<C: View>(@ViewBuilder _ chart: @escaping (Int) -> C) -> some View {
         overlayPreferenceValue(ChartSlotKey.self, alignment: .topLeading) { slots in
             GeometryReader { g in
                 let bounds = CGRect(origin: .zero, size: g.size).insetBy(dx: -2, dy: -2)
-                if let s = slots.first(where: { bounds.contains(CGPoint(x: g[$0.anchor].midX, y: g[$0.anchor].midY)) }) {
-                    let r = g[s.anchor]
-                    chart()
+                // Every slot of the version on screen (the extra-large Sea widget has three, tagged by graph).
+                let shown = slots.filter { bounds.contains(CGPoint(x: g[$0.anchor].midX, y: g[$0.anchor].midY)) }
+                ForEach(shown.indices, id: \.self) { i in
+                    let s = shown[i], r = g[s.anchor]
+                    chart(s.tag)
                         .frame(width: r.width / s.scale, height: r.height / s.scale)
                         .scaleEffect(s.scale, anchor: .topLeading)
                         .offset(x: r.minX, y: r.minY)

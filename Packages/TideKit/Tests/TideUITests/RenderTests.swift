@@ -202,6 +202,30 @@ import TideKit
     }
 
     /// Large Beach at 110–135% text, every page: Pro Max (364×382) and iPad mini (about 305×305).
+    /// The large Sea widget's pages at each text size (two pages at 120% and 135%, session 12), and its one-page layout forced.
+    @Test func renderLargeSeaPages() {
+        let now = Date.now
+        let sea = StationSnapshot.seaPreview(now: now).display(at: now)
+        let boat = Boat.Preset.cruiser.boat
+        for (tag, type) in [("L", DynamicTypeSize.large), ("XL", .xLarge), ("XXL", .xxLarge), ("XXXL", .xxxLarge), ("AX1", .accessibility1)] {
+            let n = WidgetPlan.sea(graph: nil, size: .large, type: type).count
+            for i in 0..<n {
+                let pager = WidgetPager(page: i) { p, c in AnyView(PageNumber(page: p, count: c)) }
+                render(LargeSeaView(sea, boat: boat, pager: pager).environment(\.dynamicTypeSize, type), CGSize(width: 364, height: 382), "seapg-\(tag)-\(i + 1)", dark: false)
+            }
+            render(LargeSeaView(sea, boat: boat, pager: .disabled).environment(\.dynamicTypeSize, type), CGSize(width: 364, height: 382), "seapg-\(tag)-forced", dark: false)
+            // Extra-large (iPad): the larger iPads and the iPad mini.
+            let xn = WidgetPlan.sea(graph: nil, size: .extraLarge, type: type).count
+            for (dev, sz) in [("big", CGSize(width: 715.5, height: 337.5)), ("mini", CGSize(width: 634.5, height: 305.5))] {
+                for i in 0..<xn {
+                    let pager = WidgetPager(page: i) { p, c in AnyView(PageNumber(page: p, count: c)) }
+                    render(ExtraLargeSeaView(sea, boat: boat, pager: pager).environment(\.dynamicTypeSize, type), sz, "seaxl-\(dev)-\(tag)-\(i + 1)", dark: false)
+                }
+                render(ExtraLargeSeaView(sea, boat: boat, pager: .disabled).environment(\.dynamicTypeSize, type), sz, "seaxl-\(dev)-\(tag)-forced", dark: false)
+            }
+        }
+    }
+
     @Test func renderLargeLargerText() {
         let now = Date.now
         var d = StationSnapshot.preview(now: now).display(at: now)

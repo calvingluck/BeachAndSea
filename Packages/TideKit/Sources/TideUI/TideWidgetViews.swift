@@ -23,6 +23,8 @@ public struct SmallTideView: View {
                 // One page: tide times on the left, waves and wind on the right (the user's layout).
                 // At 100% text it shrinks to fit (iPhone SE); above 100% the wind drops, then it pages.
                 // No warnings: the medium widget's tide graph below the text, where it fits at full size (session 7).
+                // The graph is drawn once, in the version on screen (`ChartSlot`; session 12, as the Sea widgets
+                // in session 10): building it in every version risked the widget's memory limit.
                 FirstFitting {
                     // With time labels where they fit, else without (iPhone and iPad mini sizes).
                     if d.warnings.isEmpty { oneColumn(wind: true, chart: true) }
@@ -36,6 +38,7 @@ public struct SmallTideView: View {
                     }
                     }
                 }
+                .chartHost { tag in TideChart(d: d, compact: true, small: true, times: tag == 1) }
             } else {
                 BeachPageView(d: d, size: .small, pages: pages, pager: pager) { k in
                     if pages.count == 1 { content } else { pagedMain(k, count: pages.count) }
@@ -131,7 +134,7 @@ public struct SmallTideView: View {
             .font(.caption2.weight(.medium))
             .monospacedDigit()
             if chart {
-                TideChart(d: d, compact: true, small: true, times: times)
+                ChartSlot(tag: times ? 1 : 0)
                     .frame(minHeight: times ? 34 : 18, maxHeight: .infinity)
                     .padding(.top, 2)
                     .padding(.horizontal, SmallSeaView.graphBleed)
@@ -251,6 +254,7 @@ public struct MediumTideView: View {
                 // One page: the tide and run-up chart, 3 tide times, Air and Sea (session 7). At 100% text
                 // it shrinks to fit; above that the text layout pages instead (the 4th tide time and the
                 // temperatures move to page 2).
+                // The chart is drawn once, in the version on screen (`ChartSlot`, session 12).
                 FitOrShrink(shrink: typeSize <= .large) {
                     if typeSize <= .large { chartLayout(warningLines: 1) } else { layout(compact: false, warningLines: 1) }
                 } fallback: {
@@ -258,12 +262,14 @@ public struct MediumTideView: View {
                         layout(compact: true, warningLines: max(k, 1), pages: 2)
                     }
                 }
+                .chartHost { TideChart(d: d, compact: true) }
             } else {
                 BeachPageView(d: d, size: .medium, pages: pages, pager: pager) { k in
                     if pages.count == 1 {
                         content
                     } else if typeSize <= .large {
                         FitOrShrink(shrink: true) { chartLayout(warningLines: k, pages: pages.count) } fallback: { layout(compact: true, warningLines: k, pages: pages.count) }
+                            .chartHost { TideChart(d: d, compact: true) }
                     } else {
                         layout(compact: true, warningLines: k, pages: pages.count)
                     }
@@ -288,6 +294,7 @@ public struct MediumTideView: View {
             layout(compact: false, warningLines: 1)
             layout(compact: true, warningLines: 1)
         }
+        .chartHost { TideChart(d: d, compact: true) }
     }
 
     /// The tide and run-up chart on the left; the tide now, the next 4 tide times (user, session 7) and the run-up
@@ -305,7 +312,7 @@ public struct MediumTideView: View {
                 Spacer(minLength: 0)
             }
             HStack(alignment: .top, spacing: 8) {
-                TideChart(d: d, compact: true)
+                ChartSlot()
                     .frame(minWidth: 120, maxWidth: .infinity, minHeight: 56, maxHeight: .infinity)
                 VStack(alignment: .leading, spacing: 1) {
                     ForEach(Array(d.nextEvents.prefix(4).enumerated()), id: \.offset) { _, e in

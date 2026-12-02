@@ -28,8 +28,9 @@ Listing text and review notes are in [metadata.md](metadata.md).
   Checked November 30, 2026: all five options are inside `#if DEBUG`; Release builds for iOS, tvOS and
   macOS succeed and contain none of that code (`nm`: no `seedForTesting`). Still to do: run a Release build
   on the devices.
-- [ ] **Widget memory, Beach widgets:** give the small and medium Beach widgets the same chart-slot fix as the
-  Sea widgets (they still build their tide chart several times per draw).
+- [x] **Widget memory, Beach widgets:** the small and medium Beach widgets now draw their tide chart once (chart
+  slots, as the Sea widgets), down from 2 (small) and 4 (medium, per page) per draw. Renders unchanged (December 1).
+  Still to confirm on the devices with the diagnostic log.
 - [x] **Sea Waves widgets: run-up removed** (user's request, November 30, 2026; done December 1). Small and
   medium show "r1.44" / "Ratio 1.44" in its place, with no lane (user: too crowded). The large Sea Waves widget's ratio
   lane took the run-up lane's room; the combined Sea widgets have no lane. VoiceOver and Siri's Waves and Sea reports
