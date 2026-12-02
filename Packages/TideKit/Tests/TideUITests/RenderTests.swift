@@ -226,6 +226,37 @@ import TideKit
         }
     }
 
+    /// Every paged widget at 100–135% text, every page (session 12's audit). Pages wrap around, so the
+    /// small and medium Sea widgets render 7 and duplicates show where they repeat.
+    @Test func renderTextAudit() {
+        let now = Date.now
+        let d = StationSnapshot.preview(now: now).display(at: now)
+        let sea = StationSnapshot.seaPreview(now: now).display(at: now)
+        let boat = Boat.Preset.cruiser.boat
+        let w = d.warnings.count
+        for (tag, type) in [("1-100", DynamicTypeSize.large), ("2-110", .xLarge), ("3-120", .xxLarge), ("4-135", .xxxLarge)] {
+            func r<V: View>(_ name: String, _ s: CGSize, _ n: Int, pad: CGFloat = 16, _ v: @escaping (WidgetPager) -> V) {
+                for i in 0..<n {
+                    render(v(WidgetPager(page: i) { p, c in AnyView(PageNumber(page: p, count: c)) }).environment(\.dynamicTypeSize, type),
+                           s, "audit-\(name)-\(tag)-\(i + 1)", dark: false, padding: pad)
+                }
+            }
+            let small = CGSize(width: 158, height: 158), medium = CGSize(width: 364, height: 170), large = CGSize(width: 364, height: 382)
+            r("beach-small", small, WidgetPlan.beach(warnings: w, size: .small, type: type).count, pad: SmallTideView.margin) { SmallTideView(d, pager: $0) }
+            r("beach-medium", medium, WidgetPlan.beach(warnings: w, size: .medium, type: type).count) { MediumTideView(d, pager: $0) }
+            r("beach-large", large, WidgetPlan.beach(warnings: w, size: .large, type: type).count) { LargeTideView(d, pager: $0) }
+            r("beach-xl", CGSize(width: 715.5, height: 337.5), WidgetPlan.beach(warnings: w, size: .extraLarge, type: type).count) { ExtraLargeTideView(d, pager: $0) }
+            r("beach-xlmini", CGSize(width: 634.5, height: 305.5), WidgetPlan.beach(warnings: w, size: .extraLarge, type: type).count) { ExtraLargeTideView(d, pager: $0) }
+            for g in SeaGraph.allCases {
+                let zoom = type > .large ? 7 : 1
+                r("sea-\(g)-small", small, zoom, pad: SmallTideView.margin) { SmallSeaView(sea, graph: g, boat: boat, pager: $0) }
+                r("sea-\(g)-medium", medium, zoom) { MediumSeaView(sea, graph: g, boat: boat, pager: $0) }
+                r("sea-\(g)-large", large, WidgetPlan.sea(graph: g, size: .large, type: type, alerts: { sea.topicAlerts($0).count }).count) { LargeTopicSeaView(sea, graph: g, boat: boat, pager: $0) }
+            }
+            render(GlanceView(d).environment(\.dynamicTypeSize, type), small, "audit-glance-small-\(tag)-1", dark: false, padding: SmallTideView.margin)
+        }
+    }
+
     @Test func renderLargeLargerText() {
         let now = Date.now
         var d = StationSnapshot.preview(now: now).display(at: now)

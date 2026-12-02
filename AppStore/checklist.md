@@ -35,7 +35,12 @@ Listing text and review notes are in [metadata.md](metadata.md).
   medium show "r1.44" / "Ratio 1.44" in its place, with no lane (user: too crowded). The large Sea Waves widget's ratio
   lane took the run-up lane's room; the combined Sea widgets have no lane. VoiceOver and Siri's Waves and Sea reports
   no longer read the run-up. The run-up stays on the Beach widgets and in the app.
-- [ ] **Large Sea widget at 120% and larger text:** offer the two-page layout (it splits into seven sparse pages).
+- [x] **Large Sea widget at 120% and larger text:** two pages at 120–135% (done December 1); the extra-large Sea
+  widget got two pages at 110% and three at 120–135%.
+- [ ] **Every other widget at 110–135% text:** the same evaluation as the Sea widgets (user's request, December 1):
+  render each widget and size at 100/110/120/135%, look for sparse pages, squashed graphs and cut-off text, and
+  reduce the page count where it can be. Mockups first. Covers the Beach widgets (small, medium, large, extra-large),
+  the small and medium Sea topic widgets, the large Sea Waves/Wind/Weather, Beach Glance and the Lock Screen widgets.
 - [ ] **Decide or drop the open questions:** inHg or hPa; fallback stations for 46097; iCloud sync of locations
   and boat; full location name on the TV card; "midnight" in spoken times.
 - [ ] **App icon:** final icon (the current one is the `make_icons.py` draft; Icon Composer is an option).

@@ -119,7 +119,7 @@ struct WarningLine: View {
             (Text(shortTitle && w.kind != .bar ? w.mixedLabel : w.title).fontWeight(.semibold)
              + Text(w.detail.map { " " + $0 } ?? "").foregroundColor(Contrast.secondary)
              + Text(span.isEmpty ? "" : " " + span).foregroundColor(Contrast.secondary))
-                .lineLimit(2)
+                .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
             if extra > 0 { Spacer(minLength: 2); Text("+\(extra)").foregroundStyle(Contrast.secondary) }
         }

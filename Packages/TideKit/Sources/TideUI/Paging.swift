@@ -125,6 +125,10 @@ enum BeachPage: Equatable {
     case bigTide
     case bigSeas
     case bigWind
+    /// Small and medium above 100%: the tide graph with the top warning and "+N more" (session 12).
+    case graph
+    /// Small above 100%: the four tide times.
+    case tideTimes
 }
 
 enum SeaPage: Equatable {
@@ -138,6 +142,8 @@ enum SeaPage: Equatable {
     case details
     /// The extra-large Sea widget at 120% and 135%: the readings panel on a page of its own.
     case readings
+    /// The large Sea Waves/Wind/Weather at 120% and 135%: alerts beyond the fourth.
+    case moreAlerts
 }
 
 enum WidgetPlan {
@@ -153,29 +159,40 @@ enum WidgetPlan {
             case .medium: 2
             case .large, .extraLarge: 3
             }
-            return chunks(0..<w, by: perPage).map { .bigWarnings($0) } + [.bigTide, .bigSeas, .bigWind]
+            // Small and medium: the graph page first (user's rule, session 12). On the small widget the graph
+            // and even one warning don't fit at 135%, so the warnings page ("+N more") comes first there.
+            if size == .small {
+                return (w > 0 ? [.bigWarnings(0..<w)] : []) + [.graph, .bigTide, .bigSeas]
+            }
+            if size == .medium { return [.graph, .bigTide, .bigSeas] }
+            return chunks(0..<w, by: perPage).map { .bigWarnings($0) } + [.bigTide, .bigSeas]
         }
         let roomy = type <= .large
         switch size {
         case .small:
+            // Above 100%: the graph with the top warning and "+N more", the tide times, then waves and wind
+            // (user's rule, session 12).
+            guard roomy else { return [.graph, .tideTimes, .seas] }
             guard w >= 2 else { return [.main(w)] }
-            let first = roomy ? 2 : 1
-            return [.main(first)] + chunks(first..<w, by: roomy ? 3 : 2).map { .warnings($0) } + [.seas]
+            return [.main(2)] + chunks(2..<w, by: 3).map { .warnings($0) } + [.seas]
         case .medium:
+            guard roomy else { return [.graph, .extras] }
             guard w >= 2 else { return [.main(w)] }
-            let first = roomy ? 2 : 1
-            return [.main(first)] + chunks(first..<w, by: roomy ? 3 : 2).map { .warnings($0) } + [.extras]
+            return [.main(2)] + chunks(2..<w, by: 3).map { .warnings($0) } + [.extras]
         case .large:
             guard w > 3 else { return [.main(w)] }
-            return [.main(3)] + chunks(3..<w, by: roomy ? 6 : 4).map { .warnings($0) }
+            // Above 100%: the graph and as many warnings as fit with "+N more", then the buoy readings (session 12).
+            guard roomy else { return [.main(w), .buoys] }
+            return [.main(3)] + chunks(3..<w, by: 6).map { .warnings($0) }
         case .extraLarge:
             guard w > 4 else { return [.main(w)] }
+            guard roomy else { return [.main(w), .buoys] }
             return [.main(4)] + chunks(4..<w, by: 6).map { .warnings($0) }
         }
     }
 
     /// Pages for a Sea widget: only very large text needs them (there are no warnings to overflow).
-    static func sea(graph: SeaGraph?, size: WidgetSize, type: DynamicTypeSize) -> [SeaPage] {
+    static func sea(graph: SeaGraph?, size: WidgetSize, type: DynamicTypeSize, alerts: (SeaGraph) -> Int = { _ in 0 }) -> [SeaPage] {
         // The large Sea widget from 120%, and the extra-large from 110%: two pages instead of seven sparse
         // ones until the accessibility sizes (user's choice, session 12).
         if graph == nil, size == .extraLarge, type >= .xLarge, type < .accessibility1 {
@@ -183,6 +200,14 @@ enum WidgetPlan {
         }
         guard type >= size.seaBigFrom else { return [.normal] }
         if graph == nil, size == .large, type < .accessibility1 { return [.graphs, .details] }
+        // The large Waves/Wind/Weather: the graph, then the alerts, values and boat; a third page only when a
+        // topic has more than four alerts (session 12: the old pages left the alerts out).
+        if let graph, size == .large, type < .accessibility1 {
+            let n = alerts(graph)
+            // At 135% three alerts fill page 2, so the check and values get a page of their own.
+            let own = type >= .xxxLarge && n >= 3
+            return [.graphs, .details] + (n > LargeTopicPages.alertsOnPage ? [.moreAlerts] : []) + (own ? [.readings] : [])
+        }
         let graphs = graph.map { [$0] } ?? SeaGraph.allCases
         let pages = graphs.flatMap { [SeaPage.bigValues($0), .bigChart($0)] }
         return graph == nil ? pages + [.bigBoat] : pages
@@ -253,13 +278,40 @@ struct PagedWarnings: View {
     var short = false
     var mayDropBelow = false
     var shortTitles = false
+    /// "+N more" for the warnings after `range` (above 100% text on the small and medium widgets, session 12).
+    var rest = false
 
     var body: some View {
         let ws = Array(d.warnings[range])
+        let more = rest ? d.warnings.count - range.upperBound : 0
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(ws.dropLast().enumerated()), id: \.element.id) { i, w in row(w, first: i == 0 && range.lowerBound == 0) }
             if let last = ws.last {
-                PagedRow(pager: pager, count: count, mayDropBelow: mayDropBelow) { row(last, first: ws.count == 1 && range.lowerBound == 0) }
+                if more > 0 {
+                    // "+4 more" beside the last warning when the line has room, else below it.
+                    ViewThatFits(in: .horizontal) {
+                        PagedRow(pager: pager, count: count) {
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                row(last, first: ws.count == 1 && range.lowerBound == 0).fixedSize()
+                                MoreAlerts(n: more, font: short ? .caption2 : .caption).fixedSize()
+                            }
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        PagedRow(pager: pager, count: count) {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                row(last, first: ws.count == 1 && range.lowerBound == 0).fixedSize()
+                                MoreAlerts(n: more, font: short ? .caption2 : .caption, short: true).fixedSize()
+                            }
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 2) {
+                            row(last, first: ws.count == 1 && range.lowerBound == 0)
+                            PagedRow(pager: pager, count: count) { MoreAlerts(n: more, font: short ? .caption2 : .caption) }
+                        }
+                    }
+                } else {
+                    PagedRow(pager: pager, count: count, mayDropBelow: mayDropBelow) { row(last, first: ws.count == 1 && range.lowerBound == 0) }
+                }
             }
         }
     }
@@ -292,26 +344,43 @@ struct SmallSeasPage: View {
     let d: Display
     let pager: WidgetPager
     let count: Int
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let m = d.wind
         VStack(alignment: .leading, spacing: 3) {
             Text(d.stationName).font(.caption.weight(.semibold)).foregroundStyle(Contrast.secondary).lineLimit(1)
-            // Page 1 shows the next two tide times; the later two are here.
-            ForEach(Array(d.nextEvents.dropFirst(2).prefix(2).enumerated()), id: \.offset) { _, e in CompactEventRow(e: e) }
+            // At 100% page 1 shows the next two tide times, so the later two are here. Above 100% page 1 has
+            // the tide times (session 12).
+            if typeSize <= .large {
+                ForEach(Array(d.nextEvents.dropFirst(2).prefix(2).enumerated()), id: \.offset) { _, e in CompactEventRow(e: e) }
+            }
             Label(d.wavesSummary, systemImage: "water.waves").font(.caption.weight(.medium)).opacity(d.wavesStale ? 0.45 : 1)
             Spacer(minLength: 0)
             PagedRow(pager: pager, count: count) {
                 Label("G\(Fmt.num(m?.gustKnots?.value)) \(Fmt.num(m?.windSpeedKnots?.value))kt \(Fmt.compass(m?.windDirection?.value))", systemImage: "wind")
                     .font(.caption.weight(.medium)).opacity(d.windStale ? 0.45 : 1)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
         }
         .monospacedDigit()
     }
 }
 
-/// Very large text: warnings. Small widgets stack the shape above the name; wider ones list them.
+/// "+3 more": the warnings a widget page has no room for; tapping the widget opens them all in the app.
+struct MoreAlerts: View {
+    let n: Int
+    var font: Font = .caption
+    /// "+4" beside a warning, where "+4 more" doesn't fit.
+    var short = false
+
+    var body: some View {
+        Text(short ? "+\(n)" : "+\(n) more").font(font.weight(.bold)).foregroundStyle(Contrast.secondary).lineLimit(1)
+    }
+}
+
+/// Very large text: warnings. Small and medium: as many as fit (up to 2 or 3), then "+N more" (session 12).
+/// Large sizes list theirs over pages.
 struct BigWarningsPage: View {
     let d: Display
     let range: Range<Int>
@@ -320,6 +389,29 @@ struct BigWarningsPage: View {
     let count: Int
 
     var body: some View {
+        if size == .small || size == .medium {
+            let most = min(range.count, size == .small ? 2 : 3)
+            FirstFitting {
+                ForEach(Array(stride(from: most, through: 1, by: -1)), id: \.self) { k in fitted(k) }
+            }
+        } else {
+            listed
+        }
+    }
+
+    private func fitted(_ k: Int) -> some View {
+        let ws = Array(d.warnings[range].prefix(k))
+        let more = range.count - k
+        return VStack(alignment: .leading, spacing: 2) {
+            ForEach(more > 0 ? ws : Array(ws.dropLast())) { BigWarningRow(w: $0, now: d.date) }
+            Spacer(minLength: 0)
+            PagedRow(pager: pager, count: count) {
+                if more > 0 { MoreAlerts(n: more, font: .body) } else if let last = ws.last { BigWarningRow(w: last, now: d.date) }
+            }
+        }
+    }
+
+    @ViewBuilder private var listed: some View {
         let ws = Array(d.warnings[range])
         if size == .small, let w = ws.first {
             VStack(alignment: .leading, spacing: 0) {
@@ -384,20 +476,147 @@ struct BigSeasPage: View {
     let count: Int
 
     var body: some View {
+        if size == .small {
+            // The small widget at 135%: words if they fit, else icons for "Waves" and "Wind" (session 12).
+            FirstFitting {
+                full
+                compact
+            }
+        } else {
+            full
+        }
+    }
+
+    private var compact: some View {
         let h = d.seaState.waveHeightFeet ?? d.waves?.waveHeightFeet?.value
-        let p = d.seaState.dominantPeriod
-        VStack(alignment: .leading, spacing: 2) {
+        let m = d.wind
+        return VStack(alignment: .leading, spacing: 2) {
             if d.seaState.isRough { Text("Rough").font(.headline.weight(.heavy)).foregroundStyle(.red).accentable() }
-            Text("Waves \(Fmt.num(h, 1)) ft").font(.headline.weight(.bold))
+            Label("\(Fmt.num(h, 1)) ft" + (d.seaState.dominantPeriod.map { " \(Fmt.num($0)) s" } ?? ""), systemImage: "water.waves")
+                .font(.headline.weight(.bold)).opacity(d.wavesStale ? 0.45 : 1)
+            Label("\(Fmt.compass(m?.windDirection?.value)) \(Fmt.num(m?.windSpeedKnots?.value)) kt", systemImage: "wind")
+                .font(.headline.weight(.bold)).opacity(d.windStale ? 0.45 : 1)
             Spacer(minLength: 0)
             PagedRow(pager: pager, count: count) {
-                Text(p.map { "every \(Fmt.num($0)) s" } ?? " ").font(.body)
+                Text(m?.gustKnots.map { "G \(Fmt.num($0.value))" } ?? " ").font(.body).opacity(d.windStale ? 0.45 : 1)
+            }
+        }
+        .lineLimit(1)
+        .labelStyle(TightLabel())
+        .monospacedDigit()
+    }
+
+    private var full: some View {
+        let h = d.seaState.waveHeightFeet ?? d.waves?.waveHeightFeet?.value
+        let p = d.seaState.dominantPeriod
+        return VStack(alignment: .leading, spacing: 2) {
+            if d.seaState.isRough { Text("Rough").font(.headline.weight(.heavy)).foregroundStyle(.red).accentable() }
+            // Waves and wind share the page (session 12).
+            Text("Waves \(Fmt.num(h, 1)) ft" + (p.map { " · \(Fmt.num($0)) s" } ?? "")).font(.headline.weight(.bold))
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                .opacity(d.wavesStale ? 0.45 : 1)
+            let m = d.wind
+            Text("Wind \(Fmt.compass(m?.windDirection?.value)) \(Fmt.num(m?.windSpeedKnots?.value)) kt").font(.headline.weight(.bold))
+                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                .opacity(d.windStale ? 0.45 : 1)
+            Spacer(minLength: 0)
+            PagedRow(pager: pager, count: count) {
+                Text(m?.gustKnots.map { "gusts \(Fmt.num($0.value))" } ?? " ").font(.body).opacity(d.windStale ? 0.45 : 1)
             }
         }
         .monospacedDigit()
-        .opacity(d.wavesStale ? 0.45 : 1)
     }
 
+}
+
+/// Small and medium above 100% text, page 1: the tide graph with the top warning and "+N more" (user's rule,
+/// session 12). Medium keeps as many of the four tide times beside the graph as fit. The graph is drawn once.
+struct BeachGraphPage: View {
+    let d: Display
+    let size: WidgetSize
+    let pager: WidgetPager
+    let count: Int
+    var warnings = true
+
+    /// Tried in order: more tide times first (medium), the warning with its times before the short form;
+    /// a graph below its minimum height counts as not fitting. The small graph drops its time labels last.
+    var body: some View {
+        FirstFitting {
+            if size == .medium {
+                ForEach([4, 3, 2, 0], id: \.self) { m in
+                    page(tides: m, short: false, minGraph: 56)
+                    page(tides: m, short: true, minGraph: 56)
+                }
+                page(tides: 0, short: true, minGraph: 20)
+            } else {
+                page(tides: 0, short: true, minGraph: 50)
+                page(tides: 0, short: true, minGraph: 30, times: false)
+                page(tides: 0, short: true, minGraph: 10, times: false)
+            }
+        }
+        .chartHost { tag in TideChart(d: d, compact: true, small: size == .small, times: tag == 1) }
+    }
+
+    private func page(tides m: Int, short: Bool, minGraph: CGFloat, times: Bool = true) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 6) {
+                Text(d.stationName).font((size == .small ? Font.caption : .subheadline).weight(.semibold)).lineLimit(1)
+                if size == .medium { TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize().layoutPriority(1) }
+                Spacer(minLength: 0)
+            }
+            if size == .small {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 4) { TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize(); Spacer(minLength: 0); SmallRunUp(d: d) }
+                    HStack(spacing: 4) { TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize(); Spacer(minLength: 0) }
+                }
+            }
+            HStack(alignment: .top, spacing: 8) {
+                ChartSlot(tag: times ? 1 : 0).frame(minWidth: 100, maxWidth: .infinity, minHeight: minGraph, maxHeight: .infinity)
+                    .padding(.horizontal, size == .small ? SmallSeaView.graphBleed : 0)
+                if m > 0 {
+                    VStack(alignment: .leading, spacing: 1) {
+                        ForEach(Array(d.nextEvents.prefix(m).enumerated()), id: \.offset) { _, e in EventRow(e: e, now: d.date) }
+                    }
+                    .fixedSize()
+                }
+            }
+            .frame(maxHeight: .infinity)
+            if d.warnings.isEmpty || !warnings {
+                PagedRow(pager: pager, count: count) {
+                    if let e = d.nextEvents.first { CompactEventRow(e: e) } else { Text(" ") }
+                }
+            } else {
+                PagedWarnings(d: d, range: 0..<1, pager: pager, count: count, short: short, shortTitles: true, rest: true)
+            }
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+}
+
+/// Small above 100% text: the four tide times on their own page (session 12).
+struct TideTimesPage: View {
+    let d: Display
+    let pager: WidgetPager
+    let count: Int
+
+    var body: some View {
+        let events = Array(d.nextEvents.prefix(4))
+        VStack(alignment: .leading, spacing: 2) {
+            Text(d.stationName).font(.caption.weight(.semibold)).foregroundStyle(Contrast.secondary).lineLimit(1)
+            ForEach(Array(events.dropLast().enumerated()), id: \.offset) { _, e in CompactEventRow(e: e, font: .caption) }
+            Spacer(minLength: 0)
+            if let last = events.last { PagedRow(pager: pager, count: count) { CompactEventRow(e: last, font: .caption) } }
+        }
+        .monospacedDigit()
+    }
+}
+
+/// An icon and its text with a small gap, so the line stays narrow.
+struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) { configuration.icon.imageScale(.small); configuration.title }
+    }
 }
 
 /// Very large text, small widget: wind on its own page.
@@ -439,6 +658,9 @@ struct BeachPageView<Main: View>: View {
         case .bigTide: BigTidePage(d: d, size: size, pager: pager, count: count)
         case .bigSeas: BigSeasPage(d: d, size: size, pager: pager, count: count)
         case .bigWind: BigWindPage(d: d, pager: pager, count: count)
+        // Warnings on the graph page only when it's page 1 (else they have page 1 to themselves).
+        case .graph: BeachGraphPage(d: d, size: size, pager: pager, count: count, warnings: pages.first == .graph)
+        case .tideTimes: TideTimesPage(d: d, pager: pager, count: count)
         }
     }
 }
@@ -454,10 +676,31 @@ struct MediumExtrasPage: View {
         let w = d.waves, m = d.wind
         VStack(alignment: .leading, spacing: 3) {
             Text(d.stationName).font(.subheadline.weight(.semibold)).foregroundStyle(Contrast.secondary).lineLimit(1)
-            // Above 100% text, page 1 is the text layout with the next two tide times, so the later two are
-            // here. At 100% page 1 is the graph layout, which already lists all four (user, session 10).
+            // Above 100% text page 1 has the tide times, so the waves and wind are here (user, session 12). At
+            // 100% page 1 is the graph layout, which already lists all four (session 10) and the buoy readings.
             if typeSize > .large {
-                ForEach(Array(d.nextEvents.dropFirst(2).prefix(2).enumerated()), id: \.offset) { _, e in EventRow(e: e, now: d.date) }
+                VStack(alignment: .leading, spacing: 1) {
+                    BuoySourceLabel(station: d.waveStation, time: d.waveTime, now: d.date)
+                    Group {
+                        HStack(spacing: 8) {
+                            Stat(label: "WVHT", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true)
+                            Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true)
+                        }
+                        HStack(spacing: 8) {
+                            Text("Ratio \(d.ratioText)")
+                                .font(.caption.weight(d.seaState.isRough ? .bold : .medium))
+                                .foregroundStyle(d.seaState.isRough ? .red : .secondary)
+                            Stat(label: "APD", value: Fmt.num(w?.averagePeriod?.value, 1), unit: "s")
+                        }
+                    }
+                    .opacity(d.wavesStale ? 0.45 : 1)
+                    HStack(spacing: 8) {
+                        Stat(label: "GST", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true)
+                        Stat(label: "WSPD", value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt \(Fmt.compass(m?.windDirection?.value))")
+                    }
+                    .opacity(d.windStale ? 0.45 : 1)
+                }
+                .lineLimit(1)
             }
             Spacer(minLength: 0)
             PagedRow(pager: pager, count: count) {

@@ -50,11 +50,22 @@ public struct SmallTideView: View {
     }
 
     /// Page 1 when paging: the first two warnings (wrapping, never cut off); the sea lines move to the last page.
-    private func pagedMain(_ k: Int, count: Int) -> some View {
+    /// Above 100% text, page 1 puts the tide first: as many of the four tide times as fit (user, session 12).
+    @ViewBuilder private func pagedMain(_ k: Int, count: Int) -> some View {
+        if typeSize > .large {
+            FirstFitting {
+                ForEach([4, 3, 2, 1], id: \.self) { n in pagedMain(k, count: count, events: n) }
+            }
+        } else {
+            pagedMain(k, count: count, events: 2)
+        }
+    }
+
+    private func pagedMain(_ k: Int, count: Int, events n: Int) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            top
+            top(events: n)
             if k > 0 {
-                PagedWarnings(d: d, range: 0..<min(k, d.warnings.count), pager: pager, count: count, short: true)
+                PagedWarnings(d: d, range: 0..<min(k, d.warnings.count), pager: pager, count: count, short: true, rest: typeSize > .large)
             } else {
                 // No warnings: the wave line sits beside the page number.
                 PagedRow(pager: pager, count: count) {
@@ -66,7 +77,7 @@ public struct SmallTideView: View {
         .monospacedDigit()
     }
 
-    private var top: some View {
+    private func top(events n: Int) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 4) {
                 Text(d.stationName).font(.caption.weight(.semibold)).lineLimit(1)
@@ -84,15 +95,10 @@ public struct SmallTideView: View {
                     Spacer(minLength: 0)
                 }
             }
-            nextTwo
+            eventColumns(Array(d.nextEvents.prefix(n)), font: .caption2)
             Spacer(minLength: 0)
         }
         .lineLimit(1)
-    }
-
-    /// Paged page 1: the next two events; the later two are on the last page.
-    private var nextTwo: some View {
-        eventColumns(Array(d.nextEvents.prefix(2)), font: .caption2)
     }
 
     /// The one-page layout: header, then four tide times in a column on the left and waves and wind on
@@ -259,7 +265,7 @@ public struct MediumTideView: View {
                     if typeSize <= .large { chartLayout(warningLines: 1) } else { layout(compact: false, warningLines: 1) }
                 } fallback: {
                     BeachPageView(d: d, size: .medium, pages: [.main(d.warnings.count), .extras], pager: pager) { k in
-                        layout(compact: true, warningLines: max(k, 1), pages: 2)
+                        if typeSize > .large { tideFirst(warningLines: max(k, 1), pages: 2) } else { layout(compact: true, warningLines: max(k, 1), pages: 2) }
                     }
                 }
                 .chartHost { TideChart(d: d, compact: true) }
@@ -271,7 +277,7 @@ public struct MediumTideView: View {
                         FitOrShrink(shrink: true) { chartLayout(warningLines: k, pages: pages.count) } fallback: { layout(compact: true, warningLines: k, pages: pages.count) }
                             .chartHost { TideChart(d: d, compact: true) }
                     } else {
-                        layout(compact: true, warningLines: k, pages: pages.count)
+                        tideFirst(warningLines: k, pages: pages.count)
                     }
                 }
             }
@@ -324,7 +330,7 @@ public struct MediumTideView: View {
             }
             .frame(maxHeight: .infinity)
             if pages > 1 {
-                PagedWarnings(d: d, range: 0..<min(warningLines, d.warnings.count), pager: pager, count: pages, shortTitles: true)
+                PagedWarnings(d: d, range: 0..<min(warningLines, d.warnings.count), pager: pager, count: pages, shortTitles: true, rest: typeSize > .large)
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     BottomSlot(d: d, maxWarningLines: warningLines)
@@ -334,6 +340,29 @@ public struct MediumTideView: View {
                         Stat(label: "Sea", value: Fmt.num(d.waves?.waterTempF?.value ?? d.wind?.waterTempF?.value), unit: "°")
                     }
                     .fixedSize()
+                }
+            }
+        }
+    }
+
+    /// Above 100% text, page 1: the tide now and as many of the four tide times as fit, then the warning
+    /// and "+N more"; waves and wind are on page 2 (user, session 12).
+    private func tideFirst(warningLines: Int, pages: Int) -> some View {
+        FirstFitting {
+            ForEach([4, 3, 2, 1], id: \.self) { n in
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(d.stationName).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        ViewThatFits(in: .horizontal) {
+                            TrendLabel(d: d, font: .subheadline, showWord: true).fixedSize()
+                            TrendLabel(d: d, font: .subheadline, showWord: false).fixedSize()
+                        }
+                        .layoutPriority(1)
+                        Spacer(minLength: 0)
+                    }
+                    ForEach(Array(d.nextEvents.prefix(n).enumerated()), id: \.offset) { _, e in EventRow(e: e, now: d.date) }
+                    Spacer(minLength: 0)
+                    PagedWarnings(d: d, range: 0..<min(warningLines, d.warnings.count), pager: pager, count: pages, shortTitles: true, rest: true)
                 }
             }
         }
@@ -391,7 +420,7 @@ public struct MediumTideView: View {
             }
             Spacer(minLength: 0)
             if pages > 1 {
-                PagedWarnings(d: d, range: 0..<min(warningLines, d.warnings.count), pager: pager, count: pages, shortTitles: true)
+                PagedWarnings(d: d, range: 0..<min(warningLines, d.warnings.count), pager: pager, count: pages, shortTitles: true, rest: typeSize > .large)
             } else {
                 BottomSlot(d: d, maxWarningLines: warningLines)
             }
@@ -422,14 +451,16 @@ public struct LargeTideView: View {
                     FirstFitting {
                         content(d.warnings.count, pages: 1)
                         BeachPageView(d: d, size: .large, pages: [.main(d.warnings.count), .buoys], pager: pager) { k in
-                            content(k, pages: 2, buoys: false)
+                            fitted(k, pages: 2)
                         }
                     }
                 } else {
                     BeachPageView(d: d, size: .large, pages: [.main(d.warnings.count), .buoys], pager: pager) { k in
-                        content(k, pages: 2, buoys: false)
+                        fitted(k, pages: 2)
                     }
                 }
+            } else if pages.contains(.buoys) {
+                BeachPageView(d: d, size: .large, pages: pages, pager: pager) { k in fitted(k, pages: pages.count) }
             } else {
                 BeachPageView(d: d, size: .large, pages: pages, pager: pager) { k in content(k, pages: pages.count) }
             }
@@ -438,7 +469,17 @@ public struct LargeTideView: View {
             .spoken(Speech().summary(d, length: .brief), chart: TideChartDescriptor(d: d))
     }
 
-    private func content(_ k: Int, pages: Int, buoys: Bool = true) -> some View {
+    /// Page 1 above 100%: the graph and as many warnings as fit beside it, with "+N more" for the rest
+    /// (user's rule, session 12). A crushed graph counts as not fitting.
+    private func fitted(_ k: Int, pages: Int) -> some View {
+        FirstFitting {
+            ForEach(Array(stride(from: max(min(k, d.warnings.count), 1), through: 1, by: -1)), id: \.self) { n in
+                content(n, pages: pages, buoys: false, rest: true)
+            }
+        }
+    }
+
+    private func content(_ k: Int, pages: Int, buoys: Bool = true, rest: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
                 Text(d.stationName).font(.headline).lineLimit(1)
@@ -448,9 +489,10 @@ public struct LargeTideView: View {
                 Spacer(minLength: 0)
             }
 
-            // A minimum height: a page that would crush the chart counts as not fitting.
+            // A minimum height: a page that would crush the chart counts as not fitting. Above 100% the graph
+            // keeps more of its height and fewer warnings are listed, the rest as "+N more" (session 12).
             TideChart(d: d)
-                .frame(minHeight: 60, maxHeight: .infinity)
+                .frame(minHeight: rest ? 110 : 60, maxHeight: .infinity)
 
             // Four tide times across, or two to a row on one line each ("L 17:22 2.8 ft").
             ViewThatFits(in: .horizontal) {
@@ -465,7 +507,7 @@ public struct LargeTideView: View {
                 Divider()
             }
             if pages > 1 {
-                PagedWarnings(d: d, range: 0..<min(k, d.warnings.count), pager: pager, count: pages)
+                PagedWarnings(d: d, range: 0..<min(k, d.warnings.count), pager: pager, count: pages, rest: rest)
             } else {
                 BottomSlot(d: d, maxWarningLines: 3)
             }
@@ -490,8 +532,10 @@ public struct ExtraLargeTideView: View {
             if pages.count == 1 && !pager.isDisabled && typeSize > .xLarge {
                 // 120–135% text: tide and warnings on page 1, buoy readings on page 2.
                 BeachPageView(d: d, size: .extraLarge, pages: [.main(d.warnings.count), .buoys], pager: pager) { k in
-                    content(k, pages: 2, buoys: false)
+                    fitted(k, pages: 2)
                 }
+            } else if pages.contains(.buoys) {
+                BeachPageView(d: d, size: .extraLarge, pages: pages, pager: pager) { k in fitted(k, pages: pages.count) }
             } else {
                 BeachPageView(d: d, size: .extraLarge, pages: pages, pager: pager) { k in content(k, pages: pages.count) }
             }
@@ -500,7 +544,16 @@ public struct ExtraLargeTideView: View {
             .spoken(Speech().summary(d, length: .brief), chart: TideChartDescriptor(d: d))
     }
 
-    private func content(_ k: Int, pages: Int, buoys: Bool = true) -> some View {
+    /// Page 1 above 110%: the graph and as many warnings as fit beside it, with "+N more" (session 12).
+    private func fitted(_ k: Int, pages: Int) -> some View {
+        FirstFitting {
+            ForEach(Array(stride(from: max(min(k, d.warnings.count), 1), through: 1, by: -1)), id: \.self) { n in
+                content(n, pages: pages, buoys: false, rest: true)
+            }
+        }
+    }
+
+    private func content(_ k: Int, pages: Int, buoys: Bool = true, rest: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
@@ -538,7 +591,7 @@ public struct ExtraLargeTideView: View {
                         Divider()
                     }
                     Spacer(minLength: 0)
-                    PagedWarnings(d: d, range: 0..<min(k, d.warnings.count), pager: pager, count: pages)
+                    PagedWarnings(d: d, range: 0..<min(k, d.warnings.count), pager: pager, count: pages, rest: rest)
                 }
                 .frame(maxWidth: .infinity)
             } else {

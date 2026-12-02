@@ -129,6 +129,7 @@ extension DiagnosticLog {
     /// Called from Debug builds only.
     public static func mirrorForDevelopment() {
         let fm = FileManager.default
+        removeOldDebugLog()
         guard let dest = mirrorDirectory else { return }
         try? fm.removeItem(at: dest)
         try? fm.createDirectory(at: dest, withIntermediateDirectories: true)
@@ -143,8 +144,16 @@ extension DiagnosticLog {
 
     /// Release builds: deletes a copy left by an earlier Debug build.
     public static func removeDevelopmentMirror() {
+        removeOldDebugLog()
         guard let dest = mirrorDirectory else { return }
         try? FileManager.default.removeItem(at: dest)
+    }
+
+    /// Session 10's temporary widget-debugging log (Documents/diag.log), which named locations; found still on
+    /// the developer's iPhone in session 12.
+    private static func removeOldDebugLog() {
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        try? FileManager.default.removeItem(at: docs.appendingPathComponent("diag.log"))
     }
 
     private static var mirrorDirectory: URL? {

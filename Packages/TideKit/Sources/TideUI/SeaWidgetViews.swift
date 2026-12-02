@@ -1438,7 +1438,7 @@ struct SeaPageView<Normal: View>: View {
             }
         case .bigBoat: BigBoatPage(d: d, boat: boat, pager: pager, count: count)
         case .graphs: LargeSeaGraphsPage(d: d, pager: pager, count: count)
-        case .details, .readings: LargeSeaDetailsPage(d: d, boat: boat, pager: pager, count: count)
+        case .details, .readings, .moreAlerts: LargeSeaDetailsPage(d: d, boat: boat, pager: pager, count: count)
         }
     }
 }
@@ -1784,7 +1784,20 @@ public struct LargeTopicSeaView: View {
     }
 
     public var body: some View {
-        SeaPageView(d: d, size: .large, pages: pager.isDisabled ? [.normal] : WidgetPlan.sea(graph: graph, size: .large, type: typeSize), boat: boat, pager: pager) {
+        let pages = pager.isDisabled ? [SeaPage.normal] : WidgetPlan.sea(graph: graph, size: .large, type: typeSize, alerts: { d.topicAlerts($0).count })
+        Group {
+            if pages.first == .graphs {
+                LargeTopicPages(d: d, graph: graph, boat: boat, pager: pager, pages: pages)
+            } else {
+                normal(pages)
+            }
+        }
+        .dynamicTypeSize(...WidgetSize.large.textCeiling)
+        .spoken(Speech().graph(graph, d, boat: boat), chart: SeaChartDescriptor(d: d, graph: graph, boat: boat))
+    }
+
+    private func normal(_ pages: [SeaPage]) -> some View {
+        SeaPageView(d: d, size: .large, pages: pages, boat: boat, pager: pager) {
             // Weather shows "Feels" once (user's order, session 8): in the top line if it fits, else beside
             // "Dew", else in place of "Dew".
             FitOrShrink(shrink: typeSize <= .large) {
@@ -1802,8 +1815,6 @@ public struct LargeTopicSeaView: View {
                 if graph == .waves { WavesWithLanes(d: d) } else { SeaChart(d: d, graph: graph, axes: true) }
             }
         }
-        .dynamicTypeSize(...WidgetSize.large.textCeiling)
-        .spoken(Speech().graph(graph, d, boat: boat), chart: SeaChartDescriptor(d: d, graph: graph, boat: boat))
     }
 
     enum FeelsPlace { case top, withDew, noDew }
@@ -1840,12 +1851,157 @@ public struct LargeTopicSeaView: View {
     }
 }
 
+/// The large Sea Waves/Wind/Weather at 120% and 135% text (session 12): page 1 the graph with its two main
+/// values; page 2 the status word and every alert (up to four), then the values and the boat or gust check
+/// where they fit; page 3 the remaining alerts, if any.
+struct LargeTopicPages: View {
+    static let alertsOnPage = 4
+    let d: Display
+    let graph: SeaGraph
+    let boat: Boat?
+    let pager: WidgetPager
+    let pages: [SeaPage]
+
+    var body: some View {
+        switch pages[pager.page % pages.count] {
+        case .graphs: graphPage
+        case .moreAlerts: alertsPage(Array(d.topicAlerts(graph).dropFirst(Self.alertsOnPage)), extras: false)
+        case .readings: readingsPage
+        default: alertsPage(Array(d.topicAlerts(graph).prefix(Self.alertsOnPage)), extras: !pages.contains(.readings))
+        }
+    }
+
+    /// The check and the values on a page of their own (135% with three or more alerts).
+    private var readingsPage: some View {
+        FirstFitting {
+            readings(stats: true, check: .wrapped)
+            readings(stats: false, check: .wrapped)
+            readings(stats: false, check: .compact)
+        }
+    }
+
+    private func readings(stats: Bool, check c: Check) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            check(wraps: c == .wrapped)
+            if stats { Divider(); LargeTopicStats(d: d, graph: graph, feels: graph == .weather, dew: true, wraps: true, oneColumn: true) }
+            Spacer(minLength: 0)
+            HStack { Spacer(minLength: 0); pageNumber }
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+
+    private var pageNumber: some View { pager.button(pager.page % pages.count, pages.count) }
+
+    private var graphPage: some View {
+        let m = d.wind, w = d.waves
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(d.stationName).font(.headline).lineLimit(1)
+                Spacer(minLength: 0)
+                if graph == .waves { RoughBadge(sea: d.seaState, compact: true) }
+                pageNumber
+            }
+            HStack(spacing: 6) {
+                Text(graph.title.uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(Contrast.secondary)
+                switch graph {
+                case .waves:
+                    Stat(label: "WVHT", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true, color: SeaColor.wvht)
+                    Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true, color: SeaColor.dpd)
+                case .wind:
+                    Stat(label: Fmt.compass(m?.windDirection?.value).isEmpty ? "WSPD" : Fmt.compass(m?.windDirection?.value),
+                         value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt", emphasize: true, color: SeaColor.wspd)
+                    Stat(label: "GST", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true, color: SeaColor.gst)
+                case .weather:
+                    Stat(label: "Air", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°", emphasize: true, color: SeaColor.atmp)
+                    Stat(label: "Sea", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°", emphasize: true, color: SeaColor.wtmp)
+                }
+                Spacer(minLength: 0)
+            }
+            .opacity(graph == .waves && d.wavesStale || graph == .wind && d.windStale ? 0.45 : 1)
+            Group {
+                if graph == .waves { WavesWithLanes(d: d) } else { SeaChart(d: d, graph: graph, axes: true) }
+            }
+            // Axis numbers stay readable without colliding: they grow less than the rest.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .frame(maxHeight: .infinity)
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+
+    /// "Waves CAUTION", then one alert per line (wrapping, never cut off).
+    private func alertList(_ alerts: [TopicAlert]) -> some View {
+        let line = TopicLine(d: d, graph: graph, boat: boat)
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 5) {
+                Text(graph.title).fontWeight(.heavy).foregroundStyle(Contrast.secondary)
+                if let w = line.word { Text(w.text).fontWeight(.heavy).foregroundStyle(w.color).accentable() }
+                if alerts.isEmpty, let detail = line.detail { Text(detail).foregroundStyle(Contrast.secondary).lineLimit(2) }
+            }
+            ForEach(alerts, id: \.self) { a in
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    SeverityBadge(a.severity, red: a.red)
+                    (Text(a.label).fontWeight(.semibold)
+                     + Text(a.start.map { s in " " + (Calendar.current.isDate(s, inSameDayAs: d.date) ? Fmt.time(s) : Fmt.weekday(s)) } ?? "").foregroundStyle(Contrast.secondary))
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .font(.subheadline)
+    }
+
+    @ViewBuilder private func check(wraps: Bool) -> some View {
+        switch graph {
+        case .waves: BoatBlock(d: d, boat: boat, detailed: false, wraps: wraps)
+        case .wind: GustBlock(d: d, boat: boat, wraps: wraps)
+        case .weather:
+            if let sea = d.seaTempF, let risk = SeaTempRisk(seaF: sea.value) {
+                (Text("Sea \(Fmt.num(sea.value))°F ").fontWeight(.bold).foregroundStyle(SeaColor.wtmp) + Text(risk.spoken).foregroundStyle(Contrast.secondary))
+                    .font(.caption2).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private enum Check { case none, compact, wrapped }
+
+    private func page(_ alerts: [TopicAlert], stats: Bool, check c: Check) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            alertList(alerts)
+            if stats { LargeTopicStats(d: d, graph: graph, feels: graph == .weather, dew: true, wraps: true) }
+            if c != .none { Divider(); check(wraps: c == .wrapped) }
+            Spacer(minLength: 0)
+            HStack { Spacer(minLength: 0); pageNumber }
+        }
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+
+    /// The alerts always stay. When it doesn't all fit, the values go first; then the boat or gust check
+    /// stops wrapping (shrinking a little instead); then it goes too.
+    private func alertsPage(_ alerts: [TopicAlert], extras: Bool) -> some View {
+        FirstFitting {
+            if extras {
+                page(alerts, stats: true, check: .wrapped)
+                page(alerts, stats: false, check: .wrapped)
+                page(alerts, stats: false, check: .compact)
+            }
+            page(alerts, stats: false, check: .none)
+        }
+    }
+}
+
 /// The large topic widgets' values, two to a row.
 struct LargeTopicStats: View {
     let d: Display
     let graph: SeaGraph
     var feels = false
     var dew = true
+    /// Values wrap onto a second line instead of shrinking or being cut off (larger-text pages, session 12).
+    var wraps = false
+    /// One value per line (the larger-text page that has them to itself).
+    var oneColumn = false
 
     private var items: [(String, String, Color?)] {
         let w = d.waves, m = d.wind
@@ -1884,6 +2040,16 @@ struct LargeTopicStats: View {
 
     var body: some View {
         let all = items
+        if oneColumn {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(all.indices, id: \.self) { cell(all[$0]) }
+            }
+        } else {
+            grid(all)
+        }
+    }
+
+    private func grid(_ all: [(String, String, Color?)]) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 2) {
             ForEach(Array(stride(from: 0, to: all.count, by: 2)), id: \.self) { i in
                 GridRow {
@@ -1900,8 +2066,9 @@ struct LargeTopicStats: View {
             Text(item.0).font(.caption2.weight(item.2 == nil ? .regular : .semibold)).foregroundStyle(item.2 ?? Contrast.secondary)
             Text(item.1).font(.caption.weight(.semibold))
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
+        .lineLimit(wraps ? nil : 1)
+        .minimumScaleFactor(wraps ? 1 : 0.75)
+        .fixedSize(horizontal: false, vertical: wraps)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -1911,6 +2078,8 @@ struct LargeTopicStats: View {
 struct GustBlock: View {
     let d: Display
     let boat: Boat?
+    /// The gust levels on a line of their own, wrapping (larger-text pages, session 12).
+    var wraps = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -1918,13 +2087,21 @@ struct GustBlock: View {
                 Image(systemName: "sailboat.fill")
                 if let boat {
                     Text(boat.title).fontWeight(.semibold)
+                }
+                if let boat, !wraps {
                     Text(GustLevel.limits(lengthFeet: boat.lengthFeet).map { "\($0.0.label) \(Fmt.num($0.1))" }.joined(separator: " · ") + " kt")
                         .foregroundStyle(Contrast.secondary)
-                } else {
+                }
+                if boat == nil {
                     Text("No boat set. Choose one in the app.").foregroundStyle(Contrast.secondary)
                 }
             }
             .font(.caption)
+            if let boat, wraps {
+                Text(GustLevel.limits(lengthFeet: boat.lengthFeet).map { "\($0.0.label) \(Fmt.num($0.1))" }.joined(separator: " · ") + " kt")
+                    .font(.caption).foregroundStyle(Contrast.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
             if let g = d.peakGust {
                 HStack(spacing: 3) {
                     Text("Forecast peak gust \(Fmt.num(g.value)) kt")
@@ -1935,7 +2112,7 @@ struct GustBlock: View {
                 .font(.caption2)
             }
         }
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
+        .lineLimit(wraps ? 2 : 1)
+        .minimumScaleFactor(wraps ? 1 : 0.75)
     }
 }
