@@ -212,9 +212,10 @@ private enum Scene {
             Yaquina Bay bar restricted, all recreational. Wave height 6.2 feet, dominant period 9 seconds. \
             Past 24 hours: rose from 4.6 to 6.2 feet. Forecast: up to 11.2 feet tomorrow at 12:00 AM. \
             Dominant wave period divided by wave height ratio, 1.44, rough. \
-            Sneaker-wave run-up index, experimental, from the whole sea: 22. \
             For your 30 ft cruiser: caution, largest waves about 11.6 feet.
             """)
+        // The Sea widgets no longer show the run-up index (session 12), so the Waves and Sea reports don't say it.
+        #expect(!sp.seaWidget(d, boat: boat).contains("run-up"))
         // The small Waves widget shows neither the ratio nor the run-up index, so it doesn't say them.
         #expect(!sp.graph(.waves, d, boat: boat, small: true).contains("ratio"))
         #expect(sp.graph(.wind, d, boat: boat) == """

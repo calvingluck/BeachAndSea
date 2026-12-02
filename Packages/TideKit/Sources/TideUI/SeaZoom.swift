@@ -103,9 +103,7 @@ struct SeaZoomedView: View {
         case .waves:
             var out = [AnyView(Stat(label: "HT", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true, color: SeaColor.wvht)),
                        AnyView(Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true, color: SeaColor.dpd))]
-            if let r = d.runUp, let last = r.latest {
-                out.append(AnyView(Stat(label: "RU", value: Fmt.num(last.value) + (r.isRising ? "↑" : ""), emphasize: true, color: SeaColor.runUp)))
-            }
+            if d.seaState.ratio != nil { out.append(AnyView(RatioStat(d: d))) }
             return out
         case .wind:
             return [AnyView(Stat(label: Fmt.compass(m?.windDirection?.value).isEmpty ? "WSPD" : Fmt.compass(m?.windDirection?.value),

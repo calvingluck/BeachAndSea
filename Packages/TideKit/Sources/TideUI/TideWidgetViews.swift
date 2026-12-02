@@ -527,7 +527,7 @@ public struct ExtraLargeTideView: View {
             if pages > 1 {
                 VStack(alignment: .leading, spacing: 5) {
                     if buoys {
-                        BuoyPanel(d: d)
+                        BuoyPanel(d: d, spelled: true)
                         Divider()
                     }
                     Spacer(minLength: 0)
@@ -539,7 +539,7 @@ public struct ExtraLargeTideView: View {
                 ViewThatFits(in: .vertical) {
                     ForEach([6, 5, 4, 3, 2, 1], id: \.self) { n in
                         VStack(alignment: .leading, spacing: 5) {
-                            BuoyPanel(d: d)
+                            BuoyPanel(d: d, spelled: true)
                             Divider()
                             BottomSlot(d: d, maxWarningLines: n)
                             Spacer(minLength: 0)
@@ -646,10 +646,72 @@ struct BuoyPanelTwoColumn: View {
 
 struct BuoyPanel: View {
     let d: Display
+    /// Extra-large widgets and TV cards: NDBC's full names, two to a row (session 12).
+    var spelled = false
 
     var body: some View {
+        if spelled { spelledOut } else { short }
+    }
+
+    /// "Wave Height 6.2 ft", "Dominant Wave Period 9 s"…: the names the app's Buoy readings use (`BuoyFields`).
+    private var spelledOut: some View {
         let w = d.waves, m = d.wind
-        VStack(alignment: .leading, spacing: 2) {
+        let p = m?.pressureHPa ?? w?.pressureHPa, t = m?.pressureTendency ?? w?.pressureTendency
+        let dir: (Double?) -> String = { Fmt.compass($0).isEmpty ? "—" : Fmt.compass($0) }
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                BuoySourceLabel(station: d.waveStation, time: nil, now: d.date)
+                if let ws = d.windStation, ws.id != d.waveStation?.id {
+                    BuoySourceLabel(station: ws, time: nil, now: d.date)
+                }
+                Spacer(minLength: 0)
+                Stat(label: "Ratio", value: d.ratioText, valueColor: d.seaState.isRough ? .red : nil)
+            }
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 1) {
+                GridRow {
+                    Stat(label: "Wave Height", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true)
+                    Stat(label: "Dominant Wave Period", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true)
+                }
+                .opacity(d.wavesStale ? 0.45 : 1)
+                GridRow {
+                    Stat(label: "Average Wave Period", value: Fmt.num(w?.averagePeriod?.value, 1), unit: "s")
+                    Stat(label: "Mean Wave Direction", value: dir(w?.meanWaveDirection?.value))
+                }
+                .opacity(d.wavesStale ? 0.45 : 1)
+                if w?.swellHeightFeet != nil || w?.windWaveHeightFeet != nil {
+                    GridRow {
+                        Stat(label: "Swell", value: "\(Fmt.num(w?.swellHeightFeet?.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s", unit: w?.swellDirection ?? "")
+                        Stat(label: "Wind Waves", value: "\(Fmt.num(w?.windWaveHeightFeet?.value, 1))ft \(Fmt.num(w?.windWavePeriod?.value))s", unit: w?.windWaveDirection ?? "")
+                    }
+                    .opacity(d.wavesStale ? 0.45 : 1)
+                }
+                GridRow {
+                    Stat(label: "Wind Gust", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true)
+                    Stat(label: "Wind Speed", value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt")
+                }
+                .opacity(d.windStale ? 0.45 : 1)
+                GridRow {
+                    Stat(label: "Wind Direction", value: dir(m?.windDirection?.value))
+                    Stat(label: "Visibility", value: Fmt.num(m?.visibilityNM?.value, 1), unit: m?.visibilityNM == nil ? "" : "nmi")
+                }
+                .opacity(d.windStale ? 0.45 : 1)
+                GridRow {
+                    Stat(label: "Air Temperature", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F")
+                    Stat(label: "Sea Temperature", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°F")
+                }
+                // The widest pair, outside the columns so it only needs the whole width.
+                HStack(spacing: 10) {
+                    Stat(label: "Sea Level Pressure", value: Fmt.num(p?.value), unit: "hPa" + (t.map { " " + ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? ""))
+                    Stat(label: "Dew Point", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F")
+                }
+                .gridCellColumns(2)
+            }
+        }
+    }
+
+    private var short: some View {
+        let w = d.waves, m = d.wind
+        return VStack(alignment: .leading, spacing: 2) {
             HStack {
                 // Buoy IDs and the ratio only (session 8: no age or steepness, so the row fits).
                 BuoySourceLabel(station: d.waveStation, time: nil, now: d.date)

@@ -39,6 +39,7 @@ public struct SmallSeaView: View {
                 SeaZoomedView(d: d, graph: graph, size: .small, boat: boat, pager: pager)
             } else {
                 FitOrShrink(shrink: true) { content } fallback: { content }
+                    // No ratio lane on the small widgets: too crowded (user, session 12).
                     .chartHost { SeaChart(d: d, graph: graph, axes: true, inset: true) }
             }
         }
@@ -88,8 +89,8 @@ public struct SmallSeaView: View {
     }
 }
 
-/// The small Sea widgets' value line: Waves "HT 5.2 ft DPD 12 s RU 28 exp." ("exp." goes first if it
-/// doesn't fit), Wind as before, Weather "Air 50 °F Sea 57 °F Feels 54 °F" (user's layout, sessions 7–8).
+/// The small Sea widgets' value line: Waves "HT 5.2 ft DPD 12 s r1.44" ("DPD" becomes "P", then the
+/// units go, if it doesn't fit), Wind as before, Weather "Air 50 °F Sea 57 °F Feels 54 °F" (user's layout, sessions 7–8).
 struct SmallHeadline: View {
     let d: Display
     let graph: SeaGraph
@@ -98,15 +99,13 @@ struct SmallHeadline: View {
     var body: some View {
         switch graph {
         case .waves:
-            // " exp." goes first, then "DPD" becomes "P", then "↑", then the units (user's choices, session 8). Each
-            // option is as wide as its widest possible values (HT 25 ft, DPD 25 s, RU 125↑; under 10 ft, RU stays under 80), so it doesn't
-            // switch as readings change.
+            // "DPD" becomes "P", then the units go (user's choices, session 8). Each option is as wide as its
+            // widest possible values (HT 25 ft, DPD 25 s, r8.88), so it doesn't switch as readings change.
+            // The ratio replaced the run-up index (session 12).
             ViewThatFits(in: .horizontal) {
-                wavesSized(exp: true, period: "DPD")
-                wavesSized(exp: false, period: "DPD")
-                wavesSized(exp: false, period: "P")
-                wavesSized(exp: false, period: "P", arrow: false)
-                wavesSized(exp: false, period: "P", arrow: false, units: false)
+                wavesSized(period: "DPD")
+                wavesSized(period: "P")
+                wavesSized(period: "P", units: false)
             }
             .opacity(d.wavesStale ? 0.45 : 1)
         case .wind:
@@ -128,25 +127,39 @@ struct SmallHeadline: View {
         }
     }
 
-    private func wavesSized(exp: Bool, period: String, arrow: Bool = true, units: Bool = true) -> some View {
+    private func wavesSized(period: String, units: Bool = true) -> some View {
         ZStack(alignment: .leading) {
-            waves(exp: exp, period: period, arrow: arrow, units: units, widest: true).hidden()
-            waves(exp: exp, period: period, arrow: arrow, units: units, widest: false)
+            waves(period: period, units: units, widest: true).hidden()
+            waves(period: period, units: units, widest: false)
         }
         .fixedSize()
     }
 
-    private func waves(exp: Bool, period: String, arrow: Bool, units: Bool, widest: Bool) -> some View {
+    private func waves(period: String, units: Bool, widest: Bool) -> some View {
         // Whole feet from 10 ft ("HT 25 ft"), tenths below (user's choice, session 8).
         let ht = d.seaState.waveHeightFeet ?? d.waves?.waveHeightFeet?.value
         return HStack(spacing: 5) {
             Stat(label: "HT", value: widest ? "25" : Fmt.num(ht, (ht ?? 0) >= 9.95 ? 0 : 1), unit: units ? "ft" : "", emphasize: true, color: SeaColor.wvht)
             Stat(label: period, value: widest ? "25" : Fmt.num(d.seaState.dominantPeriod), unit: units ? "s" : "", emphasize: true, color: SeaColor.dpd)
-            if let r = d.runUp, let last = r.latest {
-                Stat(label: "RU", value: (widest ? "125" : Fmt.num(last.value)) + (arrow && (widest || r.isRising) ? "↑" : ""), unit: exp ? "exp." : "", emphasize: true, color: SeaColor.runUp)
-            }
+            if widest || d.seaState.ratio != nil { RatioStat(d: d, label: "r", widest: widest) }
         }
         .fixedSize()
+    }
+}
+
+/// DPD ÷ WVHT in the Sea Waves widgets (session 12): "r1.44" or "Ratio 1.44", the label in the ratio
+/// lane's yellow, the value red when rough. Two decimals below 10, whole numbers from 10.
+struct RatioStat: View {
+    let d: Display
+    var label = "Ratio"
+    var widest = false
+
+    static func text(_ r: Double?) -> String { Fmt.num(r, (r ?? 0) >= 9.995 ? 0 : 2) }
+
+    var body: some View {
+        Stat(label: label, value: widest ? "8.88" : Self.text(d.seaState.ratio), emphasize: true, color: SeaColor.ratio,
+             valueColor: !widest && d.seaState.isRough ? .red : nil)
+            .opacity(d.wavesStale ? 0.45 : 1)
     }
 }
 
@@ -197,6 +210,7 @@ public struct MediumSeaView: View {
                 layout(values: 1, key: false, twoLines: false)
             }
         }
+        // No ratio lane on the medium widgets: too crowded (user, session 12).
         .chartHost { SeaChart(d: d, graph: graph, axes: true) }
     }
 
@@ -319,24 +333,26 @@ public struct ExtraLargeSeaView: View {
                 }
                 ForEach(SeaGraph.allCases, id: \.self) { g in
                     VStack(alignment: .leading, spacing: 1) {
-                        SeaHeadline(d: d, graph: g, compact: false)
+                        // Full names as a key; the values are in the panel on the right (user, session 12).
+                        SeaNameKey(graph: g)
                         if g == .waves {
-                            WavesWithLanes(d: d, tight: true).frame(maxHeight: .infinity).layoutPriority(1)
+                            SeaChart(d: d, graph: .waves, axes: true).frame(maxHeight: .infinity).layoutPriority(1)
                         } else {
                             SeaChart(d: d, graph: g, axes: true)
                                 .frame(maxHeight: .infinity)
                         }
                     }
                 }
-                SeaKey()
             }
             .frame(maxWidth: .infinity)
             Divider()
             VStack(alignment: .leading, spacing: 6) {
-                BuoyPanel(d: d)
+                BuoyPanel(d: d, spelled: true)
                 Divider()
                 BoatBlock(d: d, boat: boat, detailed: true)
                 Spacer(minLength: 0)
+                // The rest of the graph key, in the room under the boat (session 12).
+                SeaKey(short: true)
             }
             .frame(maxWidth: .infinity)
         }
@@ -349,7 +365,27 @@ public struct ExtraLargeSeaView: View {
 
 /// The line patterns used on the graphs, for the large sizes (where there's room to explain them).
 struct SeaKey: View {
+    /// The extra-large widget: the headings name the main lines, so this names the rest in full,
+    /// wrapping rather than shrinking (session 12).
+    var short = false
+
     var body: some View {
+        if short {
+            WrapLayout(spacing: 8, lineSpacing: 0) {
+                ForEach(["▬ measured", "┄ forecast", "⋯ Average Wave Period", "⋯ Wind Speed at 10 m, 20 m", "▼ Feels Like", "⋯ Sea Level Pressure"], id: \.self) {
+                    Text($0).lineLimit(1)
+                }
+            }
+            .font(.caption2)
+            .foregroundStyle(Contrast.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityHidden(true)
+        } else {
+            long
+        }
+    }
+
+    private var long: some View {
         Text("▬ measured  ┄ forecast  ○ DPD, air  ▲ gust  ⋯ APD, 10/20 m, pressure")
             .font(.caption2)
             .foregroundStyle(Contrast.secondary)
@@ -376,6 +412,82 @@ struct SeaSourceLabel: View {
 }
 
 /// The current values in one line above a graph.
+/// The extra-large widget's graph heading: the two main lines' full names in their colors, with their
+/// markers, and no values (they're in the buoy panel beside it): "WAVES ▬ Wave Height ○ Dominant Wave Period".
+/// The dotted lines are named in the key at the bottom (`SeaKey(short:)`). Session 12.
+struct SeaNameKey: View {
+    let graph: SeaGraph
+
+    private var names: [(String, String, Color)] {
+        switch graph {
+        case .waves: [("▬", "Wave Height", SeaColor.wvht), ("○", "Dominant Wave Period", SeaColor.dpd)]
+        case .wind: [("▬", "Wind Speed", SeaColor.wspd), ("▲", "Wind Gust", SeaColor.gst)]
+        case .weather: [("▬", "Sea Temperature", SeaColor.wtmp), ("○", "Air Temperature", SeaColor.atmp)]
+        }
+    }
+
+    private func row(title: Bool) -> some View {
+        HStack(spacing: 8) {
+            if title { Text(graph.title.uppercased()).font(.caption2.weight(.heavy)).foregroundStyle(Contrast.secondary) }
+            ForEach(names, id: \.1) { n in
+                Text("\(n.0) \(n.1)").font(.caption2.weight(.semibold)).foregroundStyle(n.2)
+            }
+        }
+        .fixedSize()
+    }
+
+    var body: some View {
+        // The graph's name goes first if the line doesn't fit; the names never shrink or get cut.
+        ViewThatFits(in: .horizontal) {
+            row(title: true)
+            row(title: false)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Lays its children out left to right, starting a new line when the next one doesn't fit.
+struct WrapLayout: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> [[(Int, CGSize)]] {
+        var rows: [[(Int, CGSize)]] = [[]]
+        var x: CGFloat = 0
+        for i in subviews.indices {
+            let size = subviews[i].sizeThatFits(.unspecified)
+            if !rows[rows.count - 1].isEmpty, x + spacing + size.width > width {
+                rows.append([])
+                x = 0
+            }
+            x += (rows[rows.count - 1].isEmpty ? 0 : spacing) + size.width
+            rows[rows.count - 1].append((i, size))
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let r = rows(width, subviews)
+        let height = r.map { $0.map(\.1.height).max() ?? 0 }.reduce(0, +) + lineSpacing * CGFloat(max(r.count - 1, 0))
+        let used = r.map { row in row.map(\.1.width).reduce(0, +) + spacing * CGFloat(max(row.count - 1, 0)) }.max() ?? 0
+        return CGSize(width: proposal.width ?? used, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in rows(bounds.width, subviews) {
+            var x = bounds.minX
+            let h = row.map(\.1.height).max() ?? 0
+            for (i, size) in row {
+                subviews[i].place(at: CGPoint(x: x, y: y + h / 2), anchor: .leading, proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += h + lineSpacing
+        }
+    }
+}
+
 struct SeaHeadline: View {
     let d: Display
     let graph: SeaGraph
@@ -466,12 +578,11 @@ struct SeaStats: View {
                 Item(view: AnyView(Stat(label: "DPD", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true, color: SeaColor.dpd)), rank: 0),
             ]
             if let apd = w?.averagePeriod { out.append(Item(view: AnyView(Stat(label: "APD", value: Fmt.num(apd.value, 1), unit: "s", color: SeaColor.apd)), rank: 2)) }
-            // Session 7: the ratio and the run-up index (their lanes are on the large widget only).
+            // The ratio (session 7); the run-up index left the Sea widgets in session 12.
             if d.seaState.ratio != nil {
                 out.append(Item(view: AnyView(Text("Ratio \(d.ratioText)").font(.caption.weight(d.seaState.isRough ? .bold : .medium))
                     .foregroundStyle(d.seaState.isRough ? .red : .secondary).lineLimit(1).minimumScaleFactor(0.75)), rank: 1))
             }
-            if d.runUp?.latest != nil { out.append(Item(view: AnyView(RunUpLine(d: d)), rank: 1, wide: true)) }
             if w?.swellHeightFeet != nil {
                 out.append(Item(view: AnyView(Stat(label: "Swell", value: "\(Fmt.num(w?.swellHeightFeet?.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s", unit: w?.swellDirection ?? "")), rank: 3))
             }
@@ -544,7 +655,7 @@ struct SeaStats: View {
 }
 
 /// The medium Sea widgets' values, one to a line beside the graph (user's layout, session 7):
-/// Waves "WVHT / DPD / RU (exp.) / Sea", Wind "WSPD / GST / WDIR", Weather "Sea / Air / Feels / PRES / rain",
+/// Waves "WVHT / DPD / Ratio / Sea", Wind "WSPD / GST / WDIR", Weather "Sea / Air / Feels / PRES / rain",
 /// then "┄ forecast". When they don't all fit, the key goes first, then the least important values.
 struct MediumStats: View {
     let d: Display
@@ -565,10 +676,8 @@ struct MediumStats: View {
                 (AnyView(Stat(label: "WVHT", value: x ? "99.9" : Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true, color: SeaColor.wvht)), 0),
                 (AnyView(Stat(label: "DPD", value: x ? "99" : Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true, color: SeaColor.dpd)), 0),
             ]
-            if let r = d.runUp, let last = r.latest {
-                out.append((AnyView(Stat(label: "RU", value: x ? "99↑" : Fmt.num(last.value) + (r.isRising ? "↑" : ""), unit: "(exp.)", emphasize: true, color: SeaColor.runUp)
-                    .opacity(d.wavesStale ? 0.45 : 1)), 1))
-            }
+            // The ratio replaced the run-up index (session 12).
+            if x || d.seaState.ratio != nil { out.append((AnyView(RatioStat(d: d, widest: x)), 1)) }
             if sea != nil { out.append((AnyView(Stat(label: "Sea", value: x ? "100" : Fmt.num(sea?.value), unit: "°F", color: SeaColor.wtmp)), 2)) }
             return out
         case .wind:
@@ -819,7 +928,7 @@ struct BoatBlock: View {
                 if let peak = d.forecastPeak {
                     let f = BoatGuide(waveHeightFeet: peak.value)
                     HStack(spacing: 3) {
-                        Text("Forecast peak WVHT \(Fmt.num(peak.value, 1))ft \(Fmt.dayTime(peak.time, relativeTo: d.date))")
+                        Text("Forecast peak \(detailed ? "Wave Height" : "WVHT") \(Fmt.num(peak.value, 1))ft \(Fmt.dayTime(peak.time, relativeTo: d.date))")
                         if let boat {
                             let st = f.status(for: boat)
                             Text("→ \(st.label)").fontWeight(.bold).foregroundStyle(st.color)
@@ -866,6 +975,8 @@ struct SeaChart: View {
     /// Small widgets (session 8): the plot spans the full width, with its scale numbers drawn inside it;
     /// no pressure line (Weather) and no direction arrows (Wind).
     var inset = false
+    /// False when a lane below carries the time labels (Sea Waves, session 12).
+    var timeLabels = true
 
     private var from: Date { d.date - seaPast }
     private var to: Date { d.date + seaFuture }
@@ -1056,7 +1167,7 @@ struct SeaChart: View {
         .chartXAxis {
             AxisMarks(values: .stride(by: .hour, count: 12)) { _ in
                 AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
-                if axes { AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .narrow))) }
+                if axes && timeLabels { AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .narrow))) }
             }
         }
         .chartYAxis {
@@ -1304,7 +1415,9 @@ private struct LaneAxes: ViewModifier {
     let d: Display
     let ticks: [Double]
     let label: (Double) -> String
-    let color: Color
+    let color: (Double) -> Color
+    /// The lane at the bottom carries the graph's time labels.
+    var timeLabels = false
 
     func body(content: Content) -> some View {
         content
@@ -1313,13 +1426,14 @@ private struct LaneAxes: ViewModifier {
             .chartXAxis {
                 AxisMarks(values: .stride(by: .hour, count: 12)) { _ in
                     AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
+                    if timeLabels { AxisValueLabel(format: .dateTime.hour(.defaultDigits(amPM: .narrow))) }
                 }
             }
             .chartYAxis {
                 AxisMarks(position: .leading, values: ticks) { v in
                     AxisGridLine().foregroundStyle(.secondary.opacity(0.15))
                     AxisValueLabel {
-                        if let y = v.as(Double.self) { Text(label(y)).foregroundStyle(color).frame(width: 18, alignment: .trailing) }
+                        if let y = v.as(Double.self) { Text(label(y)).foregroundStyle(color(y)).frame(width: 18, alignment: .trailing) }
                     }
                 }
                 AxisMarks(position: .trailing, values: ticks) { _ in
@@ -1333,6 +1447,8 @@ private struct LaneAxes: ViewModifier {
 /// below 2 shaded red with a dashed line, labeled so it doesn't rely on color.
 struct RatioLane: View {
     let d: Display
+    /// 2 marks the rough zone; 1 was added when the lane took the run-up lane's room (session 12).
+    let ticks: [Double] = [1, 2]
     static let top = 4.0
 
     private var measured: [BuoyReading] {
@@ -1372,9 +1488,15 @@ struct RatioLane: View {
             RuleMark(x: .value("Now", d.date)).foregroundStyle(Color.gray.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 0.75))
         }
         .chartYScale(domain: 0...Self.top)
-        .modifier(LaneAxes(d: d, ticks: [2], label: { Fmt.num($0) }, color: .red))
+        .modifier(LaneAxes(d: d, ticks: ticks, label: { Fmt.num($0) }, color: { $0 == SeaState.minRatio ? .red : Contrast.secondary }, timeLabels: true))
         .overlay(alignment: .topLeading) {
-            Text("■ DPD÷WVHT \(d.ratioText) · rough below 2").font(.system(size: 9, weight: .semibold)).foregroundStyle(SeaColor.ratio)
+            // Colored as "r1.44" in the small and medium sizes: the label yellow, the value red when rough (session 12).
+                HStack(spacing: 0) {
+                    Text("■ DPD÷WVHT ").foregroundStyle(SeaColor.ratio)
+                    Text(RatioStat.text(d.seaState.ratio)).fontWeight(.bold).foregroundStyle(d.seaState.isRough ? Color.red : Color.primary)
+                    Text(" · rough below 2").foregroundStyle(Contrast.secondary)
+                }
+                .font(.system(size: 9, weight: .semibold)).monospacedDigit()
                 .padding(.leading, 24).lineLimit(1).minimumScaleFactor(0.7)
         }
         .opacity(d.wavesStale ? 0.45 : 1)
@@ -1382,54 +1504,15 @@ struct RatioLane: View {
     }
 }
 
-/// The run-up index from the buoy: solid to "now" with a ◆, nothing after (there's no forecast).
-struct RunUpLane: View {
-    let d: Display
-
-    var body: some View {
-        let run = d.runUp
-        let pts = (run?.points ?? []).filter { $0.time >= d.date - seaPast }
-        let fc = run?.forecast ?? []
-        let top = max(60, (((pts + fc).map(\.value).max() ?? 0) * 1.15 / 20).rounded(.up) * 20)
-        Chart {
-            ForEach(pts, id: \.time) { p in
-                LineMark(x: .value("Time", p.time), y: .value("Run-up", p.value), series: .value("Series", "measured"))
-                    .foregroundStyle(SeaColor.runUp).lineStyle(StrokeStyle(lineWidth: 1.4))
-            }
-            ForEach(fc, id: \.time) { p in
-                LineMark(x: .value("Time", p.time), y: .value("Run-up", p.value), series: .value("Series", "forecast"))
-                    .foregroundStyle(SeaColor.runUp).lineStyle(StrokeStyle(lineWidth: 1.3, dash: [3, 2]))
-            }
-            if let last = pts.last {
-                PointMark(x: .value("Time", last.time), y: .value("Run-up", last.value))
-                    .symbol { Image(systemName: "diamond.fill").font(.system(size: 7, weight: .bold)).foregroundStyle(SeaColor.runUp) }
-            }
-            RuleMark(x: .value("Now", d.date)).foregroundStyle(Color.gray.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 0.75))
-        }
-        .chartYScale(domain: 0...top)
-        .modifier(LaneAxes(d: d, ticks: [top / 2], label: { Fmt.num($0) }, color: SeaColor.runUp))
-        .overlay(alignment: .topLeading) {
-            Text("◆ Run-up \(run?.latest.map { Fmt.num($0.value) + (run?.isRising == true ? "↑ " : " ") } ?? "")\(run.map { $0.source == .swell ? "(swell, exp.)" : "(whole sea, exp.)" } ?? "(exp.)")")
-                .font(.system(size: 9, weight: .semibold)).foregroundStyle(SeaColor.runUp)
-                .lineLimit(1).minimumScaleFactor(0.7)
-                .padding(.leading, 24)
-        }
-        .opacity(d.wavesStale ? 0.45 : 1)
-        .accessibilityHidden(true)
-    }
-}
-
-/// The waves graph with its two lanes (large sizes). `tight`: the combined Sea widgets, which also
-/// fit the wind and weather graphs.
+/// The waves graph with the ratio lane, on the large Sea Waves widget only. The run-up lane was removed
+/// and the ratio lane took its room, with the time labels under it (session 12).
 struct WavesWithLanes: View {
     let d: Display
-    var tight = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            SeaChart(d: d, graph: .waves, axes: true).frame(minHeight: tight ? 46 : 70, maxHeight: .infinity)
-            RatioLane(d: d).frame(height: tight ? 20 : 26)
-            RunUpLane(d: d).frame(height: tight ? 22 : 28)
+            SeaChart(d: d, graph: .waves, axes: true, timeLabels: false).frame(minHeight: 56, maxHeight: .infinity)
+            RatioLane(d: d).frame(height: 68)
         }
     }
 }

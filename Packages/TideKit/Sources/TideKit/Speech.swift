@@ -688,7 +688,8 @@ public extension Speech {
     private func knots(_ v: Double) -> String { "\(number(v, maxFraction: 0)) knots" }
     private func degrees(_ v: Double) -> String { "\(number(v, maxFraction: 0)) degrees" }
 
-    /// `extras`: the ratio, its forecast and the run-up index (medium and larger widgets show them).
+    /// `extras`: the ratio and its forecast. The run-up index left the Sea widgets and the Waves and Sea
+    /// reports in session 12 (user's choice); the Beach widget and report keep it.
     func wavesGraph(_ d: StationSnapshot.Display, extras: Bool = false) -> [String] {
         var s: [String] = []
         let h = d.seaState.waveHeightFeet ?? d.waves?.waveHeightFeet?.value
@@ -707,8 +708,6 @@ public extension Speech {
         if extras {
             if d.seaState.ratio != nil { s.append(ratio(d.seaState)) }
             if let f = forecastRatio(d) { s.append(f) }
-            if let r = runUp(d) { s.append(r) }
-            if let f = runUpForecast(d) { s.append(f) }
         }
         return s
     }

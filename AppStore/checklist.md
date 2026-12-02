@@ -30,11 +30,10 @@ Listing text and review notes are in [metadata.md](metadata.md).
   on the devices.
 - [ ] **Widget memory, Beach widgets:** give the small and medium Beach widgets the same chart-slot fix as the
   Sea widgets (they still build their tide chart several times per draw).
-- [ ] **Sea Waves widgets: remove the run-up, use the space for the DPD ÷ WVHT graph** (user's request,
-  November 30, 2026). Today: small shows "RU 28↑ exp." in its value row; medium has "RU 26 (exp.)" in its
-  key; large (and XL Sea) has a ratio lane and a run-up lane under the waves graph. Show mockups for each
-  size first (small and medium have no ratio graph today; large would give the ratio lane the run-up's room).
-  The run-up stays on the Beach widgets and in the app.
+- [x] **Sea Waves widgets: run-up removed** (user's request, November 30, 2026; done December 1). Small and
+  medium show "r1.44" / "Ratio 1.44" in its place, with no lane (user: too crowded). The large Sea Waves widget's ratio
+  lane took the run-up lane's room; the combined Sea widgets have no lane. VoiceOver and Siri's Waves and Sea reports
+  no longer read the run-up. The run-up stays on the Beach widgets and in the app.
 - [ ] **Large Sea widget at 120% and larger text:** offer the two-page layout (it splits into seven sparse pages).
 - [ ] **Decide or drop the open questions:** inHg or hPa; fallback stations for 46097; iCloud sync of locations
   and boat; full location name on the TV card; "midnight" in spoken times.
