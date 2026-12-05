@@ -84,6 +84,8 @@ public struct Speech: Sendable {
             (#"\*\s*ADDITIONAL DETAILS\s*\.\.\.\s*"#, "Additional details: "),
             // Place names (user, session 13): two words, and the state after a mixed-case name.
             (#"(?i)\bfoulweather\b"#, "Foul weather"),
+            // Ocean Observatories Initiative buoys ("OOI Newport Shelf"): the letters (user, session 13).
+            (#"\bOOI\b"#, "O O I"),
             (#"([a-z])(,?) OR\b"#, "$1$2 Oregon"),
             (#"\b(\d+)m ago\b"#, "$1 minutes ago"),
             (#"\b(\d+)h ago\b"#, "$1 hours ago"),

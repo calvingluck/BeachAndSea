@@ -594,5 +594,6 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(Speech.spokenAbbreviations("Depoe Bay OR") == "Depoe Bay Oregon")
         #expect(Speech.spokenAbbreviations("WINDS 10 OR 15 KT") == "WINDS 10 OR 15 knots")
         #expect(Speech.spokenAbbreviations("rain or snow") == "rain or snow")
+        #expect(Speech.spokenAbbreviations("OOI Newport Shelf") == "O O I Newport Shelf")
     }
 }
