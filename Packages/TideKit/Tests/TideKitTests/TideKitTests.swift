@@ -427,6 +427,24 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(fields[14] == "Beach Hazards Statement")
     }
 
+    /// An alert issued ahead of time counts only from its start to its end (session 13).
+    @Test func countsAlertsOnlyWhileInEffect() {
+        let issued = utc("2026-12-01 15:00"), start = utc("2026-12-02 04:00"), end = utc("2026-12-02 22:00")
+        var s = snapshot(now: issued, sneaker: false, waveTime: issued - 600)
+        let alert = NWSAlert(id: "b", event: "Beach Hazards Statement", headline: "", nwsHeadline: nil,
+                             description: "Sneaker waves possible", severity: "Moderate", onset: start, ends: end, zones: [])
+        s.warnings = .init(fetchedAt: issued, items: WarningRanker.warnings(alerts: [alert], bar: nil, now: issued), bar: nil, alerts: [alert])
+        let before = RunUpLogEntry(snapshot: s, now: issued)
+        #expect(before.nwsSneaker == false)
+        #expect(before.nwsAlerts.isEmpty)
+        let during = RunUpLogEntry(snapshot: s, now: start + 60)
+        #expect(during.nwsSneaker == true)
+        #expect(during.nwsAlerts == ["Beach Hazards Statement"])
+        let after = RunUpLogEntry(snapshot: s, now: end)
+        #expect(after.nwsSneaker == false)
+        #expect(after.nwsAlerts.isEmpty)
+    }
+
     @Test func appendsOnlyWhenSomethingChanges() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

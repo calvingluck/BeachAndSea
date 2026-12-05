@@ -7,7 +7,8 @@ import TideKit
     @Test func normalTextPagesOnlyWhenWarningsOverflow() {
         #expect(WidgetPlan.beach(warnings: 1, size: .small, type: .large) == [.main(1)])
         #expect(WidgetPlan.beach(warnings: 5, size: .small, type: .large) == [.main(2), .warnings(2..<5), .seas])
-        #expect(WidgetPlan.beach(warnings: 6, size: .small, type: .xLarge) == [.main(1), .warnings(1..<3), .warnings(3..<5), .warnings(5..<6), .seas])
+        // Above 100% the small widget is graph first, whatever the number of warnings (session 12).
+        #expect(WidgetPlan.beach(warnings: 6, size: .small, type: .xLarge) == [.graph, .tideTimes, .seas])
         #expect(WidgetPlan.beach(warnings: 1, size: .medium, type: .large) == [.main(1)])
         #expect(WidgetPlan.beach(warnings: 5, size: .medium, type: .large) == [.main(2), .warnings(2..<5), .extras])
         #expect(WidgetPlan.beach(warnings: 3, size: .large, type: .large) == [.main(3)])
@@ -15,15 +16,29 @@ import TideKit
         #expect(WidgetPlan.beach(warnings: 4, size: .extraLarge, type: .large) == [.main(4)])
     }
 
-    @Test func veryLargeTextPagesWarningsThenTideThenSea() {
+    /// Larger text (session 12): graph first and "+N more" on small and medium; on the small widget at 135%
+    /// the warnings page comes first, because not even one warning fits beside the graph.
+    @Test func largerTextPagesGraphFirst() {
         #expect(WidgetPlan.beach(warnings: 2, size: .small, type: .xxxLarge)
-                == [.bigWarnings(0..<1), .bigWarnings(1..<2), .bigTide, .bigSeas, .bigWind])
-        #expect(WidgetPlan.beach(warnings: 5, size: .medium, type: .accessibility5)
-                == [.bigWarnings(0..<2), .bigWarnings(2..<4), .bigWarnings(4..<5), .bigTide, .bigSeas, .bigWind])
+                == [.bigWarnings(0..<2), .graph, .bigTide, .bigSeas])
+        #expect(WidgetPlan.beach(warnings: 0, size: .small, type: .xxxLarge) == [.graph, .bigTide, .bigSeas])
+        #expect(WidgetPlan.beach(warnings: 5, size: .medium, type: .accessibility5) == [.graph, .bigTide, .bigSeas])
         #expect(WidgetPlan.beach(warnings: 0, size: .large, type: .xxLarge) == [.main(0)])
-        #expect(WidgetPlan.beach(warnings: 0, size: .large, type: .accessibility1) == [.bigTide, .bigSeas, .bigWind])
-        // The large widget's chart collapses from XXL; small and medium hold until Largest standard.
-        #expect(WidgetPlan.beach(warnings: 0, size: .medium, type: .xxLarge) == [.main(0)])
+        #expect(WidgetPlan.beach(warnings: 0, size: .large, type: .accessibility1) == [.bigTide, .bigSeas])
+        #expect(WidgetPlan.beach(warnings: 0, size: .medium, type: .xxLarge) == [.graph, .extras])
+        #expect(WidgetPlan.beach(warnings: 5, size: .large, type: .xLarge) == [.main(5), .buoys])
+    }
+
+    /// The page counts with 5 warnings at 110 / 120 / 135% (user's rules, session 12):
+    /// small 3/3/4, medium 2/2/3, large and extra-large 2.
+    @Test func pageCountsWithFiveWarnings() {
+        let counts: (WidgetSize) -> [Int] = { size in
+            [DynamicTypeSize.xLarge, .xxLarge, .xxxLarge].map { WidgetPlan.beach(warnings: 5, size: size, type: $0).count }
+        }
+        #expect(counts(.small) == [3, 3, 4])
+        #expect(counts(.medium) == [2, 2, 3])
+        #expect(counts(.large) == [2, 2, 2])
+        #expect(counts(.extraLarge) == [2, 2, 2])
     }
 
     @Test func seaPages() {

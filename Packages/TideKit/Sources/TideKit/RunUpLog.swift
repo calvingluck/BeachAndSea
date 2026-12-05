@@ -11,9 +11,9 @@ public struct RunUpLogEntry: Hashable, Sendable {
     public var waveBuoy: String?
     public var sea: RunUpIndex?
     public var tideFeet: Double?
-    /// Nil when alerts haven't loaded.
+    /// Nil when alerts haven't loaded. True only between the alert's start and end.
     public var nwsSneaker: Bool?
-    /// Every active NWS alert event, e.g. ["Beach Hazards Statement", "Gale Warning"].
+    /// Every NWS alert event in effect now (started and not ended), e.g. ["Beach Hazards Statement", "Gale Warning"].
     public var nwsAlerts: [String]
 
     public init(snapshot s: StationSnapshot, now: Date) {
@@ -25,9 +25,12 @@ public struct RunUpLogEntry: Hashable, Sendable {
         waveBuoy = s.buoy?.waveStation?.id
         sea = s.buoy?.waves?.seaRunUpIndex
         tideFeet = s.tide?.curve.height(at: now)
-        nwsSneaker = s.warnings.map { w in w.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > now } }
+        // Only alerts in effect at this moment (session 13): an alert issued ahead of time counts from its
+        // start (NWS "onset", else "effective") until its end, so the log lines up with the hazard itself.
+        func inEffect(_ start: Date?, _ end: Date?) -> Bool { (start ?? .distantPast) <= now && now < (end ?? .distantFuture) }
+        nwsSneaker = s.warnings.map { w in w.items.contains { $0.kind == .sneakerWave && inEffect($0.start, $0.end) } }
         nwsAlerts = (s.warnings?.alerts ?? [])
-            .filter { ($0.ends ?? .distantFuture) > now }
+            .filter { inEffect($0.onset, $0.ends) }
             .map(\.event)
             .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
     }

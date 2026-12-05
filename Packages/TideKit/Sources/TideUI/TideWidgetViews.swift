@@ -858,10 +858,14 @@ struct TideChart: View {
 
     var body: some View {
         let from = d.date - Self.past, to = d.date + Self.future
-        let pts = (d.curve?.points ?? []).filter { $0.time >= from && $0.time <= to }
+        // Every third point (18 minutes) of the 6-minute curve (session 13): the curve is a smooth cosine,
+        // so it looks the same, and 480 points drawn twice (area and line) made the widgets slow to draw
+        // and to save (iOS CPU and disk-write reports).
+        let all = (d.curve?.points ?? []).filter { $0.time >= from && $0.time <= to }
+        let pts = all.indices.filter { $0 % 3 == 0 || $0 == all.count - 1 }.map { all[$0] }
         let events = d.nextEvents.filter { $0.time <= to }
-        let minY = min(-2.5, (pts.map(\.height).min() ?? 0) - 0.5)
-        let maxY = (pts.map(\.height).max() ?? 8) + 1
+        let minY = min(-2.5, (all.map(\.height).min() ?? 0) - 0.5)
+        let maxY = (all.map(\.height).max() ?? 8) + 1
         let run = d.runUp
         let runPts = (run?.points ?? []).filter { $0.time >= from }
         let runFc = (run?.forecast ?? []).filter { $0.time <= to }

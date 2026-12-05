@@ -38,7 +38,11 @@ public struct SharedStore: Sendable {
     private var stationListURL: URL { directory.appendingPathComponent("coops-stations.json") }
     private func snapshotURL(_ id: String) -> URL { directory.appendingPathComponent("snapshots/\(id).json") }
 
-    private static let encoder: JSONEncoder = { let e = JSONEncoder(); e.dateEncodingStrategy = .secondsSince1970; return e }()
+    /// Sorted keys, so the same data always encodes to the same bytes (dictionary order varies between
+    /// processes) and `write` can tell when nothing changed.
+    private static let encoder: JSONEncoder = {
+        let e = JSONEncoder(); e.dateEncodingStrategy = .secondsSince1970; e.outputFormatting = .sortedKeys; return e
+    }()
     private static func decoder() -> JSONDecoder { let d = JSONDecoder(); d.dateDecodingStrategy = .secondsSince1970; return d }
 
     private func read<T: Decodable>(_ type: T.Type, _ url: URL) -> T? {
@@ -48,6 +52,9 @@ public struct SharedStore: Sendable {
 
     private func write<T: Encodable>(_ value: T, _ url: URL) {
         guard let data = try? Self.encoder.encode(value) else { return }
+        // Unchanged data isn't written again (session 13): every widget reload saved its location's
+        // ~100 KB snapshot, and iOS reported the widget for 1 GB of disk writes in 19 hours.
+        if let old = try? Data(contentsOf: url), old == data { return }
         try? data.write(to: url, options: .atomic)
     }
 
