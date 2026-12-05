@@ -34,6 +34,8 @@ extension StationSnapshot {
 
 struct AlertsSection: View {
     let snap: StationSnapshot
+    /// Read aloud outlines each alert on its own (session 13).
+    var reader: ReadAloud? = nil
 
     var body: some View {
         let zones = snap.sources?.alertZones ?? []
@@ -51,9 +53,10 @@ struct AlertsSection: View {
                 ForEach(alerts) { a in
                     let area = zones.first { a.isIn([$0]) } ?? zones.first
                     AlertText(alert: a, title: snap.alertTitle(a), onWidget: kind(a) != nil, zone: area, url: area.flatMap(link))
+                        .readAloudItem(.alerts, item: a.id, reader)
                     Divider()
                 }
-                if let bar { BarText(report: bar).tvFocusable() }
+                if let bar { BarText(report: bar).tvFocusable().readAloudItem(.alerts, item: "bar", reader) }
                 #if !os(tvOS)
                 LocationAlertsRow(id: snap.key)
                 Divider()

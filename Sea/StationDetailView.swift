@@ -35,7 +35,7 @@ struct StationDetailView: View {
                 if let snap {
                     // The user's order (session 7): the everyday parts first, the technical ones later, so
                     // read aloud (top to bottom) can be stopped once enough has been heard.
-                    AlertsSection(snap: snap).readAloudTarget(.alerts, reader)
+                    AlertsSection(snap: snap, reader: reader).readAloudTarget(.alerts, reader)
                     MinusTideList(snap: snap).readAloudTarget(.minusTides, reader)
                     // The widgets (not read aloud: they repeat "Right now"); Top Shelf cards on Apple TV.
                     WidgetPreviews(snap: snap)

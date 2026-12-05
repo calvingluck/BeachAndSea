@@ -14,7 +14,14 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
         case rightNow, alerts, minusTides, beachForecast, forecast, runUp, ratio, boat, buoys, sources
     }
 
-    private(set) var current: Part?
+    /// What's outlined and scrolled to: a part, or one item in it (an alert; session 13, user's request:
+    /// each alert its own outline and its own section for Back and Forward).
+    struct Target: Hashable {
+        let part: Part
+        var item: String? = nil
+    }
+
+    private(set) var current: Target?
     /// How far through the current part (0 at its first line, 1 at its last), so long parts scroll along.
     private(set) var progress: Double = 0
     private(set) var isPaused = false
@@ -22,9 +29,9 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
 
     @ObservationIgnored private let synth = AVSpeechSynthesizer()
     /// Each line's part, where it starts in that part and the part's length (characters), and its section.
-    @ObservationIgnored private var parts: [ObjectIdentifier: (part: Part, start: Int, length: Int, section: Int)] = [:]
+    @ObservationIgnored private var parts: [ObjectIdentifier: (part: Target, start: Int, length: Int, section: Int)] = [:]
     /// The whole script, the section being read and when it started (for Back and Forward, session 13).
-    @ObservationIgnored private var script: [(Part, [String])] = []
+    @ObservationIgnored private var script: [(Target, [String])] = []
     @ObservationIgnored private var section = 0
     @ObservationIgnored private var sectionStarted = Date.distantPast
     @ObservationIgnored private var last: ObjectIdentifier?
@@ -34,7 +41,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
         synth.delegate = self
     }
 
-    func start(_ script: [(Part, [String])]) {
+    func start(_ script: [(Target, [String])]) {
         stop()
         #if os(iOS) || os(tvOS)
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
@@ -232,10 +239,10 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
 /// What read aloud says for each part: the page's own words, with NOAA's text verbatim.
 @MainActor
 enum ReadAloudScript {
-    static func make(_ snap: StationSnapshot, boat: Boat?, now: Date = .now) -> [(ReadAloud.Part, [String])] {
+    static func make(_ snap: StationSnapshot, boat: Boat?, now: Date = .now) -> [(ReadAloud.Target, [String])] {
         let d = snap.display(at: now)
         let speech = Speech()
-        var out: [(ReadAloud.Part, [String])] = []
+        var out: [(ReadAloud.Target, [String])] = []
 
         // 1. Right now: alert names, then seas, sea temperature, tide, wind.
         var rightNow = ["\(snap.place?.name ?? snap.station.displayName). Right now."]
@@ -244,10 +251,12 @@ enum ReadAloudScript {
         let r = speech.rightNow(d)
         rightNow += [r.seas, r.seaTemperature, r.tide, r.wind].compactMap { $0 }
         rightNow.append(SafetyNote.text)  // under the Right now box (user, session 13: it wasn't read)
-        out.append((.rightNow, rightNow))
+        out.append((.init(part: .rightNow), rightNow))
 
-        // 2. Active alerts: NOAA's full text, then the bar report.
+        // 2. Active alerts: NOAA's full text, then the bar report; each alert is its own section (outlined
+        // alone; Forward goes to the next alert). "Active alerts." starts the first.
         var alerts = ["Active alerts."]
+        var sections: [(ReadAloud.Target, [String])] = []
         let all = snap.ordered(snap.warnings?.alerts ?? [], now: now)
         for a in all {
             alerts.append(snap.alertTitle(a) + (snap.widgetKind(a) == nil ? ", not shown on widget." : "."))
@@ -258,22 +267,27 @@ enum ReadAloudScript {
                 alerts.append("Precautionary and preparedness actions.")
                 alerts += paragraphs(i)
             }
+            sections.append((.init(part: .alerts, item: a.id), alerts))
+            alerts = []
         }
+        if sections.isEmpty { alerts = ["Active alerts."] }
         if let bar = snap.warnings?.bar, bar.isRestricted(now: now) {
             alerts.append("\(bar.name) bar: \(bar.status).")
             if let t = bar.time { alerts.append("Reported \(t.formatted(date: .abbreviated, time: .shortened)).") }
             if !bar.restrictions.isEmpty { alerts.append("Restrictions: \(bar.restrictions)") }
             if !bar.conditions.isEmpty { alerts.append("Conditions: \(bar.conditions)") }
+            sections.append((.init(part: .alerts, item: "bar"), alerts))
+            alerts = []
         }
-        if alerts.count == 1 { alerts.append("No active alerts.") }
-        out.append((.alerts, alerts))
+        if sections.isEmpty { sections.append((.init(part: .alerts), ["Active alerts.", "No active alerts."])) }
+        out += sections
 
         // 3. Tide Pool Planning (user-approved, session 7).
         var minus = ["Tide pool planning."]
         let upcoming = snap.tide?.minusTides.filter { $0.daylightEnd > now } ?? []
         if upcoming.isEmpty { minus.append(speech.tidePoolNone()) }
         minus += upcoming.map { speech.tidePool($0) }
-        out.append((.minusTides, minus))
+        out.append((.init(part: .minusTides), minus))
 
         // 4. Detailed beach forecast (NWS's text, mph read as "miles per hour").
         var beach = ["Detailed beach forecast."]
@@ -283,7 +297,7 @@ enum ReadAloudScript {
         } else {
             beach.append("No forecast loaded.")
         }
-        out.append((.beachForecast, beach))
+        out.append((.init(part: .beachForecast), beach))
 
         // 5. Detailed marine forecast (NOAA's text).
         var forecast = ["Detailed marine forecast."]
@@ -293,7 +307,7 @@ enum ReadAloudScript {
         } else {
             forecast.append("No forecast loaded.")
         }
-        out.append((.forecast, forecast))
+        out.append((.init(part: .forecast), forecast))
 
         // 6. Run-up index, then the ratio (both experimental).
         let b = snap.buoy
@@ -303,9 +317,9 @@ enum ReadAloudScript {
         let sneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > now }
         runUp.append("NWS sneaker-wave alert now: \(sneaker == true ? "yes" : "none").")
         runUp += [PageText.runUpExplanation, PageText.runUpReference, PageText.runUpEstimateNote]
-        out.append((.runUp, runUp))
+        out.append((.init(part: .runUp), runUp))
         let s = b?.seaState ?? SeaState(waveHeightFeet: nil, dominantPeriod: nil)
-        out.append((.ratio, [ExperimentalNote.text, "Dominant wave period divided by wave height ratio.", speech.ratio(s), PageText.ratioExplanation, PageText.ratioBeachNote]))
+        out.append((.init(part: .ratio), [ExperimentalNote.text, "Dominant wave period divided by wave height ratio.", speech.ratio(s), PageText.ratioExplanation, PageText.ratioBeachNote]))
 
         // 7. Boat guide (experimental).
         var boatLines = [ExperimentalNote.text, "Boat guide for sailing yachts."]
@@ -318,7 +332,7 @@ enum ReadAloudScript {
             boatLines.append("No wave height from the wave buoy right now.")
         }
         boatLines.append(BoatText.caveat)
-        out.append((.boat, boatLines))
+        out.append((.init(part: .boat), boatLines))
 
         // 8. Buoy readings.
         var buoys = ["Buoy readings."]
@@ -333,10 +347,10 @@ enum ReadAloudScript {
             buoys += BuoyFields.lines(obs).map { Speech.reading($0.code, value: $0.value, unit: $0.unit) + "." }
         }
         if buoys.count == 1 { buoys.append("No buoy data.") }
-        out.append((.buoys, buoys))
+        out.append((.init(part: .buoys), buoys))
 
         // 9. Data sources.
-        out.append((.sources, ["Data sources."] + SourcesView.rows(snap).map { "\($0.0): \($0.1)." }))
+        out.append((.init(part: .sources), ["Data sources."] + SourcesView.rows(snap).map { "\($0.0): \($0.1)." }))
         return out
     }
 
@@ -347,7 +361,7 @@ enum ReadAloudScript {
 
 /// Outlines the part being read, and gives it an id the page can scroll to.
 struct ReadAloudTarget: ViewModifier {
-    let part: ReadAloud.Part
+    let part: ReadAloud.Target
     let reader: ReadAloud
 
     func body(content: Content) -> some View {
@@ -363,8 +377,13 @@ struct ReadAloudTarget: ViewModifier {
 }
 
 extension View {
-    func readAloudTarget(_ part: ReadAloud.Part, _ reader: ReadAloud) -> some View {
-        modifier(ReadAloudTarget(part: part, reader: reader))
+    func readAloudTarget(_ part: ReadAloud.Part, item: String? = nil, _ reader: ReadAloud) -> some View {
+        modifier(ReadAloudTarget(part: .init(part: part, item: item), reader: reader))
+    }
+
+    /// An item inside a part (an alert), when there's a reader.
+    @ViewBuilder func readAloudItem(_ part: ReadAloud.Part, item: String, _ reader: ReadAloud?) -> some View {
+        if let reader { readAloudTarget(part, item: item, reader) } else { self }
     }
 }
 
