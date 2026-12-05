@@ -556,3 +556,15 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(store.locationAlerts(for: id, now: now) == .on)
     }
 }
+
+/// Session 13: the wind buoy should report gusts as well as wind speed.
+@Suite struct WindBuoyTests {
+    @Test func windReport() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let fresh = BuoyReading(value: 15, time: now - 1800), old = BuoyReading(value: 15, time: now - 86400)
+        #expect(SnapshotLoader.windReport(BuoyObservations(stationID: "a", latest: ["WSPD": fresh, "GST": fresh], wavePair: nil), now: now) == .both)
+        #expect(SnapshotLoader.windReport(BuoyObservations(stationID: "b", latest: ["WSPD": fresh], wavePair: nil), now: now) == .either)
+        #expect(SnapshotLoader.windReport(BuoyObservations(stationID: "c", latest: ["WSPD": fresh, "GST": old], wavePair: nil), now: now) == .either)
+        #expect(SnapshotLoader.windReport(BuoyObservations(stationID: "d", latest: [:], wavePair: nil), now: now) == .none)
+    }
+}

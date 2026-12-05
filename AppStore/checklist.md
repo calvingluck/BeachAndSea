@@ -23,11 +23,11 @@ Listing text and review notes are in [metadata.md](metadata.md).
 - [x] **`Documents/DeviceLogs` copy: Debug builds only** Done (November 30, 2026); Release builds delete a leftover copy. (`DiagnosticLog.mirrorForDevelopment()`): it exists
   for copies of the logs during development (on the developer's own devices) and shouldn't run in App Store builds.
 - [x] **Remove the Top Shelf `Logger` lines.** Done (November 30, 2026): removed; start and finish go to the optional diagnostic log as counts only. No other `Logger`/`print`/`NSLog` in the code.
-- [ ] **Debug-only code stays out of Release:** confirm the launch options (`-seedLocation`, `-readAloud`, …)
+- [x] **Debug-only code stays out of Release:** confirm the launch options (`-seedLocation`, `-readAloud`, …)
   are inside `#if DEBUG`, and build and run a **Release** build on the devices.
   Checked November 30, 2026: all five options are inside `#if DEBUG`; Release builds for iOS, tvOS and
-  macOS succeed and contain none of that code (`nm`: no `seedForTesting`). Still to do: run a Release build
-  on the devices.
+  macOS succeed and contain none of that code (`nm`: no `seedForTesting`). Release builds run on the iPhone,
+  iPad mini and Apple TV since December 1–5; the Mac waits for Xcode to be signed in (see Testing).
 - [x] **Widget memory, Beach widgets:** the small and medium Beach widgets now draw their tide chart once (chart
   slots, as the Sea widgets), down from 2 (small) and 4 (medium, per page) per draw. Renders unchanged (December 1).
   Still to confirm on the devices with the diagnostic log.
@@ -37,13 +37,19 @@ Listing text and review notes are in [metadata.md](metadata.md).
   no longer read the run-up. The run-up stays on the Beach widgets and in the app.
 - [x] **Large Sea widget at 120% and larger text:** two pages at 120–135% (done December 1); the extra-large Sea
   widget got two pages at 110% and three at 120–135%.
-- [ ] **Every other widget at 110–135% text:** the same evaluation as the Sea widgets (user's request, December 1):
+- [x] **Every other widget at 110–135% text:** done December 5 (session 13): graph page first with the alert symbol,
+  warnings last with "+N more"; small Sea 2–3 pages, medium Sea 3, small Beach 3–4.
+  Original request: the same evaluation as the Sea widgets (user's request, December 1):
   render each widget and size at 100/110/120/135%, look for sparse pages, squashed graphs and cut-off text, and
   reduce the page count where it can be. Mockups first. Covers the Beach widgets (small, medium, large, extra-large),
   the small and medium Sea topic widgets, the large Sea Waves/Wind/Weather, Beach Glance and the Lock Screen widgets.
-- [ ] **Decide or drop the open questions:** inHg or hPa; fallback stations for 46097; iCloud sync of locations
+- [x] **Decide or drop the open questions:** inHg or hPa; fallback stations for 46097; iCloud sync of locations
   and boat; full location name on the TV card; "midnight" in spoken times.
-- [ ] **App icon:** final icon (the current one is the `make_icons.py` draft; Icon Composer is an option).
+  Decided December 5: hPa stays; the wind buoy is the nearest reporting both wind speed and gusts (NWPO3 near
+  Newport), APD stays "—"; iCloud sync after release; the TV card name stays as it is (the full name
+  shows under a selected card); spoken times keep "12:00 AM" ("midnight" is ambiguous about which day).
+- [x] **App icon:** final icon (the current one is the `make_icons.py` draft; Icon Composer is an option).
+  Decided December 5: keep the draft, with a person walking on the sand left of the boat, facing right.
 
 ## Testing on devices
 
@@ -72,7 +78,7 @@ Listing text and review notes are in [metadata.md](metadata.md).
 
 ## Build and release
 
-- [ ] Version 1.0, build number raised for each upload (`CURRENT_PROJECT_VERSION`, now 4).
+- [ ] Version 1.0, build number raised for each upload (`CURRENT_PROJECT_VERSION`, now 5).
 - [ ] Archive in Xcode (Product › Archive), validate, upload.
 - [ ] TestFlight: internal testing on the iPhone, iPad mini and Apple TV, then decide on external testers.
 - [ ] Submit for review (iOS/iPadOS, macOS and tvOS).

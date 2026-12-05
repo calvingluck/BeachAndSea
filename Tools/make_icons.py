@@ -1,4 +1,5 @@
-"""Draws the Beach and Sea app icons: a red sailboat on blue waves with tan sand in the foreground.
+"""Draws the Beach and Sea app icons: a red sailboat on blue waves with tan sand in the foreground, and a person
+walking on the sand to the left of the boat, facing right (session 13, user's request).
 
 Writes into Sea/Assets.xcassets:
   AppIcon.appiconset                         iPhone/iPad (1024) and Mac (16–1024, rounded-square shape)
@@ -20,6 +21,7 @@ WAVE, FOAM = (70, 160, 222), (235, 248, 255)
 SAND, SAND_EDGE, WET_SAND = (232, 205, 160), (214, 182, 132), (205, 178, 135)
 RED, RED_DARK, RED_LIGHT = (214, 40, 57), (160, 24, 40), (236, 78, 88)
 MAST = (70, 50, 45)
+WALKER = (52, 44, 58)
 
 
 def dump(path, obj):
@@ -85,7 +87,7 @@ def draw_middle(w, h):
 
 
 def draw_front(w, h):
-    """The red sailboat."""
+    """The red sailboat and the walker."""
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     L = layout(w, h)
@@ -104,7 +106,32 @@ def draw_front(w, h):
     d.polygon(hull, fill=RED)
     d.polygon([(cx - hull_w / 2 + 0.035 * S, wl - 0.02 * S), (cx + hull_w / 2 - 0.055 * S, wl - 0.02 * S),
                (cx + hull_w / 2 - 0.08 * S, wl + 0.02 * S), (cx - hull_w / 2 + 0.06 * S, wl + 0.02 * S)], fill=RED_DARK)
+    # The walker, on the dry sand to the left of the boat.
+    s = min(w, h)
+    draw_walker(d, cx - 0.28 * s, 0.905 * h, 0.22 * s)
     return img
+
+
+def draw_walker(d, fx, fy, H):
+    """A person walking right, as a silhouette: feet at (fx, fy), height H."""
+    P = lambda x, y: (fx + x * H, fy + y * H)
+
+    def limb(pts, width):
+        pts = [P(*p) for p in pts]
+        d.line(pts, fill=WALKER, width=max(1, int(width * H)), joint="curve")
+        r = width * H / 2
+        for x, y in pts:
+            d.ellipse([x - r, y - r, x + r, y + r], fill=WALKER)
+
+    limb([(0.0, -0.46), (-0.07, -0.24), (-0.16, -0.05)], 0.075)   # back leg
+    limb([(-0.16, -0.05), (-0.13, -0.02)], 0.06)                   # back toe
+    limb([(-0.02, -0.76), (-0.08, -0.61), (-0.12, -0.48)], 0.06)  # back arm
+    limb([(0.03, -0.76), (0.0, -0.46)], 0.13)                      # body
+    limb([(0.0, -0.46), (0.09, -0.25), (0.15, -0.03)], 0.075)     # front leg
+    limb([(0.15, -0.03), (0.21, -0.03)], 0.06)                     # front foot
+    limb([(0.03, -0.76), (0.10, -0.62), (0.16, -0.51)], 0.06)     # front arm
+    cx, cy, r = *P(0.05, -0.89), 0.075 * H
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=WALKER)                  # head
 
 
 def scene(w, h, layers=("back", "middle", "front")):
@@ -121,10 +148,13 @@ def with_title(img):
     d = ImageDraw.Draw(img)
     size = int(h * 0.16)
     f = font(size)
-    while d.textbbox((0, 0), TITLE, font=f)[2] > w * 0.45 and size > 10:
+    while d.textbbox((0, 0), TITLE, font=f)[2] > h * 1920 / 720 * 0.45 and size > 10:
         size = int(size * 0.92)
         f = font(size)
-    d.text((w * 0.06, h * 0.12), TITLE, font=f, fill=(255, 255, 255, 255), stroke_width=max(1, size // 30), stroke_fill=(30, 80, 130, 255))
+    # tvOS shows the middle 1920 × 720 (scaled) of the wide banner and crops its sides, so the name starts
+    # 6% inside that visible part (session 13: at 6% of the full width the "B" was cut off).
+    visible = h * 1920 / 720
+    d.text(((w - visible) / 2 + visible * 0.06, h * 0.12), TITLE, font=f, fill=(255, 255, 255, 255), stroke_width=max(1, size // 30), stroke_fill=(30, 80, 130, 255))
     return img
 
 

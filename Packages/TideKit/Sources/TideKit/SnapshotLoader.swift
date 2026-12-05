@@ -133,6 +133,15 @@ public struct SnapshotLoader: Sendable {
 
     // MARK: Sources
 
+    enum WindReport { case none, either, both }
+
+    /// Whether a buoy has recent wind speed and gusts, only one of them, or neither.
+    static func windReport(_ obs: BuoyObservations, now: Date) -> WindReport {
+        func recent(_ r: BuoyReading?) -> Bool { r.map { now.timeIntervalSince($0.time) <= buoyRecency } ?? false }
+        let speed = recent(obs.latest["WSPD"]), gust = recent(obs.latest["GST"])
+        return speed && gust ? .both : speed || gust ? .either : .none
+    }
+
     public func resolveSources(for favorite: Favorite, previous: StationSnapshot.ResolvedSources?, now: Date) async throws -> StationSnapshot.ResolvedSources {
         let lat = favorite.latitude, lon = favorite.longitude
         let o = favorite.overrides
@@ -146,13 +155,20 @@ public struct SnapshotLoader: Sendable {
         let candidates = stations.nearest(toLatitude: lat, longitude: lon, withinNM: Self.buoySearchRadiusNM, limit: 10)
 
         var wave: (BuoyStation, Double)?
+        // The wind buoy: the nearest reporting both wind speed and gusts (session 13: 46097 off Newport has no
+        // gusts), so all its wind readings come from the buoy whose ID is shown; else the nearest with either.
         var wind: (BuoyStation, Double)?
+        var windEither: (BuoyStation, Double)?
         for (b, d) in candidates where wave == nil || wind == nil {
             guard let obs = try? await ndbc.observations(station: b.id) else { continue }
-            func recent(_ r: BuoyReading?) -> Bool { r.map { now.timeIntervalSince($0.time) <= Self.buoyRecency } ?? false }
             if wave == nil, let p = obs.wavePair, now.timeIntervalSince(p.time) <= Self.buoyRecency { wave = (b, d) }
-            if wind == nil, recent(obs.latest["WSPD"]) || recent(obs.latest["GST"]) { wind = (b, d) }
+            switch Self.windReport(obs, now: now) {
+            case .both: if wind == nil { wind = (b, d) }
+            case .either: if windEither == nil { windEither = (b, d) }
+            case .none: break
+            }
         }
+        wind = wind ?? windEither
 
         // Nearest buoy whose .spec has recent swell height and period (not every wave buoy splits swell out).
         var swell: (BuoyStation, Double)?

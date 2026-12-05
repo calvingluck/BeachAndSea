@@ -47,3 +47,4 @@ The pre-submission list is [checklist.md](checklist.md).
 - [ ] Tip jar (In-App Purchase) if people ask how to support the app; GitHub Sponsors first.
 - [ ] Compare the run-up log with NWS sneaker-wave alerts over the 2026–27 winter.
 - [ ] Android, Google TV and Android Auto (phase 3).
+- [ ] **iCloud sync of locations and boat** (decided December 5, 2026: after release): add a location or change the boat once, on every device. Needs the iCloud capability, conflict handling, and a privacy policy update.
