@@ -26,6 +26,10 @@ struct StationDetailView: View {
         return nil
     }
 
+    /// Read aloud's scrolling: the page's height, and how far through the current part it has scrolled.
+    @State private var viewport: CGFloat = 0
+    @State private var readAnchor: CGFloat = 0
+
     var body: some View {
         let snap = model.snapshots[favorite.id]
         ScrollViewReader { proxy in
@@ -70,13 +74,21 @@ struct StationDetailView: View {
         // Follow the reading down the page.
         // Follow the reading down the page: each part's top comes into view as it starts, then the page
         // moves on through long parts (a full alert) sentence by sentence.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
         .onChange(of: reader.current) { _, part in
             guard let part else { return }
+            readAnchor = 0
             withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(part, anchor: UnitPoint(x: 0.5, y: 0.02)) }
         }
         .onChange(of: reader.progress) { _, p in
-            guard let part = reader.current, p > 0 else { return }
-            withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(part, anchor: UnitPoint(x: 0.5, y: max(0.02, p))) }
+            // Only parts taller than the screen move along, and only forward (session 13: a short part, the
+            // bar report, crept backward). The words being read stay a quarter of the way down: scrollTo puts
+            // the part's point a·h at a·viewport, so a = (p·h − viewport/4) / (h − viewport).
+            guard let part = reader.current, p > 0, let h = reader.heights[part], h > viewport, viewport > 0 else { return }
+            let a = min(1, max(0, (p * h - 0.25 * viewport) / (h - viewport)))
+            guard a > readAnchor else { return }
+            readAnchor = a
+            withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(part, anchor: UnitPoint(x: 0.5, y: a)) }
         }
         }
         .overlay(alignment: .bottom) {

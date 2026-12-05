@@ -22,6 +22,8 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     private(set) var current: Target?
+    /// Each target's height on the page, so the page knows which parts are taller than the screen.
+    @ObservationIgnored var heights: [Target: CGFloat] = [:]
     /// How far through the current part (0 at its first line, 1 at its last), so long parts scroll along.
     private(set) var progress: Double = 0
     private(set) var isPaused = false
@@ -367,6 +369,7 @@ struct ReadAloudTarget: ViewModifier {
     func body(content: Content) -> some View {
         content
             .id(part)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { reader.heights[part] = $0 }
             .overlay {
                 if reader.current == part {
                     RoundedRectangle(cornerRadius: 16).stroke(Contrast.teal, lineWidth: 3).padding(-4)
