@@ -503,7 +503,7 @@ private enum Scene {
         #expect(Speech.spokenAbbreviations("NWPO3 46050 N/A") .hasPrefix("NWPO3 46050"))
         #expect(Speech.spokenAbbreviations("SW wind 25 to 35 kt") == "southwest wind 25 to 35 knots")
         #expect(Speech.spokenAbbreviations("Swell buoy: 46050 STONEWALL BANK - 20NM West of Newport, OR · 20 nm")
-                == "Swell buoy: 46050 STONEWALL BANK - 20 nautical miles West of Newport, OR · 20 nautical miles")
+                == "Swell buoy: 46050 STONEWALL BANK - 20 nautical miles West of Newport, Oregon · 20 nautical miles")
         #expect(Speech.spokenAbbreviations("gusts 15KT") == "gusts 15 knots")
     }
 }

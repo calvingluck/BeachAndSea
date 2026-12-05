@@ -293,7 +293,7 @@ enum ReadAloudScript {
         var beach = ["Detailed beach forecast."]
         if let f = snap.forecast?.beach {
             if let u = f.updated { beach.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
-            beach += f.periods.map { "\($0.name). \($0.text)" }
+            beach += f.periods.flatMap { [$0.name + ".", $0.text] }  // the name alone, so "Sun" is "Sunday"
         } else {
             beach.append("No forecast loaded.")
         }
@@ -303,7 +303,7 @@ enum ReadAloudScript {
         var forecast = ["Detailed marine forecast."]
         if let f = snap.forecast?.marine {
             if let u = f.updated { forecast.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
-            forecast += f.periods.map { "\($0.name). \($0.text)" }
+            forecast += f.periods.flatMap { [$0.name + ".", $0.text] }
         } else {
             forecast.append("No forecast loaded.")
         }

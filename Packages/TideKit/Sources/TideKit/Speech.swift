@@ -69,7 +69,22 @@ public struct Speech: Sendable {
     /// "nanometers", "51m ago" "51 meters ago", "WSW" spelled out. Used for NOAA's text and the app's own.
     public static func spokenAbbreviations(_ text: String) -> String {
         var t = text
+        // A forecast period's name alone on its line ("Sun", "Sun Night"): the whole day (user, session 13).
+        // Only then: elsewhere "Sun" may be the sun.
+        if let m = t.wholeMatch(of: /(?i)\s*(sun|mon|tue|wed|thu|fri|sat)(\s+night)?(\.?)\s*/),
+           let day = dayNames[String(m.1).lowercased()] {
+            return day + (m.2 == nil ? "" : " night") + m.3
+        }
         let rules: [(String, String)] = [
+            // NWS alert bullets, said as headings (user, session 13: "* WHAT..." went by too fast).
+            (#"\*\s*WHAT\s*\.\.\.\s*"#, "What? "),
+            (#"\*\s*WHERE\s*\.\.\.\s*"#, "Where? "),
+            (#"\*\s*WHEN\s*\.\.\.\s*"#, "When? "),
+            (#"\*\s*IMPACTS\s*\.\.\.\s*"#, "Impacts: "),
+            (#"\*\s*ADDITIONAL DETAILS\s*\.\.\.\s*"#, "Additional details: "),
+            // Place names (user, session 13): two words, and the state after a mixed-case name.
+            (#"(?i)\bfoulweather\b"#, "Foul weather"),
+            (#"([a-z])(,?) OR\b"#, "$1$2 Oregon"),
             (#"\b(\d+)m ago\b"#, "$1 minutes ago"),
             (#"\b(\d+)h ago\b"#, "$1 hours ago"),
             // Also when stuck to the number, as in NDBC station names ("20NM", "15KT").
@@ -93,6 +108,9 @@ public struct Speech: Sendable {
         }
         return t
     }
+
+    static let dayNames = ["sun": "Sunday", "mon": "Monday", "tue": "Tuesday", "wed": "Wednesday",
+                           "thu": "Thursday", "fri": "Friday", "sat": "Saturday"]
 
     static let compassWords: [String: String] = [
         "N": "north", "NNE": "north-northeast", "NE": "northeast", "ENE": "east-northeast",

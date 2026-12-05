@@ -580,3 +580,19 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(Pronunciation.table.allSatisfy { !$0.ipa.contains("ː") && !$0.ipa.contains("ˌ") })
     }
 }
+
+/// Session 13: the user's spoken-text rules.
+@Suite struct SpokenRulesTests {
+    @Test func rules() {
+        #expect(Speech.spokenAbbreviations("Sun Night") == "Sunday night")
+        #expect(Speech.spokenAbbreviations("SAT.") == "Saturday.")
+        #expect(Speech.spokenAbbreviations("Sun and clouds") == "Sun and clouds")
+        #expect(Speech.spokenAbbreviations("* WHAT...Sneaker waves possible.") == "What? Sneaker waves possible.")
+        #expect(Speech.spokenAbbreviations("* WHERE...Coast.") == "Where? Coast.")
+        #expect(Speech.spokenAbbreviations("CAPE FOULWEATHER to Florence") == "CAPE Foul weather to Florence")
+        #expect(Speech.spokenAbbreviations("Southbeach, OR") == "Southbeach, Oregon")
+        #expect(Speech.spokenAbbreviations("Depoe Bay OR") == "Depoe Bay Oregon")
+        #expect(Speech.spokenAbbreviations("WINDS 10 OR 15 KT") == "WINDS 10 OR 15 knots")
+        #expect(Speech.spokenAbbreviations("rain or snow") == "rain or snow")
+    }
+}

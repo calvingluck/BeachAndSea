@@ -464,7 +464,7 @@ struct ForecastSection: View {
                     }
                     ForEach(Array(f.periods.enumerated()), id: \.offset) { _, p in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name).fontWeight(.semibold)
+                            SpokenText(p.name).fontWeight(.semibold)
                             SpokenText(p.text)
                         }
                         .tvFocusable()
@@ -498,7 +498,7 @@ struct BeachForecastSection: View {
                     }
                     ForEach(Array(f.periods.enumerated()), id: \.offset) { _, p in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(p.name).fontWeight(.semibold)
+                            SpokenText(p.name).fontWeight(.semibold)
                             SpokenText(p.text)
                         }
                         .tvFocusable()
