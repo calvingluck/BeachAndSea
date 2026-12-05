@@ -21,7 +21,8 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     var isActive: Bool { current != nil }
 
     @ObservationIgnored private let synth = AVSpeechSynthesizer()
-    @ObservationIgnored private var parts: [ObjectIdentifier: (part: Part, progress: Double, section: Int)] = [:]
+    /// Each line's part, where it starts in that part and the part's length (characters), and its section.
+    @ObservationIgnored private var parts: [ObjectIdentifier: (part: Part, start: Int, length: Int, section: Int)] = [:]
     /// The whole script, the section being read and when it started (for Back and Forward, session 13).
     @ObservationIgnored private var script: [(Part, [String])] = []
     @ObservationIgnored private var section = 0
@@ -49,13 +50,18 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
         parts = [:]
         last = nil
         for (k, (part, all)) in script.enumerated() where k >= first {
-            let lines = all.filter { !$0.isEmpty }
-            for (i, line) in lines.enumerated() {
-                let u = AVSpeechUtterance.spoken(Speech.spokenAbbreviations(line))
+            let lines = all.filter { !$0.isEmpty }.map { Speech.spokenAbbreviations($0) }
+            // The page follows the words being spoken (session 13: counting lines put it several rows
+            // off, since an alert paragraph can be ten times a heading).
+            let length = max(1, lines.reduce(0) { $0 + $1.count + 1 })
+            var start = 0
+            for line in lines {
+                let u = AVSpeechUtterance.spoken(line)
                 // The voice and speed from Settings > Accessibility > Spoken Content.
                 u.prefersAssistiveTechnologySettings = true
                 u.postUtteranceDelay = 0.15
-                parts[ObjectIdentifier(u)] = (part, lines.count > 1 ? Double(i) / Double(lines.count - 1) : 0, k)
+                parts[ObjectIdentifier(u)] = (part, start, length, k)
+                start += line.count + 1
                 last = ObjectIdentifier(u)
                 synth.speak(u)
             }
@@ -192,9 +198,19 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
         MainActor.assumeIsolated {
             if let p = parts[id] {
                 current = p.part
-                progress = p.progress
+                progress = Double(p.start) / Double(p.length)
                 if p.section != section { section = p.section; sectionStarted = .now }
             }
+        }
+    }
+
+    /// Within a long line: moves the page along every 3% of the part (not every word, to keep scrolling calm).
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeakRangeOfSpeechString range: NSRange, utterance u: AVSpeechUtterance) {
+        let id = ObjectIdentifier(u)
+        MainActor.assumeIsolated {
+            guard let p = parts[id] else { return }
+            let now = Double(p.start + range.location) / Double(p.length)
+            if now - progress > 0.03 { progress = now }
         }
     }
 
@@ -227,6 +243,7 @@ enum ReadAloudScript {
         rightNow += alertLines.isEmpty ? ["No active alerts."] : alertLines
         let r = speech.rightNow(d)
         rightNow += [r.seas, r.seaTemperature, r.tide, r.wind].compactMap { $0 }
+        rightNow.append(SafetyNote.text)  // under the Right now box (user, session 13: it wasn't read)
         out.append((.rightNow, rightNow))
 
         // 2. Active alerts: NOAA's full text, then the bar report.

@@ -12,8 +12,10 @@ enum AppLinks {
 
 /// The short safety line shown under the alerts and in the About screen.
 struct SafetyNote: View {
+    static let text = "Not official and not for navigation. Always check NWS alerts, beach signs, lifeguards and Coast Guard bar reports, and never turn your back on the ocean."
+
     var body: some View {
-        Text("Not official and not for navigation. Always check NWS alerts, beach signs, lifeguards and Coast Guard bar reports, and never turn your back on the ocean.")
+        Text(Self.text)
             .font(.caption)
             .foregroundStyle(.secondary)
             .tvFocusable()
