@@ -568,3 +568,15 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(SnapshotLoader.windReport(BuoyObservations(stationID: "d", latest: [:], wavePair: nil), now: now) == .none)
     }
 }
+
+/// Session 13: Oregon place names marked with their pronunciation for read aloud and VoiceOver.
+@Suite struct PronunciationTests {
+    @Test func marksWholeNamesOnly() {
+        let t = "Sneaker waves near YAQUINA BAY and Depoe Bay. La Grande, Grande Ronde, Yaquinas."
+        let found = Pronunciation.marks(in: t).map { (String(t[$0.range]), $0.ipa) }
+        #expect(found.map(\.0) == ["YAQUINA", "Depoe", "Grande"])
+        #expect(found[0].1 == "jəˈkwɪnə")
+        #expect(Pronunciation.marks(in: "Depoe Bay.").map { String("Depoe Bay."[$0.range]) } == ["Depoe"])
+        #expect(Pronunciation.table.allSatisfy { !$0.ipa.contains("ː") && !$0.ipa.contains("ˌ") })
+    }
+}

@@ -90,7 +90,7 @@ struct SpokenText: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text).accessibilityLabel(Text(Speech.spokenAbbreviations(text)))
+        Text(text).accessibilityLabel(Text(spoken: Speech.spokenAbbreviations(text)))
     }
 }
 
@@ -159,7 +159,7 @@ struct HeadedBox<Content: View>: View {
     private var heading: some View {
         Text(title)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityLabel(Text(spoken ?? title))
+            .accessibilityLabel(Text(spoken: spoken ?? title))
     }
 
     var body: some View {

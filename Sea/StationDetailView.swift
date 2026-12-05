@@ -293,7 +293,7 @@ struct MinusTideList: View {
                 let upcoming = snap.tide?.minusTides.filter { $0.daylightEnd > .now } ?? []
                 if upcoming.isEmpty {
                     Text("No tides ≤ −2.0 ft during daylight within the next \(Speech.tidePoolMonths) months. Maybe consider dock fouling instead.")
-                        .accessibilityLabel(Text(Speech().tidePoolNone()))
+                        .accessibilityLabel(Text(spoken: Speech().tidePoolNone()))
                         .tvFocusable()
                 }
                 ForEach(upcoming, id: \.lowTime) { m in
@@ -304,7 +304,7 @@ struct MinusTideList: View {
                     }
                     .monospacedDigit()
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(Speech().tidePool(m) + " With the sun up and at minus 2 feet or lower from \(Speech().clock(m.daylightStart)) to \(Speech().clock(m.daylightEnd))."))
+                    .accessibilityLabel(Text(spoken: Speech().tidePool(m) + " With the sun up and at minus 2 feet or lower from \(Speech().clock(m.daylightStart)) to \(Speech().clock(m.daylightEnd))."))
                     .tvFocusable()
                 }
             }

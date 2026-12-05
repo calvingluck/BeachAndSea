@@ -209,6 +209,6 @@ struct FavoriteRow: View {
         }
         // One VoiceOver stop: "Southbeach. Rough seas. Tide 3.1 feet, falling. Sneaker waves warning."
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(d.map { Speech().listRow($0) } ?? favorite.displayName))
+        .accessibilityLabel(Text(spoken: d.map { Speech().listRow($0) } ?? favorite.displayName))
     }
 }

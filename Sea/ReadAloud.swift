@@ -21,7 +21,11 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     var isActive: Bool { current != nil }
 
     @ObservationIgnored private let synth = AVSpeechSynthesizer()
-    @ObservationIgnored private var parts: [ObjectIdentifier: (part: Part, progress: Double)] = [:]
+    @ObservationIgnored private var parts: [ObjectIdentifier: (part: Part, progress: Double, section: Int)] = [:]
+    /// The whole script, the section being read and when it started (for Back and Forward, session 13).
+    @ObservationIgnored private var script: [(Part, [String])] = []
+    @ObservationIgnored private var section = 0
+    @ObservationIgnored private var sectionStarted = Date.distantPast
     @ObservationIgnored private var last: ObjectIdentifier?
 
     override init() {
@@ -35,21 +39,60 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
-        for (part, all) in script {
+        self.script = script.filter { !$0.1.allSatisfy(\.isEmpty) }
+        speak(from: 0)
+        attachRemote(title: script.first?.1.first ?? "Beach and Sea")
+    }
+
+    /// Queues the script from section `first` on.
+    private func speak(from first: Int) {
+        parts = [:]
+        last = nil
+        for (k, (part, all)) in script.enumerated() where k >= first {
             let lines = all.filter { !$0.isEmpty }
             for (i, line) in lines.enumerated() {
-                let u = AVSpeechUtterance(string: Speech.spokenAbbreviations(line))
+                let u = AVSpeechUtterance.spoken(Speech.spokenAbbreviations(line))
                 // The voice and speed from Settings > Accessibility > Spoken Content.
                 u.prefersAssistiveTechnologySettings = true
                 u.postUtteranceDelay = 0.15
-                parts[ObjectIdentifier(u)] = (part, lines.count > 1 ? Double(i) / Double(lines.count - 1) : 0)
+                parts[ObjectIdentifier(u)] = (part, lines.count > 1 ? Double(i) / Double(lines.count - 1) : 0, k)
                 last = ObjectIdentifier(u)
                 synth.speak(u)
             }
         }
-        current = script.first?.0
+        section = first
+        sectionStarted = .now
+        current = first < script.count ? script[first].0 : nil
+        progress = 0
         isPaused = false
-        attachRemote(title: script.first?.1.first ?? "Beach and Sea")
+    }
+
+    // Back and Forward (user's request, session 13): by section, like a music player's tracks. Back goes to
+    // the start of this section, or to the section before when this one started under 3 seconds ago.
+    @ObservationIgnored private var lastSkip = Date.distantPast
+
+    func next() {
+        guard isActive, skipAllowed() else { return }
+        if section + 1 < script.count { jump(to: section + 1) } else { stop() }
+    }
+
+    func previous() {
+        guard isActive, skipAllowed() else { return }
+        jump(to: Date.now.timeIntervalSince(sectionStarted) < 3 ? max(section - 1, 0) : section)
+    }
+
+    /// One remote press can reach both the system media controls and the page: count it once.
+    private func skipAllowed() -> Bool {
+        guard Date.now.timeIntervalSince(lastSkip) > 0.3 else { return false }
+        lastSkip = .now
+        return true
+    }
+
+    private func jump(to k: Int) {
+        // Cancelled lines report didCancel, not didFinish, so the old `last` can't end reading.
+        synth.stopSpeaking(at: .immediate)
+        speak(from: k)
+        updatePlaybackState()
     }
 
     func pause() {
@@ -90,6 +133,14 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
                 MainActor.assumeIsolated { self?.stop() }
                 return .success
             },
+            c.nextTrackCommand.addTarget { [weak self] _ in
+                MainActor.assumeIsolated { self?.next() }
+                return .success
+            },
+            c.previousTrackCommand.addTarget { [weak self] _ in
+                MainActor.assumeIsolated { self?.previous() }
+                return .success
+            },
         ]
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: "Beach and Sea"]
         updatePlaybackState()
@@ -102,6 +153,8 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
             c.pauseCommand.removeTarget(t)
             c.playCommand.removeTarget(t)
             c.stopCommand.removeTarget(t)
+            c.nextTrackCommand.removeTarget(t)
+            c.previousTrackCommand.removeTarget(t)
         }
         remoteTargets = []
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
@@ -128,6 +181,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
         synth.stopSpeaking(at: .immediate)
         parts = [:]
         last = nil
+        script = []
         current = nil
         progress = 0
         isPaused = false
@@ -139,6 +193,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
             if let p = parts[id] {
                 current = p.part
                 progress = p.progress
+                if p.section != section { section = p.section; sectionStarted = .now }
             }
         }
     }
@@ -307,6 +362,7 @@ struct ReadAloudControls: View {
 
     var body: some View {
         HStack(spacing: 10) {
+            skip(back: true)
             Button { reader.togglePause() } label: {
                 Label(reader.isPaused ? "Resume" : "Pause", systemImage: reader.isPaused ? "play.fill" : "pause.fill")
                     .font(.headline)
@@ -326,6 +382,7 @@ struct ReadAloudControls: View {
             .tint(.primary)
             .buttonBorderShape(.circle)
             .accessibilityLabel("Stop reading")
+            skip(back: false)
         }
         .padding(8)
         #if os(tvOS)
@@ -337,5 +394,30 @@ struct ReadAloudControls: View {
         .background(.regularMaterial, in: Capsule())
         .shadow(color: .black.opacity(0.2), radius: 10, y: 3)
         .padding(.bottom, 12)
+    }
+
+    /// Back (to this section's start, or the one before) and Forward (the next section).
+    private func skip(back: Bool) -> some View {
+        Button { back ? reader.previous() : reader.next() } label: {
+            Image(systemName: back ? "backward.end.fill" : "forward.end.fill")
+                .font(.headline).foregroundStyle(.primary).frame(width: 48, height: 48)
+        }
+        .buttonStyle(.bordered)
+        .tint(.primary)
+        .buttonBorderShape(.circle)
+        .accessibilityLabel(back ? "Previous section" : "Next section")
+        .accessibilityInputLabels(back ? ["Back", "Previous", "Previous section"] : ["Forward", "Next", "Skip", "Next section"])
+    }
+}
+
+extension AVSpeechUtterance {
+    /// Read aloud: `text` with its place names marked with their pronunciation.
+    static func spoken(_ text: String) -> AVSpeechUtterance {
+        let a = NSMutableAttributedString(string: text)
+        for m in Pronunciation.marks(in: text) {
+            a.addAttribute(NSAttributedString.Key(AVSpeechSynthesisIPANotationAttribute), value: m.ipa,
+                           range: NSRange(m.range, in: text))
+        }
+        return AVSpeechUtterance(attributedString: a)
     }
 }

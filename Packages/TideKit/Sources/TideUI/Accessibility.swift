@@ -8,12 +8,12 @@ import TideKit
 extension View {
     func spoken(_ text: String) -> some View {
         accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(text))
+            .accessibilityLabel(Text(spoken: text))
     }
 
     func spoken(_ text: String, chart: some AXChartDescriptorRepresentable) -> some View {
         accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(text))
+            .accessibilityLabel(Text(spoken: text))
             .accessibilityChartDescriptor(chart)
     }
 }

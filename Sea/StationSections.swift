@@ -104,7 +104,7 @@ struct AlertTitles: View {
                 }
                 // One VoiceOver stop per alert: "Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(spokenLine(a, now: now)))
+                .accessibilityLabel(Text(spoken: spokenLine(a, now: now)))
             }
             if let bar {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -112,7 +112,7 @@ struct AlertTitles: View {
                     Text("\(bar.name) bar: \(bar.status)").fontWeight(.semibold).foregroundStyle(.red)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("\(bar.name) bar \(bar.status.lowercased())."))
+                .accessibilityLabel(Text(spoken: "\(bar.name) bar \(bar.status.lowercased())."))
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -202,7 +202,7 @@ private struct RightNowRows: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(spoken))
+        .accessibilityLabel(Text(spoken: spoken))
         .tvFocusable()
     }
 }
@@ -241,7 +241,7 @@ private struct LocationAlertsRow: View {
         .font(.callout)
         // One VoiceOver stop: "Notifications paused for this location until Tuesday 6:40 PM. Resume, button."
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("\(spoken) \(button)"))
+        .accessibilityLabel(Text(spoken: "\(spoken) \(button)"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { AlertNotifications.set(next, for: id) }
         .accessibilityInputLabels([button])
@@ -352,7 +352,7 @@ private struct StationReadings: View {
                 }
                 // Long form, no codes: "Wave height, 6.2 feet".
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(Speech.reading(l.code, value: l.value, unit: l.unit)
+                .accessibilityLabel(Text(spoken: Speech.reading(l.code, value: l.value, unit: l.unit)
                     + (newest.map { $0.timeIntervalSince(l.time) > 3600 } == true ? ", \(Speech().updated(l.time, now: .now))" : "")))
                 .font(.callout)
                 .monospacedDigit()
@@ -392,7 +392,7 @@ struct RatioSection: View {
                 }
                 .monospacedDigit()
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(Speech().ratio(s)))
+                .accessibilityLabel(Text(spoken: Speech().ratio(s)))
                 .tvFocusable()
                 Text(PageText.ratioExplanation)
                 .tvFocusable()
