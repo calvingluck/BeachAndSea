@@ -860,7 +860,8 @@ struct TideChart: View {
         let from = d.date - Self.past, to = d.date + Self.future
         // Every third point (18 minutes) of the 6-minute curve (session 13): the curve is a smooth cosine,
         // so it looks the same, and 480 points drawn twice (area and line) made the widgets slow to draw
-        // and to save (iOS CPU and disk-write reports).
+        // and to save (iOS CPU and disk-write reports). The app uses the same (user, session 13: full detail
+        // would add an estimated 0.2–0.5 s on the slowest supported devices, with no visible difference).
         let all = (d.curve?.points ?? []).filter { $0.time >= from && $0.time <= to }
         let pts = all.indices.filter { $0 % 3 == 0 || $0 == all.count - 1 }.map { all[$0] }
         let events = d.nextEvents.filter { $0.time <= to }

@@ -153,6 +153,11 @@ enum WidgetPlan {
 
     /// Pages for a Beach widget. One page means "no paging": the widget is drawn exactly as before.
     static func beach(warnings w: Int, size: WidgetSize, type: DynamicTypeSize) -> [BeachPage] {
+        // Small (session 13, user's design): the graph page; the other tide times, waves and wind (two pages
+        // above 100% text); the warnings last, as many as fit and "+N more".
+        if size == .small {
+            return [.graph] + (type <= .large ? [.seas] : [.tideTimes, .seas]) + (w > 0 ? [.warnings(0..<w)] : [])
+        }
         if type >= size.bigFrom {
             let perPage = switch size {
             case .small: 1
@@ -344,24 +349,25 @@ struct SmallSeasPage: View {
     let d: Display
     let pager: WidgetPager
     let count: Int
+    /// The tide times page 1 already shows.
+    var from = 2
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let m = d.wind
         VStack(alignment: .leading, spacing: 3) {
             Text(d.stationName).font(.caption.weight(.semibold)).foregroundStyle(Contrast.secondary).lineLimit(1)
-            // At 100% page 1 shows the next two tide times, so the later two are here. Above 100% page 1 has
-            // the tide times (session 12).
+            // At 100% the tide times page 1 had no room for; above 100% they have a page of their own.
             if typeSize <= .large {
-                ForEach(Array(d.nextEvents.dropFirst(2).prefix(2).enumerated()), id: \.offset) { _, e in CompactEventRow(e: e) }
+                ForEach(Array(d.nextEvents.prefix(4).dropFirst(from).enumerated()), id: \.offset) { _, e in CompactEventRow(e: e) }
             }
             Label(d.wavesSummary, systemImage: "water.waves").font(.caption.weight(.medium)).opacity(d.wavesStale ? 0.45 : 1)
+            // Right under the waves, at full width (session 13); the page number alone at the bottom.
+            Label("G\(Fmt.num(m?.gustKnots?.value)) \(Fmt.num(m?.windSpeedKnots?.value))kt \(Fmt.compass(m?.windDirection?.value))", systemImage: "wind")
+                .font(.caption.weight(.medium)).opacity(d.windStale ? 0.45 : 1)
+                .lineLimit(3).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            PagedRow(pager: pager, count: count) {
-                Label("G\(Fmt.num(m?.gustKnots?.value)) \(Fmt.num(m?.windSpeedKnots?.value))kt \(Fmt.compass(m?.windDirection?.value))", systemImage: "wind")
-                    .font(.caption.weight(.medium)).opacity(d.windStale ? 0.45 : 1)
-                    .lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            }
+            PagedRow(pager: pager, count: count) { Text(" ") }
         }
         .monospacedDigit()
     }
@@ -599,14 +605,17 @@ struct TideTimesPage: View {
     let d: Display
     let pager: WidgetPager
     let count: Int
+    /// The tide times page 1 already shows.
+    var from = 0
 
     var body: some View {
-        let events = Array(d.nextEvents.prefix(4))
+        let events = Array(d.nextEvents.prefix(4).dropFirst(from))
         VStack(alignment: .leading, spacing: 2) {
             Text(d.stationName).font(.caption.weight(.semibold)).foregroundStyle(Contrast.secondary).lineLimit(1)
-            ForEach(Array(events.dropLast().enumerated()), id: \.offset) { _, e in CompactEventRow(e: e, font: .caption) }
+            // All of them together, full width (session 13); the page number alone at the bottom.
+            ForEach(Array(events.enumerated()), id: \.offset) { _, e in CompactEventRow(e: e, font: .caption) }
             Spacer(minLength: 0)
-            if let last = events.last { PagedRow(pager: pager, count: count) { CompactEventRow(e: last, font: .caption) } }
+            PagedRow(pager: pager, count: count) { Text(" ") }
         }
         .monospacedDigit()
     }
@@ -650,8 +659,9 @@ struct BeachPageView<Main: View>: View {
         let count = pages.count
         switch pages[pager.page % count] {
         case .main(let k): main(k)
+        case .warnings where size == .small: SmallWarningsPage(d: d, pager: pager, count: count)
         case .warnings(let r): WarningsPage(d: d, range: r, pager: pager, count: count, short: size == .small)
-        case .seas: SmallSeasPage(d: d, pager: pager, count: count)
+        case .seas: AfterSmallBeachGraph(d: d) { k in SmallSeasPage(d: d, pager: pager, count: count, from: k) }
         case .extras: MediumExtrasPage(d: d, pager: pager, count: count)
         case .buoys: LargeBuoysPage(d: d, pager: pager, count: count)
         case .bigWarnings(let r): BigWarningsPage(d: d, range: r, size: size, pager: pager, count: count)
@@ -659,8 +669,9 @@ struct BeachPageView<Main: View>: View {
         case .bigSeas: BigSeasPage(d: d, size: size, pager: pager, count: count)
         case .bigWind: BigWindPage(d: d, pager: pager, count: count)
         // Warnings on the graph page only when it's page 1 (else they have page 1 to themselves).
+        case .graph where size == .small: SmallBeachGraphPage(d: d, pager: pager, count: count)
         case .graph: BeachGraphPage(d: d, size: size, pager: pager, count: count, warnings: pages.first == .graph)
-        case .tideTimes: TideTimesPage(d: d, pager: pager, count: count)
+        case .tideTimes: AfterSmallBeachGraph(d: d) { k in TideTimesPage(d: d, pager: pager, count: count, from: k) }
         }
     }
 }

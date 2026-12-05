@@ -839,6 +839,9 @@ struct TopicLine: View {
     var twoLines = false
     /// Small widgets: smaller text.
     var compact = false
+    /// "· fog" after the 24 h range: the large widgets only (session 13: the small and medium graphs show
+    /// the fog band, so the word would say it twice).
+    var fog = false
 
     struct Word { let text: String; let color: Color }
 
@@ -873,7 +876,7 @@ struct TopicLine: View {
             }
             // "next 24 h 54–57°F · fog" (session 7; the chance of rain is with the values beside the graph).
             var parts = d.airRange.map { ["next 24 h \(Fmt.num($0.low))–\(Fmt.num($0.high))°F"] } ?? []
-            if !d.fogSpans.isEmpty { parts.append("fog") }
+            if fog, !d.fogSpans.isEmpty { parts.append("fog") }
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
     }
@@ -1843,7 +1846,7 @@ public struct LargeTopicSeaView: View {
                 }
             }
             Divider()
-            TopicLine(d: d, graph: graph, boat: boat, twoLines: true)
+            TopicLine(d: d, graph: graph, boat: boat, twoLines: true, fog: true)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .monospacedDigit()
@@ -1932,7 +1935,7 @@ struct LargeTopicPages: View {
 
     /// "Waves CAUTION", then one alert per line (wrapping, never cut off).
     private func alertList(_ alerts: [TopicAlert]) -> some View {
-        let line = TopicLine(d: d, graph: graph, boat: boat)
+        let line = TopicLine(d: d, graph: graph, boat: boat, fog: true)
         return VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 5) {
                 Text(graph.title).fontWeight(.heavy).foregroundStyle(Contrast.secondary)
