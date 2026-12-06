@@ -597,3 +597,21 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(Speech.spokenAbbreviations("OOI Newport Shelf") == "O O I Newport Shelf")
     }
 }
+
+/// Code review, session 13: an NWS update (new id, same alert) must not notify again.
+@Suite struct NotificationKeyTests {
+    @Test func sameAlertAcrossUpdates() {
+        let onset = Date(timeIntervalSince1970: 1_800_000_000)
+        #expect(AlertNotifier.key("Gale Warning", onset) == AlertNotifier.key("Gale Warning", onset))
+        #expect(AlertNotifier.key("Gale Warning", onset) != AlertNotifier.key("Gale Warning", onset + 86400))
+        #expect(AlertNotifier.key("Gale Warning", onset) != AlertNotifier.key("Storm Warning", onset))
+        #expect(AlertNotifier.key("Gale Warning", onset).hasPrefix("v2|"))
+    }
+
+    @Test func deadline() async {
+        let fast = await SnapshotLoader.within(1) { 5 }
+        #expect(fast == .some(5))
+        let slow: Int?? = await SnapshotLoader.within(0.1) { try? await Task.sleep(for: .seconds(5)); return 1 }
+        #expect(slow == .none)
+    }
+}

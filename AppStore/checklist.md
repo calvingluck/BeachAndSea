@@ -56,9 +56,9 @@ Listing text and review notes are in [metadata.md](metadata.md).
 - [ ] Beach Glance in a car (CarPlay).
 - [ ] Whether a notification posted by a widget arrives as Time Sensitive (if not, have the app post them).
 - [ ] iPad mini: everything since the last install, including the smallest widgets.
-- [ ] Read aloud on the Mac.
-- [ ] The "Please share feedback." link.
-- [ ] Diagnostic log on iPad and Mac (share sheet, turning it off deletes it).
+- [x] Read aloud on the Mac. Works (user, December 5); also Back/Forward, per-alert sections and place names on the iPhone.
+- [x] The "Please share feedback." link. Works on the iPhone (user, December 5).
+- [ ] Diagnostic log on iPad and Mac (share sheet, turning it off deletes it). Mac done December 5 (the log folder was gone after turning it off); iPad left.
 - [ ] A week of normal use with diagnostic logging on: no widget memory kills, no empty widgets.
 
 ## App Store Connect

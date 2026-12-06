@@ -49,14 +49,20 @@ public enum AlertNotifier {
         var line: String
     }
 
+    /// An alert's key across NWS updates: its name and start (code review, session 13). NWS gives every update
+    /// of an alert (continued, extended) a new id, so the id notified again each time. "v2|" marks the format.
+    static func key(_ event: String, _ start: Date?) -> String {
+        "v2|\(event)|\(start.map { Int($0.timeIntervalSince1970) } ?? 0)"
+    }
+
     static func items(_ d: StationSnapshot.Display, speech: Speech = Speech()) -> [Item] {
         d.warnings.map { w in
             // The bar's id includes its status, so restricted → closed notifies again.
-            Item(id: w.kind == .bar ? "bar|\(w.title)|\(w.detail ?? "")" : w.id,
+            Item(id: w.kind == .bar ? "v2|bar|\(w.title)|\(w.detail ?? "")" : key(w.title, w.start),
                  isWarning: w.isRed || w.kind == .bar, severity: w.severity, line: speech.warningLine(w, now: d.date))
         } + d.otherAlerts.map { a in
             let s = AlertSeverity(event: a.event)
-            return Item(id: a.id, isWarning: s == .warning, severity: s, line: speech.alertLine(a, now: d.date))
+            return Item(id: key(a.event, a.onset), isWarning: s == .warning, severity: s, line: speech.alertLine(a, now: d.date))
         }
     }
 
@@ -73,18 +79,26 @@ public enum AlertNotifier {
         let status = await center.notificationSettings().authorizationStatus
         // Not allowed yet: leave the list alone, so turning notifications on still reports current alerts.
         guard status != .notDetermined, status != .denied else { return }
+        // Alerts not loaded (yet): nothing to compare, and saving an empty list would make the next check
+        // notify every alert already in effect (code review, session 13).
+        guard snap.warnings != nil else { return }
         let d = snap.display(at: now)
         let all = items(d)
-        let previous = store.notifiedAlerts(for: favoriteID)
+        var previous = store.notifiedAlerts(for: favoriteID)
+        // A list saved with the old ids (before "v2|"): count it as a first check, so the update brings no burst.
+        if let p = previous, !p.isEmpty, !p.contains(where: { $0.hasPrefix("v2|") }) { previous = nil }
         // Remember only current alerts, so the list doesn't grow forever.
-        store.saveNotifiedAlerts(all.map(\.id), for: favoriteID)
+        let current = all.map(\.id)
         // The first check after notifications are allowed, or for a newly added location, only notes
         // the alerts already in effect: they're in the app, widgets and Siri (user's choice, session 9).
-        guard let seen = previous else { return }
+        guard let seen = previous else { store.saveNotifiedAlerts(current, for: favoriteID); return }
         // Paused or off: completely silent (user's choice); alerts that start meanwhile count as seen,
         // so resuming doesn't bring a burst.
-        guard store.locationAlerts(for: favoriteID, now: now) == .on else { return }
+        guard store.locationAlerts(for: favoriteID, now: now) == .on else { store.saveNotifiedAlerts(current, for: favoriteID); return }
         let mode = store.alertNotificationMode()
+        // An alert counts as notified only once it's posted (code review, session 13): one that fails is tried again.
+        var failed: Set<String> = []
+        defer { store.saveNotifiedAlerts(current.filter { !failed.contains($0) }, for: favoriteID) }
         for item in all where !seen.contains(item.id) {
             let level = mode.level(isWarning: item.isWarning, severity: item.severity)
             guard level != .none else { continue }
@@ -98,7 +112,7 @@ public enum AlertNotifier {
             if level == .urgent { c.sound = .default }
             // The same identifier from the app and a widget replaces rather than duplicates.
             let req = UNNotificationRequest(identifier: "\(favoriteID)|\(item.id)", content: c, trigger: nil)
-            try? await center.add(req)
+            do { try await center.add(req) } catch { failed.insert(item.id); continue }
             DiagnosticLog.log("Notified \(level == .urgent ? "(urgent) " : "")\(DiagnosticLog.label(for: favoriteID)): \(item.line)")
         }
     }

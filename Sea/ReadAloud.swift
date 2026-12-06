@@ -194,6 +194,10 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     func stop() {
         detachRemote()
         synth.stopSpeaking(at: .immediate)
+        #if os(iOS) || os(tvOS)
+        // Other apps' audio was lowered while reading: give it its volume back (code review, session 13).
+        if isActive { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        #endif
         parts = [:]
         last = nil
         script = []

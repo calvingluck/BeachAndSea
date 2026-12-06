@@ -58,10 +58,9 @@ public struct SnapshotLoader: Sendable {
         async let warnTask: Result<StationSnapshot.WarningsData, Error>? =
             stale(previous?.warnings?.fetchedAt, Self.warningsMaxAge) ? capture { try await loadWarnings(favorite, sources: sources, now: now) } : nil
         let zoneChanged = previous?.forecast?.marine?.zone != sources?.marineZone?.uppercased()
-            || previous?.forecast?.beach == nil
         async let forecastTask: Result<StationSnapshot.ForecastData, Error>? =
             stale(previous?.forecast?.fetchedAt, Self.forecastMaxAge) || zoneChanged
-                ? capture { try await loadForecast(sources, favorite: favorite, now: now) } : nil
+                ? capture { try await loadForecast(sources, favorite: favorite, now: now, previous: previous?.forecast) } : nil
 
         let point = Self.seaForecastPoint(sources, favorite: favorite)
         let pointChanged = previous?.seaForecast.map { abs($0.latitude - point.0) > 0.001 || abs($0.longitude - point.1) > 0.001 } ?? true
@@ -69,7 +68,8 @@ public struct SnapshotLoader: Sendable {
         async let seaTask: Result<SeaForecast, Error>? =
             stale(previous?.seaForecast?.fetchedAt, Self.seaForecastMaxAge) || pointChanged
                 ? capture { try await loadSeaForecast(latitude: point.0, longitude: point.1, gridURL: previousGrid, now: now,
-                                                      beach: (favorite.latitude, favorite.longitude)) } : nil
+                                                      beach: (favorite.latitude, favorite.longitude),
+                                                      previous: pointChanged ? nil : previous?.seaForecast) } : nil
 
         apply(await tideTask, to: &snap.tide, key: "tide", errors: &snap.errors, fetched: &fetched)
         apply(await seaTask, to: &snap.seaForecast, key: "seaForecast", errors: &snap.errors, fetched: &fetched)
@@ -135,6 +135,10 @@ public struct SnapshotLoader: Sendable {
 
     enum WindReport { case none, either, both }
 
+    /// A wind buoy with gusts is preferred only when it's at most this much farther than the nearest with wind
+    /// alone (code review, session 13: otherwise one 100+ nm away could win over a local one).
+    static let gustBuoyMargin = 20.0
+
     /// Whether a buoy has recent wind speed and gusts, only one of them, or neither.
     static func windReport(_ obs: BuoyObservations, now: Date) -> WindReport {
         func recent(_ r: BuoyReading?) -> Bool { r.map { now.timeIntervalSince($0.time) <= buoyRecency } ?? false }
@@ -159,11 +163,11 @@ public struct SnapshotLoader: Sendable {
         // gusts), so all its wind readings come from the buoy whose ID is shown; else the nearest with either.
         var wind: (BuoyStation, Double)?
         var windEither: (BuoyStation, Double)?
-        for (b, d) in candidates where wave == nil || wind == nil {
+        for (b, d) in candidates where wave == nil || (wind == nil && d <= (windEither?.1 ?? .infinity) + Self.gustBuoyMargin) {
             guard let obs = try? await ndbc.observations(station: b.id) else { continue }
             if wave == nil, let p = obs.wavePair, now.timeIntervalSince(p.time) <= Self.buoyRecency { wave = (b, d) }
             switch Self.windReport(obs, now: now) {
-            case .both: if wind == nil { wind = (b, d) }
+            case .both: if wind == nil, d <= (windEither?.1 ?? .infinity) + Self.gustBuoyMargin { wind = (b, d) }
             case .either: if windEither == nil { windEither = (b, d) }
             case .none: break
             }
@@ -273,23 +277,48 @@ public struct SnapshotLoader: Sendable {
     }
 
     public func loadSeaForecast(latitude: Double, longitude: Double, gridURL: String?, now: Date,
-                                beach: (Double, Double)? = nil) async throws -> SeaForecast {
+                                beach: (Double, Double)? = nil, previous: SeaForecast? = nil) async throws -> SeaForecast {
         let grid: String
         if let gridURL { grid = gridURL } else { grid = try await nws.gridURL(latitude: latitude, longitude: longitude) }
         var f = try await nws.seaForecast(gridURL: grid, latitude: latitude, longitude: longitude, now: now)
-        // Pressure (GFS) and swell (WaveWatch III) forecasts; either failing only costs that line.
-        async let pres = try? models.pressure(latitude: latitude, longitude: longitude, from: now - 3 * 3600, to: now + 27 * 3600)
-        async let swell = try? models.swell(latitude: latitude, longitude: longitude, from: now - 3600, to: now + 26 * 3600)
+        // Pressure (GFS) and swell (WaveWatch III) forecasts; either failing only costs that line. Each gets
+        // `extrasDeadline`, so a slow server can't hold up the refresh (code review, session 13); a missing one
+        // keeps the previous copy.
+        let models = self.models, nws = self.nws
+        async let pres = Self.within(Self.extrasDeadline) {
+            try? await models.pressure(latitude: latitude, longitude: longitude, from: now - 3 * 3600, to: now + 27 * 3600)
+        }
+        async let swell = Self.within(Self.extrasDeadline) {
+            try? await models.swell(latitude: latitude, longitude: longitude, from: now - 3600, to: now + 26 * 3600)
+        }
         // Past rain and fog at the nearest airport to the beach.
-        async let observed = beach == nil ? nil : try? nws.observedWeather(latitude: beach!.0, longitude: beach!.1, since: now - 25 * 3600)
-        if let p = await pres, !p.isEmpty { f.spans["pressure"] = p }
-        f.observed = await observed
-        if let s = await swell { for (k, v) in s where !v.isEmpty { f.spans[k] = v } }
+        async let observed = Self.within(Self.extrasDeadline) {
+            beach == nil ? nil : try? await nws.observedWeather(latitude: beach!.0, longitude: beach!.1, since: now - 25 * 3600)
+        }
+        if let p = await pres ?? nil, !p.isEmpty { f.spans["pressure"] = p }
+        f.observed = await observed ?? nil ?? previous?.observed
+        if let s = await swell ?? nil { for (k, v) in s where !v.isEmpty { f.spans[k] = v } }
+        for (k, v) in previous?.spans ?? [:] where (k == "pressure" || k.hasPrefix("W3")) && f.spans[k] == nil { f.spans[k] = v }
         return f
     }
 
     /// The marine zone forecast and the beach's 7-day forecast; fails only if both do.
-    public func loadForecast(_ sources: StationSnapshot.ResolvedSources?, favorite: Favorite, now: Date) async throws -> StationSnapshot.ForecastData {
+    static let extrasDeadline: TimeInterval = 8
+
+    /// `work`'s result, or nil when it takes longer than `seconds` (then it's cancelled).
+    static func within<T: Sendable>(_ seconds: TimeInterval, _ work: @escaping @Sendable () async -> T?) async -> T?? {
+        await withTaskGroup(of: T??.self) { g in
+            g.addTask { .some(await work()) }
+            g.addTask { try? await Task.sleep(for: .seconds(seconds)); return nil }
+            let first = await g.next() ?? nil
+            g.cancelAll()
+            return first
+        }
+    }
+
+    /// When one of the two fails, its previous copy is kept (code review, session 13: it was erased).
+    public func loadForecast(_ sources: StationSnapshot.ResolvedSources?, favorite: Favorite, now: Date,
+                             previous: StationSnapshot.ForecastData? = nil) async throws -> StationSnapshot.ForecastData {
         async let marineTask: Result<ZoneForecast, Error> = capture {
             guard let zone = sources?.marineZone else { throw TideKitError.api("No marine zone") }
             return try await nws.zoneForecast(zone: zone)
@@ -299,6 +328,7 @@ public struct SnapshotLoader: Sendable {
         }
         let marine = await marineTask, beach = await beachTask
         if case .failure(let e) = marine, case .failure = beach { throw e }
-        return .init(fetchedAt: now, marine: try? marine.get(), beach: try? beach.get())
+        let oldMarine = previous?.marine.flatMap { $0.zone == sources?.marineZone?.uppercased() ? $0 : nil }
+        return .init(fetchedAt: now, marine: (try? marine.get()) ?? oldMarine, beach: (try? beach.get()) ?? previous?.beach)
     }
 }
