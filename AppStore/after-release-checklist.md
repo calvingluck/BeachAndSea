@@ -16,6 +16,15 @@ The pre-submission list is [checklist.md](checklist.md).
     IDs instead of names, delete exports after sharing), and which reductions were chosen and why;
   - why "Data Not Collected" on the App Store is still true when all of this stays on the device.
   Check each claim against Apple's current documentation before publishing.
+- [ ] **Blog post or podcast episode: the December 10, 2026 session** (user's request). The story of one
+  evening's debugging:
+  - a Hazardous Seas Warning shown "twice": really two alerts sharing one NWS headline, which led to
+    dropping NWS messages that newer ones replace;
+  - the Apple TV top row showing only the app icon for days: tvOS stopping the Top Shelf extension silently,
+    with no crash or memory report, and tracking it down with timestamps on files and a memory log;
+  - a test that put every reading in 2057: 1970 (Unix time) vs January 1, 2001 (Apple's reference date,
+    inherited from NeXT's OpenStep), 31 years apart.
+  The session log and the tool-call log (if kept) have the details.
 
 ## Watching the release
 
