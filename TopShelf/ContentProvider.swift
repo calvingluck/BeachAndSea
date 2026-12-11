@@ -37,68 +37,96 @@ final class ContentProvider: TVTopShelfContentProvider {
             return TVTopShelfSectionedContent(sections: [section])
         }
 
-        // The system gives this extension little time, so use saved data when a refresh is slow.
-        // The app refreshes too and saves what it gets.
-        let snapshots = await withTaskGroup(of: (Int, StationSnapshot?).self) { group in
-            for (i, fav) in favorites.enumerated() {
-                let cached = store.snapshot(for: fav.id)
-                group.addTask {
-                    let fresh = await withTimeout(cached == nil ? 12 : 5) {
-                        await SnapshotLoader().refresh(cached, favorite: fav, now: now)
-                    }
-                    return (i, fresh ?? cached)
-                }
-            }
-            var out = [StationSnapshot?](repeating: nil, count: favorites.count)
-            for await (i, snap) in group { out[i] = snap }
-            return out.compactMap { $0 }
-        }
-
+        // One location at a time, two refreshing at once: refresh, draw both cards, let the data go. All 8
+        // refreshing at once and every card kept in memory got the extension stopped silently by tvOS while
+        // drawing the first Sea card (nothing shown since December 5, 2026; found December 10).
+        // The system gives this extension little time, so use saved data when a refresh is slow, and stop
+        // refreshing after `refreshBudget` seconds. The app refreshes too and saves what it gets.
         let boat = store.boat()
-        // One row: each location's Beach card, then its Sea card beside it (user, session 6).
+        let started0 = Date.now
+        func mb() -> String { String(format: "%.1f MB", DiagnosticLog.memoryMB()) }
+        func secs() -> String { String(format: "%.1f s", Date.now.timeIntervalSince(started0)) }
+        DiagnosticLog.log("Top Shelf memory at start: \(mb())")
         var items: [TVTopShelfSectionedItem] = []
-        for snap in snapshots {
-            store.save(snap)
-            store.appendRunUpLog(snap, now: now)
-            let name = snap.place?.name ?? snap.station.displayName
-            let item = TVTopShelfSectionedItem(identifier: snap.key)
-            item.title = "\(name) · Beach"
-            item.imageShape = .hdtv
-            if let url = await TopShelfCard.write(snap, now: now, store: store) {
-                item.setImageURL(url, for: .screenScale1x)
-                item.setImageURL(url, for: .screenScale2x)
-                status.cards += 1
-            } else {
-                status.problems.append("Couldn't draw the card for \(item.title)")
+        var missing = 0
+        for chunkStart in stride(from: 0, to: favorites.count, by: 2) {
+            let chunk = Array(favorites[chunkStart..<min(chunkStart + 2, favorites.count)])
+            let refresh = Date.now.timeIntervalSince(started0) < Self.refreshBudget
+            let snaps = await withTaskGroup(of: (Int, StationSnapshot?).self) { group in
+                for (i, fav) in chunk.enumerated() {
+                    let cached = store.snapshot(for: fav.id)
+                    group.addTask {
+                        guard refresh else { return (i, cached) }
+                        let fresh = await withTimeout(cached == nil ? 12 : 5) {
+                            await SnapshotLoader().refresh(cached, favorite: fav, now: now)
+                        }
+                        return (i, fresh ?? cached)
+                    }
+                }
+                var out = [StationSnapshot?](repeating: nil, count: chunk.count)
+                for await (i, snap) in group { out[i] = snap }
+                return out
             }
-            if let open = TopShelfCard.openURL(snap.key) {
-                item.displayAction = TVTopShelfAction(url: open)
-                item.playAction = TVTopShelfAction(url: open)
+            DiagnosticLog.log("Top Shelf locations \(chunkStart + 1)–\(chunkStart + chunk.count): \(refresh ? "refreshed" : "saved data") at \(secs()), \(mb())")
+            for (i, snap) in snaps.enumerated() {
+                let label = "Location \(chunkStart + i + 1)"
+                guard let snap else { missing += 1; continue }
+                store.save(snap)
+                store.appendRunUpLog(snap, now: now)
+                // One row: each location's Beach card, then its Sea card beside it (user, session 6).
+                let c = await card(snap, boat: boat, now: now, store: store)
+                items.append(c.beach)
+                items.append(c.sea)
+                status.cards += c.drawn
+                if let p = c.problem { status.problems.append(p) }
+                DiagnosticLog.log("Top Shelf \(label): cards drawn at \(secs()), \(mb())")
             }
-            items.append(item)
-
-            // Beside it: the Sea layout (graphs and boat check) for the same location.
-            let sea = TVTopShelfSectionedItem(identifier: snap.key + "-sea")
-            sea.title = "\(name) · Sea"
-            sea.imageShape = .hdtv
-            if let url = await TopShelfCard.writeSea(snap, boat: boat, now: now, store: store) {
-                sea.setImageURL(url, for: .screenScale1x)
-                sea.setImageURL(url, for: .screenScale2x)
-                status.cards += 1
-            }
-            sea.displayAction = item.displayAction
-            sea.playAction = item.playAction
-            items.append(sea)
         }
-        if snapshots.count < favorites.count {
-            status.problems.append("No data yet for \(favorites.count - snapshots.count) location(s)")
+        if missing > 0 {
+            status.problems.append("No data yet for \(missing) location(s)")
         }
         store.saveTopShelfStatus(status)
-        DiagnosticLog.log("Top Shelf finished: \(status.cards) card(s), \(status.problems.count) problem(s)")
+        DiagnosticLog.log("Top Shelf finished: \(status.cards) card(s), \(status.problems.count) problem(s), \(secs()), \(mb())")
         guard !items.isEmpty else { return nil }
         let section = TVTopShelfItemCollection(items: items)
         section.title = "Beach and Sea"
         return TVTopShelfSectionedContent(sections: [section])
+    }
+
+    /// Seconds after which locations use their saved data instead of refreshing.
+    static let refreshBudget: TimeInterval = 8
+
+    /// A location's Beach and Sea cards.
+    private func card(_ snap: StationSnapshot, boat: Boat?, now: Date, store: SharedStore) async
+        -> (beach: TVTopShelfSectionedItem, sea: TVTopShelfSectionedItem, drawn: Int, problem: String?) {
+        var drawn = 0, problem: String?
+        let name = snap.place?.name ?? snap.station.displayName
+        let item = TVTopShelfSectionedItem(identifier: snap.key)
+        item.title = "\(name) · Beach"
+        item.imageShape = .hdtv
+        if let url = await TopShelfCard.write(snap, now: now, store: store) {
+            item.setImageURL(url, for: .screenScale1x)
+            item.setImageURL(url, for: .screenScale2x)
+            drawn += 1
+        } else {
+            problem = "Couldn't draw the card for \(item.title)"
+        }
+        if let open = TopShelfCard.openURL(snap.key) {
+            item.displayAction = TVTopShelfAction(url: open)
+            item.playAction = TVTopShelfAction(url: open)
+        }
+        // Beside it: the Sea layout (graphs and boat check) for the same location.
+        let sea = TVTopShelfSectionedItem(identifier: snap.key + "-sea")
+        sea.title = "\(name) · Sea"
+        sea.imageShape = .hdtv
+        if let url = await TopShelfCard.writeSea(snap, boat: boat, now: now, store: store) {
+            sea.setImageURL(url, for: .screenScale1x)
+            sea.setImageURL(url, for: .screenScale2x)
+            drawn += 1
+        }
+        sea.displayAction = item.displayAction
+        sea.playAction = item.playAction
+        return (item, sea, drawn, problem)
     }
 }
 
@@ -174,12 +202,16 @@ enum TopShelfCard {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .background(Color(white: 0.08))
             .environment(\.colorScheme, .dark)
-        guard let data = bitmapPNG(view) else { return nil }
+        // Each card's images are released right away (in the extension they piled up across cards).
+        guard let data = autoreleasepool(invoking: { bitmapPNG(view) }) else { return nil }
         let dir = store.directory.appendingPathComponent("topshelf", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let safe = name.replacingOccurrences(of: "/", with: "_")
+        // Only this card's older copies, "<name>-<time>.png": the Beach card's name is a prefix of the Sea card's
+        // ("<id>-sea-<time>.png"), which it used to delete.
         for old in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
-        where old.lastPathComponent.hasPrefix(safe + "-") {
+        where old.pathExtension == "png" && old.deletingPathExtension().lastPathComponent.hasPrefix(safe + "-")
+            && old.deletingPathExtension().lastPathComponent.dropFirst(safe.count + 1).allSatisfy(\.isNumber) {
             try? FileManager.default.removeItem(at: old)
         }
         let url = dir.appendingPathComponent("\(safe)-\(Int(now.timeIntervalSince1970)).png")

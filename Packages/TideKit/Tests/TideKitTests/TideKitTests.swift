@@ -246,12 +246,14 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(alerts.filter { $0.event == "Hazardous Seas Warning" }.map { String($0.id.suffix(10)) } == ["7e5f.001.1"])
     }
 
+    #if !os(tvOS)
     @Test func extensionKeepsTheNotificationKey() {
         let a = AlertNotifier.key("Hazardous Seas Warning", Date(timeIntervalSince1970: 1), eventKey: "KPQR.SE.W.0028")
         let b = AlertNotifier.key("Hazardous Seas Warning", Date(timeIntervalSince1970: 2), eventKey: "KPQR.SE.W.0028")
         #expect(a == b)
         #expect(a != AlertNotifier.key("Hazardous Seas Warning", Date(timeIntervalSince1970: 1), eventKey: "KPQR.SE.W.0026"))
     }
+    #endif
 }
 
 @Suite struct BarTests {
@@ -575,7 +577,7 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let id = "A"
         #expect(store.locationAlerts(for: id, now: now) == .on)
-        store.setLocationAlerts(.paused(until: now + AlertNotifier.pauseLength), for: id)
+        store.setLocationAlerts(.paused(until: now + 86_400), for: id)
         #expect(store.locationAlerts(for: id, now: now) == .paused(until: now + 86_400))
         #expect(store.locationAlerts(for: id, now: now + 86_401) == .on)
         store.setLocationAlerts(.off, for: id)
@@ -628,6 +630,7 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
 
 /// Code review, session 13: an NWS update (new id, same alert) must not notify again.
 @Suite struct NotificationKeyTests {
+    #if !os(tvOS)
     @Test func sameAlertAcrossUpdates() {
         let onset = Date(timeIntervalSince1970: 1_800_000_000)
         #expect(AlertNotifier.key("Gale Warning", onset) == AlertNotifier.key("Gale Warning", onset))
@@ -635,6 +638,7 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(AlertNotifier.key("Gale Warning", onset) != AlertNotifier.key("Storm Warning", onset))
         #expect(AlertNotifier.key("Gale Warning", onset).hasPrefix("v3|"))
     }
+    #endif
 
     @Test func deadline() async {
         let fast = await SnapshotLoader.within(1) { 5 }
