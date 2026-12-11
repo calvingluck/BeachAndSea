@@ -1,7 +1,9 @@
+import ImageIO
 import SwiftUI
 import TVServices
 import TideKit
 import TideUI
+import UniformTypeIdentifiers
 /// Apple TV Top Shelf: one card per saved location, shown when Beach and Sea is in the top row of the
 /// Home Screen. Each card is the extra-large widget layout, rendered to an image.
 final class ContentProvider: TVTopShelfContentProvider {
@@ -46,7 +48,6 @@ final class ContentProvider: TVTopShelfContentProvider {
         let started0 = Date.now
         func mb() -> String { String(format: "%.1f MB", DiagnosticLog.memoryMB()) }
         func secs() -> String { String(format: "%.1f s", Date.now.timeIntervalSince(started0)) }
-        DiagnosticLog.log("Top Shelf memory at start: \(mb())")
         var items: [TVTopShelfSectionedItem] = []
         var missing = 0
         for chunkStart in stride(from: 0, to: favorites.count, by: 2) {
@@ -67,7 +68,6 @@ final class ContentProvider: TVTopShelfContentProvider {
                 for await (i, snap) in group { out[i] = snap }
                 return out
             }
-            DiagnosticLog.log("Top Shelf locations \(chunkStart + 1)–\(chunkStart + chunk.count): \(refresh ? "refreshed" : "saved data") at \(secs()), \(mb())")
             for (i, snap) in snaps.enumerated() {
                 let label = "Location \(chunkStart + i + 1)"
                 guard let snap else { missing += 1; continue }
@@ -79,7 +79,7 @@ final class ContentProvider: TVTopShelfContentProvider {
                 items.append(c.sea)
                 status.cards += c.drawn
                 if let p = c.problem { status.problems.append(p) }
-                DiagnosticLog.log("Top Shelf \(label): cards drawn at \(secs()), \(mb())")
+                DiagnosticLog.log("Top Shelf \(label): \(refresh ? "refreshed" : "saved data"), cards drawn at \(secs()), \(mb())")
             }
         }
         if missing > 0 {
@@ -179,20 +179,33 @@ enum TopShelfCard {
 
     /// Draws into a plain bitmap rather than `renderer.uiImage`: in the Top Shelf extension that returned a
     /// fully transparent image (every card was blank, gray on the TV; found November 30, 2026).
+    /// The PNG is written after the drawing is done and released, straight from the bitmap with ImageIO: the
+    /// extension may use about 25 MB on the Apple TV (measured December 10, 2026), and making the Sea card's PNG
+    /// through `UIImage` while the drawing was still in memory went past it (drawn at 21.8 MB, then stopped).
     @MainActor
     private static func bitmapPNG(_ view: some View) -> Data? {
-        let renderer = ImageRenderer(content: view)
-        renderer.proposedSize = ProposedViewSize(size)
-        var png: Data?
-        renderer.render { _, draw in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
-                                      bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            else { return }
-            draw(ctx)
-            png = ctx.makeImage().flatMap { UIImage(cgImage: $0).pngData() }
+        let image: CGImage? = autoreleasepool {
+            let renderer = ImageRenderer(content: view)
+            renderer.proposedSize = ProposedViewSize(size)
+            var image: CGImage?
+            renderer.render { _, draw in
+                guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                      let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                                          bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+                else { return }
+                draw(ctx)
+                image = ctx.makeImage()
+            }
+            return image
         }
-        return png
+        guard let image else { return nil }
+        return autoreleasepool {
+            let data = NSMutableData()
+            guard let dest = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(dest, image, nil)
+            guard CGImageDestinationFinalize(dest) else { return nil }
+            return data as Data
+        }
     }
 
     @MainActor
@@ -202,8 +215,9 @@ enum TopShelfCard {
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .background(Color(white: 0.08))
             .environment(\.colorScheme, .dark)
+            .environment(\.drawsPicture, true)
         // Each card's images are released right away (in the extension they piled up across cards).
-        guard let data = autoreleasepool(invoking: { bitmapPNG(view) }) else { return nil }
+        guard let data = bitmapPNG(view) else { return nil }
         let dir = store.directory.appendingPathComponent("topshelf", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let safe = name.replacingOccurrences(of: "/", with: "_")
@@ -218,3 +232,4 @@ enum TopShelfCard {
         return (try? data.write(to: url, options: .atomic)) == nil ? nil : url
     }
 }
+

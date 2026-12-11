@@ -6,15 +6,46 @@ import TideKit
 /// `Speech`, so VoiceOver, read-aloud, Siri and (later) Android all say the same thing. Widgets with a
 /// graph also carry its data, so VoiceOver's Audio Graphs can play it as tones.
 extension View {
-    func spoken(_ text: String) -> some View {
-        accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(spoken: text))
+    func spoken(_ text: @autoclosure @escaping () -> String) -> some View {
+        modifier(SpokenLabel(text: text, chart: { nil as NoChart? }))
     }
 
-    func spoken(_ text: String, chart: some AXChartDescriptorRepresentable) -> some View {
-        accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(spoken: text))
-            .accessibilityChartDescriptor(chart)
+    func spoken<C: AXChartDescriptorRepresentable>(_ text: @autoclosure @escaping () -> String,
+                                                   chart: @autoclosure @escaping () -> C) -> some View {
+        modifier(SpokenLabel(text: text, chart: { Optional(chart()) }))
+    }
+}
+
+extension EnvironmentValues {
+    /// Set when a widget layout is drawn into a picture (Apple TV Top Shelf cards): VoiceOver labels and chart
+    /// descriptions are skipped, since a picture can't use them and building them costs memory there.
+    @Entry public var drawsPicture = false
+}
+
+private struct NoChart: AXChartDescriptorRepresentable {
+    func makeChartDescriptor() -> AXChartDescriptor {
+        AXChartDescriptor(title: nil, summary: nil, xAxis: AXNumericDataAxisDescriptor(title: "", range: 0...1, gridlinePositions: []) { _ in "" },
+                          yAxis: AXNumericDataAxisDescriptor(title: "", range: 0...1, gridlinePositions: []) { _ in "" }, additionalAxes: [], series: [])
+    }
+}
+
+/// The label and chart are built only when the view is shown, not when it's drawn into a picture.
+private struct SpokenLabel<C: AXChartDescriptorRepresentable>: ViewModifier {
+    let text: () -> String
+    let chart: () -> C?
+    @Environment(\.drawsPicture) private var drawsPicture
+
+    func body(content: Content) -> some View {
+        if drawsPicture {
+            content
+        } else if let c = chart() {
+            content.accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(spoken: text()))
+                .accessibilityChartDescriptor(c)
+        } else {
+            content.accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(spoken: text()))
+        }
     }
 }
 
