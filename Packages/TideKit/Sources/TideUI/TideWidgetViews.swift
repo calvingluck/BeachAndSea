@@ -708,6 +708,9 @@ struct BuoyPanel: View {
     let d: Display
     /// Extra-large widgets and TV cards: NDBC's full names, two to a row (session 12).
     var spelled = false
+    /// Extra-large Sea layout (December 10, 2026, user's request): labels as bright as the values, and each value
+    /// in the color of its graph line; values with no line of their own stay white.
+    var lineColors = false
 
     var body: some View {
         if spelled { spelledOut } else { short }
@@ -725,44 +728,44 @@ struct BuoyPanel: View {
                     BuoySourceLabel(station: ws, time: nil, now: d.date)
                 }
                 Spacer(minLength: 0)
-                Stat(label: "Ratio", value: d.ratioText, valueColor: d.seaState.isRough ? .red : nil)
+                Stat(label: "Ratio", value: d.ratioText, valueColor: d.seaState.isRough ? .red : nil, brightLabel: lineColors)
             }
             Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 1) {
                 GridRow {
-                    Stat(label: "Wave Height", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true)
-                    Stat(label: "Dominant Wave Period", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true)
+                    Stat(label: "Wave Height", value: Fmt.num(d.seaState.waveHeightFeet ?? w?.waveHeightFeet?.value, 1), unit: "ft", emphasize: true, valueColor: lineColors ? SeaColor.Value.wvht : nil, brightLabel: lineColors)
+                    Stat(label: "Dominant Wave Period", value: Fmt.num(d.seaState.dominantPeriod), unit: "s", emphasize: true, valueColor: lineColors ? SeaColor.Value.dpd : nil, brightLabel: lineColors)
                 }
                 .opacity(d.wavesStale ? 0.45 : 1)
                 GridRow {
-                    Stat(label: "Average Wave Period", value: Fmt.num(w?.averagePeriod?.value, 1), unit: "s")
-                    Stat(label: "Mean Wave Direction", value: dir(w?.meanWaveDirection?.value))
+                    Stat(label: "Average Wave Period", value: Fmt.num(w?.averagePeriod?.value, 1), unit: "s", valueColor: lineColors ? SeaColor.Value.apd : nil, brightLabel: lineColors)
+                    Stat(label: "Mean Wave Direction", value: dir(w?.meanWaveDirection?.value), brightLabel: lineColors)
                 }
                 .opacity(d.wavesStale ? 0.45 : 1)
                 if w?.swellHeightFeet != nil || w?.windWaveHeightFeet != nil {
                     GridRow {
-                        Stat(label: "Swell", value: "\(Fmt.num(w?.swellHeightFeet?.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s", unit: w?.swellDirection ?? "")
-                        Stat(label: "Wind Waves", value: "\(Fmt.num(w?.windWaveHeightFeet?.value, 1))ft \(Fmt.num(w?.windWavePeriod?.value))s", unit: w?.windWaveDirection ?? "")
+                        Stat(label: "Swell", value: "\(Fmt.num(w?.swellHeightFeet?.value, 1))ft \(Fmt.num(w?.swellPeriod?.value))s", unit: w?.swellDirection ?? "", brightLabel: lineColors)
+                        Stat(label: "Wind Waves", value: "\(Fmt.num(w?.windWaveHeightFeet?.value, 1))ft \(Fmt.num(w?.windWavePeriod?.value))s", unit: w?.windWaveDirection ?? "", brightLabel: lineColors)
                     }
                     .opacity(d.wavesStale ? 0.45 : 1)
                 }
                 GridRow {
-                    Stat(label: "Wind Gust", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true)
-                    Stat(label: "Wind Speed", value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt")
+                    Stat(label: "Wind Gust", value: Fmt.num(m?.gustKnots?.value), unit: "kt", emphasize: true, valueColor: lineColors ? SeaColor.Value.gst : nil, brightLabel: lineColors)
+                    Stat(label: "Wind Speed", value: Fmt.num(m?.windSpeedKnots?.value), unit: "kt", valueColor: lineColors ? SeaColor.Value.wspd : nil, brightLabel: lineColors)
                 }
                 .opacity(d.windStale ? 0.45 : 1)
                 GridRow {
-                    Stat(label: "Wind Direction", value: dir(m?.windDirection?.value))
-                    Stat(label: "Visibility", value: Fmt.num(m?.visibilityNM?.value, 1), unit: m?.visibilityNM == nil ? "" : "nmi")
+                    Stat(label: "Wind Direction", value: dir(m?.windDirection?.value), brightLabel: lineColors)
+                    Stat(label: "Visibility", value: Fmt.num(m?.visibilityNM?.value, 1), unit: m?.visibilityNM == nil ? "" : "nmi", brightLabel: lineColors)
                 }
                 .opacity(d.windStale ? 0.45 : 1)
                 GridRow {
-                    Stat(label: "Air Temperature", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F")
-                    Stat(label: "Sea Temperature", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°F")
+                    Stat(label: "Air Temperature", value: Fmt.num((m?.airTempF ?? w?.airTempF)?.value), unit: "°F", valueColor: lineColors ? SeaColor.Value.atmp : nil, brightLabel: lineColors)
+                    Stat(label: "Sea Temperature", value: Fmt.num((w?.waterTempF ?? m?.waterTempF)?.value), unit: "°F", valueColor: lineColors ? SeaColor.Value.wtmp : nil, brightLabel: lineColors)
                 }
                 // The widest pair, outside the columns so it only needs the whole width.
                 HStack(spacing: 10) {
-                    Stat(label: "Sea Level Pressure", value: Fmt.num(p?.value), unit: "hPa" + (t.map { " " + ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? ""))
-                    Stat(label: "Dew Point", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F")
+                    Stat(label: "Sea Level Pressure", value: Fmt.num(p?.value), unit: "hPa" + (t.map { " " + ($0.value >= 0 ? "↑" : "↓") + Fmt.num(abs($0.value), 1) } ?? ""), brightLabel: lineColors)
+                    Stat(label: "Dew Point", value: Fmt.num((m?.dewPointF ?? w?.dewPointF)?.value), unit: "°F", brightLabel: lineColors)
                 }
                 .gridCellColumns(2)
             }

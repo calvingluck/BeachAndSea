@@ -11,6 +11,18 @@ enum SeaColor {
     static let wspd = Color.cyan, gst = Color.orange, wspd10 = Color.blue.opacity(0.6), wspd20 = Color.mint.opacity(0.7)
     static let wtmp = Color.blue, atmp = Color.orange, pres = Color.gray
     static let feel = Contrast.feelsLike, rain = Contrast.rain, ratio = Contrast.ratio, runUp = Contrast.runUp
+
+    /// Values in the extra-large Sea panel, in their graph line's color (December 10, 2026): the same hue,
+    /// darker on light backgrounds so the numbers stay readable (about 4.5:1 or more).
+    enum Value {
+        static let wvht = Contrast.teal
+        static let dpd = Contrast.adaptive(light: 0x4B48C8, dark: 0x7D7AFF)
+        static let apd = Contrast.adaptive(light: 0x8E3CC0, dark: 0xBF5AF2)
+        static let wspd = Contrast.adaptive(light: 0x00708F, dark: 0x64D2FF)
+        static let gst = Contrast.adaptive(light: 0xA85400, dark: 0xFF9F0A)
+        static let atmp = gst
+        static let wtmp = Contrast.adaptive(light: 0x0056C7, dark: 0x409CFF)
+    }
 }
 
 /// Graph window: measured history to the left of "now", NWS forecast to the right.
@@ -384,7 +396,7 @@ public struct ExtraLargeSeaView: View {
     private func readingsPage(count: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             titleRow(count: count)
-            BuoyPanel(d: d, spelled: true)
+            BuoyPanel(d: d, spelled: true, lineColors: true)
             Spacer(minLength: 0)
         }
         .monospacedDigit()
@@ -433,7 +445,7 @@ public struct ExtraLargeSeaView: View {
             .frame(maxWidth: .infinity)
             Divider()
             VStack(alignment: .leading, spacing: 6) {
-                BuoyPanel(d: d, spelled: true)
+                BuoyPanel(d: d, spelled: true, lineColors: true)
                 if boatShown {
                     Divider()
                     BoatBlock(d: d, boat: boat, detailed: true)
@@ -465,7 +477,8 @@ struct SeaKey: View {
                 }
             }
             .font(.caption2)
-            .foregroundStyle(Contrast.secondary)
+            // As bright as the panel's labels (user, December 10, 2026: easier to read).
+            .foregroundStyle(.primary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityHidden(true)
         } else {
@@ -1290,14 +1303,15 @@ struct SeaChart: View {
                 AxisMarks(position: .leading, values: .automatic(desiredCount: 3)) { v in
                     AxisGridLine().foregroundStyle(.secondary.opacity(0.2))
                     AxisValueLabel {
-                        if let y = v.as(Double.self) { Text(Fmt.num(y)).frame(width: 18, alignment: .trailing) }
+                        if let y = v.as(Double.self) { Text(Fmt.num(y)).axisNumber(width: 18, template: "88", alignment: .trailing) }
                     }
                 }
                 // Same width on the right even without a second scale, so stacked graphs line up.
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in
                     AxisValueLabel {
                         if let y = v.as(Double.self) {
-                            Text(rightValues.isEmpty ? "" : Fmt.num(unscale(y))).foregroundStyle(Contrast.secondary).minimumScaleFactor(0.7).frame(width: 28, alignment: .leading)
+                            Text(rightValues.isEmpty ? "" : Fmt.num(unscale(y))).foregroundStyle(Contrast.secondary).minimumScaleFactor(0.7)
+                                .axisNumber(width: 28, template: "8888", alignment: .leading)
                         }
                     }
                 }
@@ -1342,6 +1356,23 @@ struct SeaChart: View {
 }
 
 /// A scale number drawn inside a small widget's graph, on a soft background so the lines don't hide it.
+extension View {
+    /// A graph's scale number in a fixed-width box, so the plot doesn't shift between ticks and stacked graphs
+    /// line up. On Apple TV (the Top Shelf cards) text is about 2.15× larger and the widget widths cut the numbers
+    /// to "…" (December 10, 2026), so there the box is as wide as `template` in the current font.
+    @ViewBuilder func axisNumber(width: CGFloat, template: String, alignment: Alignment) -> some View {
+        #if os(tvOS)
+        ZStack(alignment: alignment) {
+            Text(template).hidden()
+            self
+        }
+        .fixedSize()
+        #else
+        frame(width: width, alignment: alignment)
+        #endif
+    }
+}
+
 struct InsetTick: View {
     let text: String
     let color: Color

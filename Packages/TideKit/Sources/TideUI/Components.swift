@@ -210,11 +210,13 @@ struct Stat: View {
     var color: Color? = nil
     /// Colors the value (the ratio is red when rough).
     var valueColor: Color? = nil
+    /// The label as bright as the value (extra-large Sea layout, December 10, 2026).
+    var brightLabel = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text(label).font(.caption2.weight(color == nil ? .regular : .semibold)).foregroundStyle(color ?? .secondary)
-            Text(value).font(.caption.weight(emphasize ? .bold : .medium)).foregroundStyle(valueColor ?? .primary)
+            Text(label).font(.caption2.weight(color == nil ? .regular : .semibold)).foregroundStyle(color ?? (brightLabel ? .primary : .secondary))
+            Text(value).font(.caption.weight(emphasize ? .bold : .medium)).foregroundStyle(value == "—" ? .primary : (valueColor ?? .primary))
             if !unit.isEmpty { Text(unit).font(.caption2).foregroundStyle(Contrast.secondary) }
         }
         .monospacedDigit()
