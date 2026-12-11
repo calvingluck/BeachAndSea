@@ -542,6 +542,8 @@ public struct ExtraLargeTideView: View {
         }
         .dynamicTypeSize(...WidgetSize.extraLarge.textCeiling)
             .spoken(Speech().summary(d, length: .brief), chart: TideChartDescriptor(d: d))
+            // Warning and bar details as bright as their titles (user, December 10, 2026).
+            .environment(\.brightWarningDetail, true)
     }
 
     /// Page 1 above 110%: the graph and as many warnings as fit beside it, with "+N more" (session 12).
@@ -587,7 +589,7 @@ public struct ExtraLargeTideView: View {
             if pages > 1 {
                 VStack(alignment: .leading, spacing: 5) {
                     if buoys {
-                        BuoyPanel(d: d, spelled: true)
+                        BuoyPanel(d: d, spelled: true, lineColors: true)
                         Divider()
                     }
                     Spacer(minLength: 0)
@@ -599,7 +601,7 @@ public struct ExtraLargeTideView: View {
                 ViewThatFits(in: .vertical) {
                     ForEach([6, 5, 4, 3, 2, 1], id: \.self) { n in
                         VStack(alignment: .leading, spacing: 5) {
-                            BuoyPanel(d: d, spelled: true)
+                            BuoyPanel(d: d, spelled: true, lineColors: true)
                             Divider()
                             BottomSlot(d: d, maxWarningLines: n)
                             Spacer(minLength: 0)
@@ -708,7 +710,7 @@ struct BuoyPanel: View {
     let d: Display
     /// Extra-large widgets and TV cards: NDBC's full names, two to a row (session 12).
     var spelled = false
-    /// Extra-large Sea layout (December 10, 2026, user's request): labels as bright as the values, and each value
+    /// Extra-large layouts, Beach and Sea (December 10, 2026, user's request): labels as bright as the values, and each value
     /// in the color of its graph line; values with no line of their own stay white.
     var lineColors = false
 
@@ -1007,7 +1009,13 @@ struct TideChart: View {
                     .font(.caption2.weight(.semibold)).foregroundStyle(Contrast.runUp)
                     .padding(.horizontal, 3)
                     .background(.background.opacity(0.75), in: RoundedRectangle(cornerRadius: 3))
+                    // Clear of the "−2 ft" scale label and the time labels. On Apple TV text is about 2.15× larger,
+                    // and the widget's offsets left the label over the first times (December 10, 2026).
+                    #if os(tvOS)
+                    .padding(.leading, 64).padding(.bottom, 44)
+                    #else
                     .padding(.leading, 30).padding(.bottom, 20)
+                    #endif
             }
         }
     }

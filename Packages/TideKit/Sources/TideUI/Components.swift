@@ -104,7 +104,13 @@ struct CompactEventRow: View {
 
 // MARK: - Warnings & minus tide
 
+extension EnvironmentValues {
+    /// Extra-large Beach layout: a warning's detail and times as bright as its title (December 10, 2026).
+    @Entry var brightWarningDetail = false
+}
+
 struct WarningLine: View {
+    @Environment(\.brightWarningDetail) private var brightDetail
     let w: BeachWarning
     let now: Date
     var extra = 0
@@ -117,8 +123,8 @@ struct WarningLine: View {
             // One text, so a long title wraps to a second line instead of being cut off.
             let span = w.kind == .bar ? "" : Fmt.span(w.start, w.end, now: now)
             (Text(shortTitle && w.kind != .bar ? w.mixedLabel : w.title).fontWeight(.semibold)
-             + Text(w.detail.map { " " + $0 } ?? "").foregroundColor(Contrast.secondary)
-             + Text(span.isEmpty ? "" : " " + span).foregroundColor(Contrast.secondary))
+             + Text(w.detail.map { " " + $0 } ?? "").foregroundColor(brightDetail ? .primary : Contrast.secondary)
+             + Text(span.isEmpty ? "" : " " + span).foregroundColor(brightDetail ? .primary : Contrast.secondary))
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
             if extra > 0 { Spacer(minLength: 2); Text("+\(extra)").foregroundStyle(Contrast.secondary) }
@@ -210,12 +216,13 @@ struct Stat: View {
     var color: Color? = nil
     /// Colors the value (the ratio is red when rough).
     var valueColor: Color? = nil
-    /// The label as bright as the value (extra-large Sea layout, December 10, 2026).
+    /// The label as bright as the value, in medium weight (extra-large layouts, December 10, 2026).
     var brightLabel = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 2) {
-            Text(label).font(.caption2.weight(color == nil ? .regular : .semibold)).foregroundStyle(color ?? (brightLabel ? .primary : .secondary))
+            Text(label).font(.caption2.weight(color != nil ? .semibold : brightLabel ? .medium : .regular))
+                .foregroundStyle(color ?? (brightLabel ? .primary : .secondary))
             Text(value).font(.caption.weight(emphasize ? .bold : .medium)).foregroundStyle(value == "—" ? .primary : (valueColor ?? .primary))
             if !unit.isEmpty { Text(unit).font(.caption2).foregroundStyle(Contrast.secondary) }
         }
