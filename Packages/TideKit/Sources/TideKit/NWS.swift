@@ -80,8 +80,11 @@ public enum NWSParser {
         struct F: Decodable {
             struct P: Decodable {
                 struct G: Decodable { let UGC: [String]? }
-                struct Params: Decodable { let NWSheadline: [String]? }
+                struct Params: Decodable { let NWSheadline: [String]?; let VTEC: [String]? }
+                struct Ref: Decodable { let identifier: String }
                 let id: String
+                let sent: String?
+                let references: [Ref]?
                 let event: String
                 let headline: String?
                 let description: String?
@@ -149,10 +152,17 @@ public enum NWSParser {
         (try JSONDecoder().decode(ZonesResponse.self, from: data).features ?? []).map(\.properties.id)
     }
 
+    /// Active alerts, one message per NWS event. The active list can still hold a message that a newer one
+    /// replaced (an extension) or cancelled, so the same warning showed twice (Lincoln City, Dec 10, 2026:
+    /// Hazardous Seas Warning 0028 and its extension). Dropped: cancels, messages another one references,
+    /// VTEC events that ended (CAN, EXP, UPG), and all but the newest message of each VTEC event.
     public static func alerts(_ data: Data) throws -> [NWSAlert] {
-        try JSONDecoder().decode(AlertsResponse.self, from: data).features.compactMap { f in
-            let p = f.properties
-            guard (p.status ?? "Actual") == "Actual", p.messageType != "Cancel" else { return nil }
+        let features = try JSONDecoder().decode(AlertsResponse.self, from: data).features.map(\.properties)
+        let replaced = Set(features.flatMap { ($0.references ?? []).map(\.identifier) })
+        let parsed: [NWSAlert] = features.compactMap { p in
+            guard (p.status ?? "Actual") == "Actual", p.messageType != "Cancel", !replaced.contains(p.id) else { return nil }
+            let vtec = p.parameters?.VTEC?.compactMap(VTEC.init) ?? []
+            if let v = vtec.first, ["CAN", "EXP", "UPG"].contains(v.action) { return nil }
             return NWSAlert(
                 id: p.id,
                 event: p.event,
@@ -164,8 +174,32 @@ public enum NWSParser {
                 onset: DateParsing.iso8601(p.onset ?? p.effective),
                 // `expires` is when the product is superseded; `ends` is when the hazard ends.
                 ends: DateParsing.iso8601(p.ends ?? p.expires),
-                zones: p.geocode?.UGC ?? []
+                zones: p.geocode?.UGC ?? [],
+                eventKey: vtec.first?.event,
+                sent: DateParsing.iso8601(p.sent)
             )
+        }
+        var newest: [String: NWSAlert] = [:]
+        for a in parsed {
+            guard let k = a.eventKey else { continue }
+            if let n = newest[k], (n.sent ?? .distantPast) >= (a.sent ?? .distantPast) { continue }
+            newest[k] = a
+        }
+        return parsed.filter { a in a.eventKey.map { newest[$0]?.id == a.id } ?? true }
+    }
+
+    /// An NWS VTEC code, "/O.EXT.KPQR.SE.W.0028.000000T0000Z-261212T0000Z/".
+    struct VTEC {
+        /// NEW, CON, EXT, EXA, EXB, UPG, CAN, EXP, COR, ROU.
+        let action: String
+        /// Office, phenomenon, significance and event number: "KPQR.SE.W.0028".
+        let event: String
+
+        init?(_ s: String) {
+            let f = s.trimmingCharacters(in: CharacterSet(charactersIn: "/")).split(separator: ".").map(String.init)
+            guard f.count >= 6, f[0].count == 1 else { return nil }
+            action = f[1]
+            event = f[2...5].joined(separator: ".")
         }
     }
 }

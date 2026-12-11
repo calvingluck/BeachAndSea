@@ -226,6 +226,34 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
     }
 }
 
+/// Lincoln City, Dec 10, 2026: the Hazardous Seas Warning showed twice in the app.
+@Suite struct AlertDuplicateTests {
+    @Test func oneMessagePerNWSEvent() throws {
+        let alerts = try NWSParser.alerts(try fixture("alerts_PZZ253_duplicates.json"))
+        // Left: warning 0028's extension (not the message it replaced), the advisory. Gone: the cancel,
+        // warning 0026 that it cancelled, the upgraded watch.
+        #expect(alerts.map { String($0.id.suffix(10)) } == ["7e5f.001.1", "7e5f.001.2"])
+        let w = try #require(alerts.first)
+        #expect(w.eventKey == "KPQR.SE.W.0028")
+        #expect(w.ends == DateParsing.iso8601("2026-12-11T16:00:00-08:00"))
+    }
+
+    /// Without references (as when NWS leaves the replaced message in the active list), the newest message wins.
+    @Test func newestMessageWithoutReferences() throws {
+        var json = String(decoding: try fixture("alerts_PZZ253_duplicates.json"), as: UTF8.self)
+        json = json.replacingOccurrences(of: "\"identifier\": \"urn:oid:2.49.0.1.840.0.72628.001.3\"", with: "\"identifier\": \"x\"")
+        let alerts = try NWSParser.alerts(Data(json.utf8))
+        #expect(alerts.filter { $0.event == "Hazardous Seas Warning" }.map { String($0.id.suffix(10)) } == ["7e5f.001.1"])
+    }
+
+    @Test func extensionKeepsTheNotificationKey() {
+        let a = AlertNotifier.key("Hazardous Seas Warning", Date(timeIntervalSince1970: 1), eventKey: "KPQR.SE.W.0028")
+        let b = AlertNotifier.key("Hazardous Seas Warning", Date(timeIntervalSince1970: 2), eventKey: "KPQR.SE.W.0028")
+        #expect(a == b)
+        #expect(a != AlertNotifier.key("Hazardous Seas Warning", Date(timeIntervalSince1970: 1), eventKey: "KPQR.SE.W.0026"))
+    }
+}
+
 @Suite struct BarTests {
     let now = DateParsing.components(2026, 11, 22, 17, 0, 0, TimeZone(identifier: "America/Los_Angeles")!)!
 
@@ -605,7 +633,7 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(AlertNotifier.key("Gale Warning", onset) == AlertNotifier.key("Gale Warning", onset))
         #expect(AlertNotifier.key("Gale Warning", onset) != AlertNotifier.key("Gale Warning", onset + 86400))
         #expect(AlertNotifier.key("Gale Warning", onset) != AlertNotifier.key("Storm Warning", onset))
-        #expect(AlertNotifier.key("Gale Warning", onset).hasPrefix("v2|"))
+        #expect(AlertNotifier.key("Gale Warning", onset).hasPrefix("v3|"))
     }
 
     @Test func deadline() async {

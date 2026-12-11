@@ -169,8 +169,13 @@ public struct NWSAlert: Codable, Hashable, Sendable, Identifiable {
     public var onset: Date?
     public var ends: Date?
     public var zones: [String]
+    /// The NWS event this message belongs to, from its VTEC code ("KPQR.SE.W.0028"): the same across
+    /// updates (CON, EXT), which get new ids. Nil for alerts without VTEC and in older snapshots.
+    public var eventKey: String?
+    /// When NWS sent this message; the newest wins among messages for one event.
+    public var sent: Date?
 
-    public init(id: String, event: String, headline: String, nwsHeadline: String?, description: String, instruction: String? = nil, severity: String, onset: Date?, ends: Date?, zones: [String]) {
+    public init(id: String, event: String, headline: String, nwsHeadline: String?, description: String, instruction: String? = nil, severity: String, onset: Date?, ends: Date?, zones: [String], eventKey: String? = nil, sent: Date? = nil) {
         self.id = id
         self.event = event
         self.headline = headline
@@ -181,6 +186,8 @@ public struct NWSAlert: Codable, Hashable, Sendable, Identifiable {
         self.onset = onset
         self.ends = ends
         self.zones = zones
+        self.eventKey = eventKey
+        self.sent = sent
     }
 }
 

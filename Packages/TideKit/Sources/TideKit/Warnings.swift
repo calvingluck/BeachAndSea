@@ -89,14 +89,17 @@ public struct BeachWarning: Codable, Hashable, Sendable, Identifiable {
     public var detail: String?
     public var start: Date?
     public var end: Date?
+    /// The NWS event (VTEC) the warning comes from, the same across updates; nil for the bar.
+    public var eventKey: String?
 
-    public init(id: String, kind: Kind, title: String, detail: String? = nil, start: Date? = nil, end: Date? = nil) {
+    public init(id: String, kind: Kind, title: String, detail: String? = nil, start: Date? = nil, end: Date? = nil, eventKey: String? = nil) {
         self.id = id
         self.kind = kind
         self.title = title
         self.detail = detail
         self.start = start
         self.end = end
+        self.eventKey = eventKey
     }
 }
 
@@ -117,7 +120,7 @@ public enum WarningRanker {
             if let end = a.ends, end < now { continue }
             guard let kind = BeachWarning.Kind.from(alert: a) else { continue }
             let title = kind == .sneakerWave && !a.event.lowercased().contains("sneaker") ? "Sneaker waves (\(a.event))" : a.event
-            out.append(BeachWarning(id: a.id, kind: kind, title: title, start: a.onset, end: a.ends))
+            out.append(BeachWarning(id: a.id, kind: kind, title: title, start: a.onset, end: a.ends, eventKey: a.eventKey))
         }
         if let bar, bar.isRestricted(now: now) {
             let rec = bar.recreationalRestriction.map { " – \($0) recreational" } ?? ""

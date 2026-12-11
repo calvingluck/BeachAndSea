@@ -574,7 +574,7 @@ private enum Scene {
         let d = Scene.snapshot(warnings: Scene.threeWarnings).display(at: Scene.now)
         let items = AlertNotifier.items(d, speech: Scene.speech)
         #expect(items.map(\.line).contains("Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."))
-        #expect(items.first { $0.id.hasPrefix("v2|bar|") }?.isWarning == true)
+        #expect(items.first { $0.id.hasPrefix("v3|bar|") }?.isWarning == true)
         #expect(items.allSatisfy { !$0.line.isEmpty })
     }
     #endif

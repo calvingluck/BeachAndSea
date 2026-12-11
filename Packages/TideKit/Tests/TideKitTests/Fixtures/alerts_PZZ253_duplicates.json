@@ -1,0 +1,182 @@
+{
+ "features": [
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.2e9c.003.1",
+    "event": "Hazardous Seas Warning",
+    "messageType": "Update",
+    "status": "Actual",
+    "sent": "2026-12-09T10:58:00-08:00",
+    "effective": "2026-12-09T10:58:00-08:00",
+    "onset": "2026-12-09T10:58:00-08:00",
+    "ends": "2026-12-10T01:00:00-08:00",
+    "expires": "2026-12-10T03:00:00-08:00",
+    "severity": "Severe",
+    "headline": "Hazardous Seas Warning",
+    "description": "",
+    "geocode": {
+     "UGC": [
+      "PZZ252",
+      "PZZ253"
+     ]
+    },
+    "parameters": {
+     "VTEC": [
+      "/O.EXT.KPQR.SE.W.0026.000000T0000Z-261210T0900Z/"
+     ]
+    },
+    "references": []
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.72628.001.1",
+    "event": "Hazardous Seas Warning",
+    "messageType": "Cancel",
+    "status": "Actual",
+    "sent": "2026-12-10T00:27:00-08:00",
+    "effective": "2026-12-10T00:27:00-08:00",
+    "onset": "2026-12-10T00:27:00-08:00",
+    "ends": "2026-12-10T01:00:00-08:00",
+    "expires": "2026-12-10T00:42:24-08:00",
+    "severity": "Severe",
+    "headline": "Hazardous Seas Warning",
+    "description": "",
+    "geocode": {
+     "UGC": [
+      "PZZ252",
+      "PZZ253"
+     ]
+    },
+    "parameters": {
+     "VTEC": [
+      "/O.CAN.KPQR.SE.W.0026.000000T0000Z-261210T0900Z/"
+     ]
+    },
+    "references": [
+     {
+      "identifier": "urn:oid:2.49.0.1.840.0.2e9c.003.1",
+      "sent": "2026-12-10T00:27:00-08:00"
+     }
+    ]
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.72628.001.3",
+    "event": "Hazardous Seas Warning",
+    "messageType": "Alert",
+    "status": "Actual",
+    "sent": "2026-12-10T00:27:00-08:00",
+    "effective": "2026-12-10T00:27:00-08:00",
+    "onset": "2026-12-10T10:00:00-08:00",
+    "ends": "2026-12-11T13:00:00-08:00",
+    "expires": "2026-12-10T16:30:00-08:00",
+    "severity": "Severe",
+    "headline": "Hazardous Seas Warning",
+    "description": "",
+    "geocode": {
+     "UGC": [
+      "PZZ252",
+      "PZZ253"
+     ]
+    },
+    "parameters": {
+     "VTEC": [
+      "/O.NEW.KPQR.SE.W.0028.261210T1800Z-261211T2100Z/"
+     ]
+    },
+    "references": []
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.7e5f.001.1",
+    "event": "Hazardous Seas Warning",
+    "messageType": "Update",
+    "status": "Actual",
+    "sent": "2026-12-10T11:05:00-08:00",
+    "effective": "2026-12-10T11:05:00-08:00",
+    "onset": "2026-12-10T11:05:00-08:00",
+    "ends": "2026-12-11T16:00:00-08:00",
+    "expires": "2026-12-11T03:15:00-08:00",
+    "severity": "Severe",
+    "headline": "Hazardous Seas Warning",
+    "description": "",
+    "geocode": {
+     "UGC": [
+      "PZZ252",
+      "PZZ253"
+     ]
+    },
+    "parameters": {
+     "VTEC": [
+      "/O.EXT.KPQR.SE.W.0028.000000T0000Z-261212T0000Z/"
+     ]
+    },
+    "references": [
+     {
+      "identifier": "urn:oid:2.49.0.1.840.0.72628.001.3",
+      "sent": "2026-12-10T11:05:00-08:00"
+     }
+    ]
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.7e5f.001.2",
+    "event": "Small Craft Advisory",
+    "messageType": "Alert",
+    "status": "Actual",
+    "sent": "2026-12-10T11:05:00-08:00",
+    "effective": "2026-12-10T11:05:00-08:00",
+    "onset": "2026-12-11T16:00:00-08:00",
+    "ends": "2026-12-12T07:00:00-08:00",
+    "expires": "2026-12-11T03:15:00-08:00",
+    "severity": "Severe",
+    "headline": "Small Craft Advisory",
+    "description": "",
+    "geocode": {
+     "UGC": [
+      "PZZ252",
+      "PZZ253"
+     ]
+    },
+    "parameters": {
+     "VTEC": [
+      "/O.NEW.KPQR.SC.Y.0138.261212T0000Z-261212T1500Z/"
+     ]
+    },
+    "references": []
+   }
+  },
+  {
+   "properties": {
+    "id": "urn:oid:2.49.0.1.840.0.00c3.003.2",
+    "event": "Gale Watch",
+    "messageType": "Update",
+    "status": "Actual",
+    "sent": "2026-12-09T00:32:00-08:00",
+    "effective": "2026-12-09T00:32:00-08:00",
+    "onset": "2026-12-09T22:00:00-08:00",
+    "ends": "2026-12-10T13:00:00-08:00",
+    "expires": "2026-12-11T00:47:32-08:00",
+    "severity": "Severe",
+    "headline": "Gale Watch",
+    "description": "",
+    "geocode": {
+     "UGC": [
+      "PZZ252",
+      "PZZ253"
+     ]
+    },
+    "parameters": {
+     "VTEC": [
+      "/O.UPG.KPQR.GL.A.0018.261210T0600Z-261210T2100Z/"
+     ]
+    },
+    "references": []
+   }
+  }
+ ]
+}

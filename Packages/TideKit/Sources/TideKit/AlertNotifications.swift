@@ -49,20 +49,22 @@ public enum AlertNotifier {
         var line: String
     }
 
-    /// An alert's key across NWS updates: its name and start (code review, session 13). NWS gives every update
-    /// of an alert (continued, extended) a new id, so the id notified again each time. "v2|" marks the format.
-    static func key(_ event: String, _ start: Date?) -> String {
-        "v2|\(event)|\(start.map { Int($0.timeIntervalSince1970) } ?? 0)"
+    /// An alert's key across NWS updates (code review, session 13): NWS gives every update of an alert
+    /// (continued, extended) a new id, so the id notified again each time. The key is the name and the NWS
+    /// event (VTEC), else the start: an extension can move the start (Hazardous Seas Warning, Dec 10, 2026:
+    /// 10:00 AM, then 11:05 AM), which notified again. "v3|" marks the format.
+    static func key(_ event: String, _ start: Date?, eventKey: String? = nil) -> String {
+        "v3|\(event)|" + (eventKey ?? "\(start.map { Int($0.timeIntervalSince1970) } ?? 0)")
     }
 
     static func items(_ d: StationSnapshot.Display, speech: Speech = Speech()) -> [Item] {
         d.warnings.map { w in
             // The bar's id includes its status, so restricted → closed notifies again.
-            Item(id: w.kind == .bar ? "v2|bar|\(w.title)|\(w.detail ?? "")" : key(w.title, w.start),
+            Item(id: w.kind == .bar ? "v3|bar|\(w.title)|\(w.detail ?? "")" : key(w.title, w.start, eventKey: w.eventKey),
                  isWarning: w.isRed || w.kind == .bar, severity: w.severity, line: speech.warningLine(w, now: d.date))
         } + d.otherAlerts.map { a in
             let s = AlertSeverity(event: a.event)
-            return Item(id: key(a.event, a.onset), isWarning: s == .warning, severity: s, line: speech.alertLine(a, now: d.date))
+            return Item(id: key(a.event, a.onset, eventKey: a.eventKey), isWarning: s == .warning, severity: s, line: speech.alertLine(a, now: d.date))
         }
     }
 
@@ -85,8 +87,8 @@ public enum AlertNotifier {
         let d = snap.display(at: now)
         let all = items(d)
         var previous = store.notifiedAlerts(for: favoriteID)
-        // A list saved with the old ids (before "v2|"): count it as a first check, so the update brings no burst.
-        if let p = previous, !p.isEmpty, !p.contains(where: { $0.hasPrefix("v2|") }) { previous = nil }
+        // A list saved in an older format (before "v3|"): count it as a first check, so the update brings no burst.
+        if let p = previous, !p.isEmpty, !p.contains(where: { $0.hasPrefix("v3|") }) { previous = nil }
         // Remember only current alerts, so the list doesn't grow forever.
         let current = all.map(\.id)
         // The first check after notifications are allowed, or for a newly added location, only notes
