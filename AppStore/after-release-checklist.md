@@ -57,3 +57,5 @@ The pre-submission list is [checklist.md](checklist.md).
 - [ ] Compare the run-up log with NWS sneaker-wave alerts over the 2026–27 winter.
 - [ ] Android, Google TV and Android Auto (phase 3).
 - [ ] **iCloud sync of locations and boat** (decided December 5, 2026: after release): add a location or change the boat once, on every device. Needs the iCloud capability, conflict handling, and a privacy policy update.
+- [ ] **Keep the screen awake during read aloud** (user, December 11, 2026; low priority: on the Apple TV the Back button returns from the screensaver without stopping read aloud). A setting, **on by default**, that prevents the screensaver (and auto-lock) while read aloud is playing or paused (`UIApplication.shared.isIdleTimerDisabled` from `ReadAloud.start` until `stop`). Open: on iPhone/iPad too, or Apple TV only (I recommended all three); where the switch goes and its wording (show first).
+- [ ] **About screen: "vibe-coded"** (user, December 11, 2026: not worth a new upload before 1.0). `AboutView.intro` still says "a free, open-source app"; change it to "a free, vibe-coded, open-source app" in the first update.

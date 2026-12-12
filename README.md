@@ -1,6 +1,6 @@
 # Beach and Sea
 
-**Beach and Sea is a free, open-source app** for iPhone, iPad, Mac and Apple TV that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA. It was built for three things: knowing the tide, planning tide-pool visits, and knowing when the sea is rough. **Beach-walking safety comes first.**
+**Beach and Sea is a free, vibe-coded, open-source app** for iPhone, iPad, Mac and Apple TV that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA. It was built for three things: knowing the tide, planning tide-pool visits, and knowing when the sea is rough. **Beach-walking safety comes first.**
 
 Add a location with your current position or a city, state or ZIP code. The app finds the nearest beach, then its tide station, the nearest wave buoy and wind station, the marine and shore forecast zones, and the nearest harbor bar.
 

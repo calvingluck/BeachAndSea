@@ -81,9 +81,9 @@ Listing text and review notes are in [metadata.md](metadata.md).
 
 - [ ] Version 1.0, build number raised for each upload (`CURRENT_PROJECT_VERSION`, now 5).
 - [x] Archive in Xcode (Product › Archive), validate, upload. Done December 11, 2026: iOS 1.0 (5) and (6) (the second was the iOS archive again, picked by mistake), macOS 1.0 (5), tvOS 1.0 (7) (build 5 was refused: the Top Shelf Info.plist needed `UIRequiredDeviceCapabilities` arm64; `CURRENT_PROJECT_VERSION` is now 7). Archive from a shell with `umask 022` (the Claude shell's 077 left `CodeResources` unreadable to others and the Mac upload was refused).
-- [ ] TestFlight: internal testing on the iPhone, iPad mini and Apple TV (December 11, 2026: iPhone, iPad and Mac installed from TestFlight, basic functions tested, diagnostic logging on; Apple TV still to install), then decide on external testers. User's plan (December 11, 2026): invite friends and family as **external** testers (public link or email; internal would make them App Store Connect users), after the developer name is fixed.
+- [ ] TestFlight: internal testing on the iPhone, iPad mini and Apple TV (December 11, 2026: iPhone, iPad and Mac installed from TestFlight, basic functions tested, diagnostic logging on; Apple TV installed from TestFlight the same day; Top Shelf cards loaded on their own a few minutes later, logging on), then decide on external testers. User's plan (December 11, 2026): invite friends and family as **external** testers (public link or email; internal would make them App Store Connect users), after the developer name is fixed.
 - [ ] Developer name fixed: Membership details showed "Calcin Gluck" (seen in the TestFlight email "By Calcin Gluck"). Correction requested from Apple Developer Support on December 11, 2026. Check that it reads "Calvin Gluck" before submitting.
-- [ ] Submit for review (iOS/iPadOS, macOS and tvOS).
+- [ ] Submit for review (iOS/iPadOS, macOS and tvOS). User's decision (December 11, 2026): **all three together**, after the developer name is fixed; then click Release (manual) on each after approval.
 
 ## Website and support
 

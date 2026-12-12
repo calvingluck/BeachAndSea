@@ -5,7 +5,7 @@ title: Privacy Policy
 
 _Effective November 30, 2026_
 
-Beach and Sea is a free, open-source app. It does not collect, store or share personal information about you.
+Beach and Sea is a free, vibe-coded, open-source app. It does not collect, store or share personal information about you.
 
 **No account, tracking, ads or analytics.** The app has no sign-in, no advertising, no analytics and no tracking of any kind, and it includes no third-party code that does.
 
