@@ -63,24 +63,26 @@ Listing text and review notes are in [metadata.md](metadata.md).
 
 ## App Store Connect
 
-- [ ] Create the app record and reserve the name "Beach and Sea" (bundle ID `cc.gluck.sea`, SKU, primary language).
-- [ ] Category Weather; price Free; availability (US-only data; decide which storefronts).
-- [ ] **App Privacy:** "Data Not Collected". Confirm the optional, user-shared diagnostic and run-up logs still fit
+- [x] Create the app record and reserve the name "Beach and Sea" (bundle ID `cc.gluck.sea`, SKU, primary language). Done December 11, 2026: iOS, macOS and tvOS, SKU `beachandsea`, English (U.S.).
+- [x] Category Weather; price Free; availability (US-only data; decide which storefronts). Decided December 11, 2026: United States only (user), no secondary category.
+- [x] **App Privacy:** "Data Not Collected". Published December 11, 2026, with the privacy policy URL. Confirm the optional, user-shared diagnostic and run-up logs still fit
   Apple's definition (sent only when the person chooses to share).
-- [ ] Age rating questionnaire.
-- [ ] **Accessibility labels** on the product page (VoiceOver, Larger Text, Sufficient Contrast, Differentiate
+- [x] Age rating questionnaire. Done December 11, 2026: 4+, all answers None/No, Not Applicable (not Made for Kids).
+- [x] Done December 11, 2026: iPhone and iPad VoiceOver, Voice Control, Larger Text, Dark Interface, Differentiate Without Color Alone; Mac Dark Interface, Differentiate Without Color Alone; Apple TV VoiceOver, Dark Interface, Differentiate Without Color Alone; URL `https://calvingluck.github.io/BeachAndSea/#accessibility`. Later (can be added after release): test VoiceOver and Voice Control on the Mac; measure contrast against 4.5:1 for Sufficient Contrast; make read-aloud scrolling follow Reduce Motion.
+  **Accessibility labels** on the product page (VoiceOver, Larger Text, Sufficient Contrast, Differentiate
   Without Color, …), matching what the README's Accessibility section claims.
 - [ ] Export compliance: `ITSAppUsesNonExemptEncryption` is set; confirm the answer (HTTPS only).
-- [ ] Support URL, privacy policy URL, marketing URL, copyright line.
-- [ ] Description, keywords, promotional text, subtitle (from `metadata.md`; "open-source" in the first sentence).
-- [ ] Screenshots: iPhone 6.9", iPad 13", Mac, Apple TV; widgets and Lock Screen included.
-- [ ] Review notes: US-only data, try "Newport, OR"; location permission optional; how to add widgets; Top Shelf.
+- [x] Support URL, privacy policy URL, marketing URL, copyright line. Done December 11, 2026 on the iOS, macOS and tvOS 1.0 pages.
+- [x] Description, keywords, promotional text, subtitle (from `metadata.md`; "open-source" in the first sentence). Done December 11, 2026: subtitle "Tides, buoys, sailing, safety"; separate Mac and TV descriptions; TV keywords swap "widget" for "ocean".
+- [x] Screenshots: iPhone 6.9", iPad 13", Mac, Apple TV. Done December 11, 2026 (Newport, 30 ft cruiser; widgets shown as in-app previews), in `images/2026-12-11_appstore_screenshots/`.
+- [x] Review notes: US-only data, try "Newport, OR"; location permission optional; how to add widgets; Top Shelf. Done December 11, 2026 (per-platform notes), with contact details; Version Release: manual on all three.
 
 ## Build and release
 
 - [ ] Version 1.0, build number raised for each upload (`CURRENT_PROJECT_VERSION`, now 5).
-- [ ] Archive in Xcode (Product › Archive), validate, upload.
-- [ ] TestFlight: internal testing on the iPhone, iPad mini and Apple TV, then decide on external testers.
+- [x] Archive in Xcode (Product › Archive), validate, upload. Done December 11, 2026: iOS 1.0 (5) and (6) (the second was the iOS archive again, picked by mistake), macOS 1.0 (5), tvOS 1.0 (7) (build 5 was refused: the Top Shelf Info.plist needed `UIRequiredDeviceCapabilities` arm64; `CURRENT_PROJECT_VERSION` is now 7). Archive from a shell with `umask 022` (the Claude shell's 077 left `CodeResources` unreadable to others and the Mac upload was refused).
+- [ ] TestFlight: internal testing on the iPhone, iPad mini and Apple TV (December 11, 2026: iPhone, iPad and Mac installed from TestFlight, basic functions tested, diagnostic logging on; Apple TV still to install), then decide on external testers. User's plan (December 11, 2026): invite friends and family as **external** testers (public link or email; internal would make them App Store Connect users), after the developer name is fixed.
+- [ ] Developer name fixed: Membership details showed "Calcin Gluck" (seen in the TestFlight email "By Calcin Gluck"). Correction requested from Apple Developer Support on December 11, 2026. Check that it reads "Calvin Gluck" before submitting.
 - [ ] Submit for review (iOS/iPadOS, macOS and tvOS).
 
 ## Website and support

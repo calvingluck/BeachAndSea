@@ -14,6 +14,10 @@ enum AlertNotifications {
 
     /// Asks once, when there's a saved location to watch.
     static func requestPermission() {
+        #if DEBUG
+        // Simulator screenshots: `-noPermissionPrompt` keeps the system dialog off the page.
+        if ProcessInfo.processInfo.arguments.contains("-noPermissionPrompt") { return }
+        #endif
         Task {
             let center = UNUserNotificationCenter.current()
             guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
