@@ -309,7 +309,7 @@ All data is public and comes from NOAA:
 | Buoys | NDBC real-time readings, spectral data (swell and wind waves) and derived wind speed at 10 m and 20 m above sea level; 48 hours kept for graphs, including swell height and period for the run-up index | 30 min |
 | Sea forecast | NWS grid forecast at the wave buoy's position: wave height and period, wind, gusts, direction, air temperature, heat index, apparent temperature (feels like), chance of rain and thunder, visibility and the weather type (for fog). The grid has no pressure or sea-temperature forecast. | 1 h |
 | Weather station | NWS observations from the nearest airport weather station within 25 nm of the beach (e.g. Newport, KONP): whether it rained and the visibility, for past rain and fog on the Weather graph. Rain amounts are often missing, so only "rained" is shown. | 1 h |
-| Nearest stations | NDBC active stations: the wave buoy is the nearest with wave height and period in the last 6 hours; the wind station the nearest with wind and gusts | 24 h |
+| Nearest stations | NDBC active stations: the wave buoy is the nearest with wave height and period in the last 6 hours; the wind station the nearest reporting both wind and gusts, unless it is more than 20 nm farther than the nearest with wind alone (then the nearest with either) | 24 h |
 | Alerts | NWS active alerts for the marine zone and the shore zone (beach alerts are issued for land zones); the app also checks county and fire-weather zones | 30 min |
 | Marine forecast text | NWS zone forecast | 30 min |
 | Model forecasts | NOAA GFS mean sea-level pressure (every 3 h) and WaveWatch III swell height and period (hourly) at the wave buoy, from NOAA CoastWatch ERDDAP (served by PacIOOS) | 1 h |
@@ -495,7 +495,7 @@ TEST_RUNNER_RENDER_DIR=/tmp/render xcodebuild test -scheme TideKit-Package \
   -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:TideUITests   # with Dynamic Type
 ```
 
-Debug builds accept launch options for simulator testing: `-seedLocation <lat> <lon> <name>` adds and opens a location, `-scrollTo <0…1>` opens the page part way down, `-openBoatEditor` opens the boat dialog, and `-readAloud` starts reading.
+Debug builds accept launch options for simulator testing: `-seedLocation <lat> <lon> <name>` adds and opens a location, `-scrollTo <0…1>` opens the page part way down, `-openBoatEditor` opens the boat dialog, `-readAloud` starts reading, `-pauseAfter <s>` presses Pause after that many seconds, and `-noPermissionPrompt` skips the notification permission request (for screenshots).
 
 ### Notes
 

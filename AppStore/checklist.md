@@ -54,7 +54,7 @@ Listing text and review notes are in [metadata.md](metadata.md).
 ## Testing on devices
 
 - [ ] Beach Glance in a car (CarPlay).
-- [ ] Whether a notification posted by a widget arrives as Time Sensitive (if not, have the app post them).
+- [x] Time Sensitive notifications: confirmed by the user on the iPhone with the TestFlight build (December 12, 2026), after adding locations near several bars.
 - [x] iPad mini: everything since the last install, including the smallest widgets. Done December 5 (user), with read aloud and the Apple TV.
 - [x] Read aloud on the Mac. Works (user, December 5); also Back/Forward, per-alert sections and place names on the iPhone.
 - [x] The "Please share feedback." link. Works on the iPhone (user, December 5).
@@ -71,7 +71,7 @@ Listing text and review notes are in [metadata.md](metadata.md).
 - [x] Done December 11, 2026: iPhone and iPad VoiceOver, Voice Control, Larger Text, Dark Interface, Differentiate Without Color Alone; Mac Dark Interface, Differentiate Without Color Alone; Apple TV VoiceOver, Dark Interface, Differentiate Without Color Alone; URL `https://calvingluck.github.io/BeachAndSea/#accessibility`. Later (can be added after release): test VoiceOver and Voice Control on the Mac; measure contrast against 4.5:1 for Sufficient Contrast; make read-aloud scrolling follow Reduce Motion.
   **Accessibility labels** on the product page (VoiceOver, Larger Text, Sufficient Contrast, Differentiate
   Without Color, …), matching what the README's Accessibility section claims.
-- [ ] Export compliance: `ITSAppUsesNonExemptEncryption` is set; confirm the answer (HTTPS only).
+- [x] Export compliance: `ITSAppUsesNonExemptEncryption` = false in the app's Info.plist (HTTPS only, exempt); App Store Connect asks nothing more.
 - [x] Support URL, privacy policy URL, marketing URL, copyright line. Done December 11, 2026 on the iOS, macOS and tvOS 1.0 pages.
 - [x] Description, keywords, promotional text, subtitle (from `metadata.md`; "open-source" in the first sentence). Done December 11, 2026: subtitle "Tides, buoys, sailing, safety"; separate Mac and TV descriptions; TV keywords swap "widget" for "ocean".
 - [x] Screenshots: iPhone 6.9", iPad 13", Mac, Apple TV. Done December 11, 2026 (Newport, 30 ft cruiser; widgets shown as in-app previews), in `images/2026-12-11_appstore_screenshots/`.
@@ -79,14 +79,14 @@ Listing text and review notes are in [metadata.md](metadata.md).
 
 ## Build and release
 
-- [ ] Version 1.0, build number raised for each upload (`CURRENT_PROJECT_VERSION`, now 5).
+- [x] Version 1.0, build number raised for each upload (`CURRENT_PROJECT_VERSION`, now 7).
 - [x] Archive in Xcode (Product › Archive), validate, upload. Done December 11, 2026: iOS 1.0 (5) and (6) (the second was the iOS archive again, picked by mistake), macOS 1.0 (5), tvOS 1.0 (7) (build 5 was refused: the Top Shelf Info.plist needed `UIRequiredDeviceCapabilities` arm64; `CURRENT_PROJECT_VERSION` is now 7). Archive from a shell with `umask 022` (the Claude shell's 077 left `CodeResources` unreadable to others and the Mac upload was refused).
-- [ ] TestFlight: internal testing on the iPhone, iPad mini and Apple TV (December 11, 2026: iPhone, iPad and Mac installed from TestFlight, basic functions tested, diagnostic logging on; Apple TV installed from TestFlight the same day; Top Shelf cards loaded on their own a few minutes later, logging on), then decide on external testers. User's plan (December 11, 2026): invite friends and family as **external** testers (public link or email; internal would make them App Store Connect users), after the developer name is fixed.
+- [x] TestFlight: internal testing on the iPhone, iPad mini and Apple TV (December 11, 2026: iPhone, iPad and Mac installed from TestFlight, basic functions tested, diagnostic logging on; Apple TV installed from TestFlight the same day; Top Shelf cards loaded on their own a few minutes later, logging on), then decide on external testers. User's plan (December 11, 2026): invite friends and family as **external** testers (public link or email; internal would make them App Store Connect users), after the developer name is fixed.
 - [ ] Developer name fixed: Membership details showed "Calcin Gluck" (seen in the TestFlight email "By Calcin Gluck"). Correction requested from Apple Developer Support on December 11, 2026. Check that it reads "Calvin Gluck" before submitting.
 - [ ] Submit for review (iOS/iPadOS, macOS and tvOS). User's decision (December 11, 2026): **all three together**, after the developer name is fixed; then click Release (manual) on each after approval.
 
 ## Website and support
 
 - [ ] Donations: set up GitHub Sponsors (or similar) and link it from the README and maybe About.
-- [ ] README and `privacy.md` match the shipped app.
+- [x] README and `privacy.md` match the shipped app (checked December 12, 2026 against the code: wind-station rule and Debug launch options corrected in the README; privacy page unchanged).
 - [ ] Later in the 2026–27 winter: compare the run-up log with NWS sneaker-wave alerts (not blocking).
