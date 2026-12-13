@@ -11,7 +11,14 @@ public struct SharedStore: Sendable {
     private let defaultsSuite: String?
 
     public init(appGroup: String = SharedStore.appGroup) {
-        if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) {
+        #if canImport(Darwin)
+        let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+        #else
+        // Linux and Android have no App Groups; on Android the app and its widgets share one sandbox,
+        // and the Android app can pass its own files directory through init(directory:).
+        let groupURL: URL? = nil
+        #endif
+        if let url = groupURL {
             #if os(tvOS)
             // tvOS only lets apps write files in Caches (which it may empty when space is short).
             directory = url.appendingPathComponent("Library/Caches/BeachAndSea", isDirectory: true)
