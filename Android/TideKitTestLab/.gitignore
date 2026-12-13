@@ -1,0 +1,6 @@
+# Built by make_payload.sh (runner, Swift libraries, data folders: ~120 MB)
+payload/
+build/
+app/build/
+.gradle/
+local.properties
