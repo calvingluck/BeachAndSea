@@ -1,0 +1,41 @@
+# Skip (Fuse) trial: Components.swift on Android
+
+December 13, 2026. Skip 1.9.26, Swift SDK for Android 6.4.3, Android 16 emulator (API 36, Pixel 8 profile).
+
+The app shows every view in `Packages/TideKit/Sources/TideUI/Components.swift` with the widget previews'
+sample data (`StationSnapshot.preview`). TideKit is used unchanged, as a local package. `Components.swift`,
+`Format.swift` and `Visuals.swift` are copies; every change is marked "Skip trial" or `#if os(Android)`.
+
+## Result
+
+All 12 views run on Android, in light and dark mode. Colors, the ROUGH badge, tide rows, minus-tide line,
+run-up line, stats and alert text carry over. `Format.swift` (times, feet, spans) needed no change.
+
+## What had to change (8 changes)
+
+| # | Problem on Android | Change |
+|---|---|---|
+| 1 | `private` `@Environment` property can't be bridged | made it internal |
+| 2 | `@Entry` macro missing | long-form `EnvironmentKey` (works on both) |
+| 3 | `UIColor`/`NSColor` dynamic colors (Contrast) | light/dark color sets in `Module.xcassets`, `Color(name, bundle: .module)` on Android |
+| 4 | Two-color (palette) SF Symbols | alert shapes drawn with SwiftUI shapes (`DrawnSeverityBadge`: octagon, triangle, square) |
+| 5 | Unknown SF Symbols draw as a black ⚠ (arrow.down, octagon, square, triangle, info.square.fill, exclamationmark.octagon.fill, diamond.fill, dot.radiowaves.up.forward) | `Symbol(name)`: characters (↑ ↓ ◆ ((·))) or drawn shapes on Android; SF Symbols aren't licensed for Android anyway |
+| 6 | `monospacedDigit()` missing | `tabularDigits()`: no-op on Android (Roboto digits are already tabular) |
+| 7 | `Text + Text` missing | alert line: title and details stacked in a VStack (two lines instead of one wrapping paragraph) |
+| 8 | `Text(Image)` missing | buoy label: the one-line form |
+
+Test screen only: `ForEach` ids must be unique across a whole `List` (Compose keys); iOS tolerated duplicates, Android crashed.
+
+## Differences still visible
+
+- Dates: Android's Foundation formats "Fri, 22 Jan" where iOS says "Fri, Jan 22" (same en-US locale).
+- The alert line takes two lines on Android (change 7).
+- The buoy icon is the text "((·))"; a drawn icon or a Material icon would look better.
+
+## Build notes
+
+- Order that works: `rm -rf .build && skip android build`, then `gradle assembleDebug` in `Android/`.
+  Mixing `swift build` (Mac) between them broke the Gradle step (generated `Package.swift` missing).
+- The shell's open-file limit (1024) can break a cold Gradle build: `gradle --stop` and rerun.
+- iPhone simulator: `xcodebuild -workspace Project.xcworkspace -scheme "SkipTrial App" SKIP_ACTION=none ...`;
+  launch options `-from N` (start at section N) and `-dark`.
