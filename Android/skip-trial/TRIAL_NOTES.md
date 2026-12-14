@@ -39,3 +39,21 @@ Test screen only: `ForEach` ids must be unique across a whole `List` (Compose ke
 - The shell's open-file limit (1024) can break a cold Gradle build: `gradle --stop` and rerun.
 - iPhone simulator: `xcodebuild -workspace Project.xcworkspace -scheme "SkipTrial App" SKIP_ACTION=none ...`;
   launch options `-from N` (start at section N) and `-dark`.
+
+## Tide chart, option A (SwiftUI paths), December 13, 2026
+
+`PathTideChart.swift` draws TideUI's Beach tide chart with SwiftUI `Path`s (SkipUI in native mode has
+`Path` and shapes, but no `Canvas` or Charts): 24 h back and ahead, curve and gradient area, dashed −2 ft line
+(labeled), now line and dot, ▲ highs and ▼ lows, the run-up index (solid measured, dashed forecast, ◆, right-hand
+scale), "N ft" scale in teal, times every 6 hours, "interpolated from hi/lo". The numbers are in
+`TideChartModel`, apart from the drawing. Same code on iPhone and Android; the iPhone screen also shows the real
+Swift Charts medium widget (`TideUI.MediumTideView`, Apple only) for comparison.
+
+Accessibility: SkipUI has accessibilityLabel/Value/Hint/Hidden only. Missing on Android:
+`accessibilityElement(children:)`, `accessibilityChildren`, input labels (Voice Control), custom actions,
+rotors, traits and chart descriptors. Workaround for the chart: the drawing is `accessibilityHidden(true)` and
+the frame carries `accessibilityLabel(Text(verbatim: Speech().tideChart(d)))`; `uiautomator dump` shows one
+node with the approved summary. A `String` label needs `isEnabled:` in SkipUI; `Text(verbatim:)` works on both.
+
+Found on Android: the ROUGH badge's icon (Label systemImage) is announced as "exclamationmark.triangle.fill"
+(needs hiding); time labels read "12 a" instead of "12a".

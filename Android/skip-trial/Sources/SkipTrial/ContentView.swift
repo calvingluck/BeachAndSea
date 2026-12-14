@@ -1,5 +1,8 @@
 import SwiftUI
 import TideKit
+#if canImport(TideUI)
+import TideUI
+#endif
 
 /// Skip trial: every view in TideUI's Components.swift, drawn with the widget previews' sample data,
 /// so the Android screen can be compared with the same screen on the iPhone.
@@ -35,6 +38,14 @@ struct ComponentGallery: View {
         let rough = StationSnapshot.preview(now: now, rough: true, warnings: true).display(at: now)
         let calm = StationSnapshot.preview(now: now, rough: false, warnings: false).display(at: now)
         List {
+            if first <= 1 { Section("Tide chart (SwiftUI paths)") {
+                PathTideChart(d: rough).frame(height: 190)
+            } }
+            #if canImport(TideUI)
+            if first <= 1 { Section("Swift Charts (iOS widget, medium)") {
+                TideUI.MediumTideView(rough).frame(width: 338, height: 158).padding(.vertical, 6)
+            } }
+            #endif
             if first <= 1 { Section("TrendLabel") {
                 TrendLabel(d: rough)
                 TrendLabel(d: rough, font: .caption, showWord: false)

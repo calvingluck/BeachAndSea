@@ -17,7 +17,9 @@ let package = Package(
     targets: [
         .target(name: "SkipTrial", dependencies: [
             .product(name: "SkipFuseUI", package: "skip-fuse-ui"),
-            .product(name: "TideKit", package: "TideKit")
+            .product(name: "TideKit", package: "TideKit"),
+            // Apple only: the real Swift Charts widget view, to compare with the Android chart.
+            .product(name: "TideUI", package: "TideKit", condition: .when(platforms: [.iOS, .macOS]))
         ], resources: [.process("Resources")], plugins: [.plugin(name: "skipstone", package: "skip")]),
     ]
 )
