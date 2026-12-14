@@ -14,6 +14,7 @@ struct LiveCharts: View {
         VStack(alignment: .leading, spacing: 10) {
             if let snap {
                 let d = snap.display(at: .now)
+                RightNowView(snap: snap)
                 Text("Southbeach, loaded in \(Fmt.num(seconds, 1)) s" + (snap.errors.isEmpty ? "" : ", problems: " + snap.errors.keys.sorted().joined(separator: ", ")))
                     .font(.caption).foregroundStyle(Contrast.secondary)
                 if !ProcessInfo.processInfo.arguments.contains("-appleOnly") {

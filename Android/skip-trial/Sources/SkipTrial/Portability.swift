@@ -28,12 +28,23 @@ struct Symbol: View {
         case "arrow.down": Text("↓").fontWeight(.bold)
         case "diamond.fill": Text("◆")
         case "dot.radiowaves.up.forward": Text("((·))")
+        // Google Material Symbols (Apache 2.0) in Module.xcassets, tinted like the SF Symbol.
+        case "water.waves": material("waves")
+        case "thermometer.medium": material("thermostat")
+        case "wind": material("air")
+        case "checkmark.circle": material("check_circle")
         default: Image(systemName: name)
         }
         #else
         Image(systemName: name)
         #endif
     }
+
+    #if os(Android)
+    private func material(_ file: String) -> some View {
+        Image("Material.\(file)", bundle: .module).renderingMode(.template).resizable().scaledToFit().frame(width: 20, height: 20)
+    }
+    #endif
 }
 
 #if os(Android)

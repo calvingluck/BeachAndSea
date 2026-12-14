@@ -71,3 +71,21 @@ the approved summary.
 
 Differences from the iOS charts: time labels on the clock (12a, 12p) where iOS counts 12 hours from the start
 (07, 19); fewer scale numbers (2–3 instead of 3–4).
+
+## Right now on Android, December 13, 2026
+
+`RightNowView.swift` copies the app's "Right now" box (`AlertTitles` + `RightNowRows` from
+`Sea/StationSections.swift`, plus `alertTitle`, which lives in the app, not TideKit) and runs it on live data.
+Changes for SkipUI: the alert name and time are two texts (no Text interpolation of Texts); on Android the
+sea-temperature and tide values are HStacks of texts (no `Text + Text`; Apple keeps the concatenation, which
+wraps); no accessibility-size layout (needs `dynamicTypeSize`); the SafetyNote text inline.
+
+Icons: SkipUI maps only some SF Symbols to Material icons; `water.waves`, `thermometer.medium` and `wind` drew as
+a black ⚠, which is misleading in a safety app. They're now Google Material Symbols (Outlined; Apache 2.0, see
+`Resources/Module.xcassets/MATERIAL_SYMBOLS_LICENSE.txt`) as template SVG image sets (`Material.waves`,
+`.thermostat`, `.air`, `.check_circle`), mapped in `Symbol` on Android only. Custom `.symbolset`s for
+`Image(systemName:)` are looked up only in the main bundle, so image sets with `bundle: .module` are used instead.
+
+TalkBack (uiautomator): one stop per alert, the bar and each line, with the approved sentences
+("Seas rough: waves 7.9 feet every 11 seconds.", "Sea temperature 57 degrees, cold shock: …"). Pattern: hide the
+drawn row inside a wrapper and put the label on the wrapper (a label on the hidden view itself is dropped).
