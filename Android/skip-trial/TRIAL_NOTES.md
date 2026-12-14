@@ -57,3 +57,17 @@ node with the approved summary. A `String` label needs `isEnabled:` in SkipUI; `
 
 Found on Android: the ROUGH badge's icon (Label systemImage) is announced as "exclamationmark.triangle.fill"
 (needs hiding); time labels read "12 a" instead of "12a".
+
+## Sea charts and live data, December 13, 2026
+
+`PathSeaChart.swift` ports TideUI's SeaChart (medium and up) to SwiftUI paths: measured lines (solid, area under
+the main one), forecasts as dashed steps (Swift Charts' `.stepEnd`), shape markers every 6 hours (○ ▲ ▼ as
+characters), the right-hand scale (periods, pressure), wind arrows (a rotated ↑), chance-of-rain bars with the
+peak labeled, past rain strip, fog bands. `SeaChartModel` holds the numbers. `LiveCharts.swift` loads Southbeach
+with TideKit's own `SnapshotLoader().refresh` and draws the tide chart and the three Sea charts: on Android the
+whole NOAA refresh worked (about 9.7 s, no errors). On Apple it also shows `TideUI.MediumSeaView` for comparison
+(launch option `-appleOnly` shows only those). TalkBack: each chart is one stop with `Speech().graph(...)`,
+the approved summary.
+
+Differences from the iOS charts: time labels on the clock (12a, 12p) where iOS counts 12 hours from the start
+(07, 19); fewer scale numbers (2–3 instead of 3–4).

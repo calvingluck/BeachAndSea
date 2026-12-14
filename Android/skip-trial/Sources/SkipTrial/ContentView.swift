@@ -31,13 +31,16 @@ struct ComponentGallery: View {
     var first: Int {
         let a = ProcessInfo.processInfo.arguments
         if let i = a.firstIndex(of: "-from"), i + 1 < a.count, let n = Int(a[i + 1]) { return n }
-        return 1
+        return 0
     }
 
     var body: some View {
         let rough = StationSnapshot.preview(now: now, rough: true, warnings: true).display(at: now)
         let calm = StationSnapshot.preview(now: now, rough: false, warnings: false).display(at: now)
         List {
+            if first <= 0 { Section("Live charts (SwiftUI paths)") {
+                LiveCharts()
+            } }
             if first <= 1 { Section("Tide chart (SwiftUI paths)") {
                 PathTideChart(d: rough).frame(height: 190)
             } }
