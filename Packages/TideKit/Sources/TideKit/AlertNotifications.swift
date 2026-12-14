@@ -33,9 +33,6 @@ public enum LocationAlerts: Equatable, Sendable {
     case on, paused(until: Date), off
 }
 
-#if canImport(UserNotifications) && !os(tvOS)
-import UserNotifications
-
 /// Posts a notification for each alert not yet notified for a location (user-approved, session 9):
 /// title the location, body the read-aloud line. Run by the app and by the widgets after each refresh;
 /// the shared "notified" list keeps them from both notifying.
@@ -74,7 +71,14 @@ public enum AlertNotifier {
     public static let pauseAction = "pause24"
     public static let offAction = "off"
     public static let pauseLength: TimeInterval = 24 * 3600
+}
 
+// Posting uses Apple's notification center. The logic above (which alerts notify, their keys and
+// wording) is shared, so another platform (Android) can post the same notifications its own way.
+#if canImport(UserNotifications) && !os(tvOS)
+import UserNotifications
+
+extension AlertNotifier {
     public static func check(_ snap: StationSnapshot, favoriteID: String, now: Date = .now,
                              store: SharedStore = .shared) async {
         let center = UNUserNotificationCenter.current()

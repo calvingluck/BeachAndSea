@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public enum TideKitError: Error, LocalizedError, Sendable {
     case http(url: String, status: Int)

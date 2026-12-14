@@ -1,3 +1,5 @@
+// Live tests use CoreLocation geocoding, which exists only on Apple platforms.
+#if canImport(CoreLocation)
 import CoreLocation
 import Foundation
 import Testing
@@ -89,3 +91,5 @@ struct LiveTests {
         #expect(s.marineZone != nil && s.shoreZone != nil && s.waveBuoy != nil)
     }
 }
+
+#endif
