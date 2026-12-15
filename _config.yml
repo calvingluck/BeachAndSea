@@ -15,6 +15,7 @@ exclude:
   - Config
   - Packages
   - Tools
+  - Android
   - AppStore
   - Sea.xcodeproj
   - images
