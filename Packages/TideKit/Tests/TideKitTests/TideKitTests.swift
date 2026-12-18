@@ -565,6 +565,15 @@ private let southbeach = TideStation(id: "9435380", name: "Southbeach", state: "
         #expect(DiagnosticLog.label(for: "B", in: favs) == "Location 2")
         #expect(DiagnosticLog.label(for: "Z", in: favs) == "a location not in the saved list")
     }
+
+    /// 1.0.1: the shared file's name starts with the local date and time.
+    @Test func exportNameHasDateAndTime() throws {
+        let la = TimeZone(identifier: "America/Los_Angeles")!
+        let d = try #require(DateParsing.components(2026, 12, 12, 13, 44, 0, la))
+        #expect(DiagnosticLog.exportName(at: d, timeZone: la) == "20261212_1344 Beach and Sea diagnostic log.txt")
+        let morning = try #require(DateParsing.components(2027, 1, 5, 7, 3, 0, la))
+        #expect(DiagnosticLog.exportName(at: morning, timeZone: la) == "20270105_0703 Beach and Sea diagnostic log.txt")
+    }
 }
 
 @Suite struct LocationAlertsTests {

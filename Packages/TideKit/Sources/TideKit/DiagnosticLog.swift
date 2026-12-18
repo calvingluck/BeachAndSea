@@ -107,18 +107,35 @@ public enum DiagnosticLog {
         return header + "\n\n" + (lines.isEmpty ? "(no entries)" : lines.joined(separator: "\n")) + "\n"
     }
 
-    static var exportURL: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Beach and Sea diagnostic log.txt") }
+    static let exportSuffix = "Beach and Sea diagnostic log.txt"
 
-    /// Writes the export to a temporary file named for sharing.
-    public static func exportFile(header: String) throws -> URL {
-        try text(header: header).write(to: exportURL, atomically: true, encoding: .utf8)
-        return exportURL
+    /// The shared file's name starts with the local date and time, "20261212_1344 Beach and Sea diagnostic
+    /// log.txt" (1.0.1, user's request December 12, 2026): saving it doesn't ask to overwrite the last one,
+    /// and the files are easy to tell apart.
+    static func exportName(at date: Date, timeZone: TimeZone = .current) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        let c = cal.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        return String(format: "%04d%02d%02d_%02d%02d ", c.year!, c.month!, c.day!, c.hour!, c.minute!) + exportSuffix
     }
 
-    /// Deletes the shared copy (session 11). The share button doesn't say when sharing is done, so this runs
-    /// when About closes, when logging is turned off and at the next launch, not right after sharing.
+    /// Writes the export to a temporary file named for sharing.
+    public static func exportFile(header: String, now: Date = .now) throws -> URL {
+        deleteExport()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(exportName(at: now))
+        try text(header: header).write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    /// Deletes the shared copy (session 11), whatever its date (and the undated name used before 1.0.1).
+    /// The share button doesn't say when sharing is done, so this runs when About closes, when logging is
+    /// turned off and at the next launch, not right after sharing.
     public static func deleteExport() {
-        try? FileManager.default.removeItem(at: exportURL)
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory
+        for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where name.hasSuffix(exportSuffix) {
+            try? fm.removeItem(at: dir.appendingPathComponent(name))
+        }
     }
 }
 

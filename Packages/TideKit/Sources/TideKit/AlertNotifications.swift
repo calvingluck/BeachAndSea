@@ -54,10 +54,27 @@ public enum AlertNotifier {
         "v3|\(event)|" + (eventKey ?? "\(start.map { Int($0.timeIntervalSince1970) } ?? 0)")
     }
 
+    /// A bar's key: its name and status only (1.0.1; user-approved December 12, 2026). Restricted ↔ closed
+    /// notifies again; a reworded or changed size limit doesn't (Depoe Bay notified 3 times as the Coast Guard
+    /// wrote "30'", "30ft" and "30 feet"). Until 1.0.1 the key ended with the whole detail.
+    static func barKey(_ title: String, _ detail: String?) -> String {
+        "v3|bar|\(title)|" + (detail?.hasPrefix("Closed") == true ? "Closed" : "Restricted")
+    }
+
+    /// Converts bar keys saved before 1.0.1 ("v3|bar|<title>|Restricted – 30ft recreational") to `barKey`,
+    /// so the update doesn't notify a restriction already notified.
+    static func migrated(_ seen: Set<String>) -> Set<String> {
+        Set(seen.map { s in
+            guard s.hasPrefix("v3|bar|") else { return s }
+            let parts = s.split(separator: "|", maxSplits: 3, omittingEmptySubsequences: false)
+            guard parts.count == 4 else { return s }
+            return barKey(String(parts[2]), String(parts[3]))
+        })
+    }
+
     static func items(_ d: StationSnapshot.Display, speech: Speech = Speech()) -> [Item] {
         d.warnings.map { w in
-            // The bar's id includes its status, so restricted → closed notifies again.
-            Item(id: w.kind == .bar ? "v3|bar|\(w.title)|\(w.detail ?? "")" : key(w.title, w.start, eventKey: w.eventKey),
+            Item(id: w.kind == .bar ? barKey(w.title, w.detail) : key(w.title, w.start, eventKey: w.eventKey),
                  isWarning: w.isRed || w.kind == .bar, severity: w.severity, line: speech.warningLine(w, now: d.date))
         } + d.otherAlerts.map { a in
             let s = AlertSeverity(event: a.event)
@@ -97,7 +114,7 @@ extension AlertNotifier {
         let current = all.map(\.id)
         // The first check after notifications are allowed, or for a newly added location, only notes
         // the alerts already in effect: they're in the app, widgets and Siri (user's choice, session 9).
-        guard let seen = previous else { store.saveNotifiedAlerts(current, for: favoriteID); return }
+        guard let seen = previous.map(migrated) else { store.saveNotifiedAlerts(current, for: favoriteID); return }
         // Paused or off: completely silent (user's choice); alerts that start meanwhile count as seen,
         // so resuming doesn't bring a burst.
         guard store.locationAlerts(for: favoriteID, now: now) == .on else { store.saveNotifiedAlerts(current, for: favoriteID); return }

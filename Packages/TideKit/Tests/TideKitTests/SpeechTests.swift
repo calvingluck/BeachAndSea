@@ -577,6 +577,25 @@ private enum Scene {
         #expect(items.first { $0.id.hasPrefix("v3|bar|") }?.isWarning == true)
         #expect(items.allSatisfy { !$0.line.isEmpty })
     }
+
+    /// 1.0.1: a bar notifies on its status, not the wording of its limit.
+    @Test func barKeyIsStatusOnly() {
+        let a = AlertNotifier.barKey("Depoe Bay bar", "Restricted – 30' recreational")
+        #expect(a == AlertNotifier.barKey("Depoe Bay bar", "Restricted – 30 feet recreational"))
+        #expect(a == AlertNotifier.barKey("Depoe Bay bar", "Restricted"))
+        #expect(a != AlertNotifier.barKey("Depoe Bay bar", "Closed"))
+        #expect(a != AlertNotifier.barKey("Yaquina Bay bar", "Restricted – 30' recreational"))
+        let d = Scene.snapshot(warnings: Scene.threeWarnings).display(at: Scene.now)
+        #expect(AlertNotifier.items(d, speech: Scene.speech).contains { $0.id == "v3|bar|Yaquina Bay bar|Restricted" })
+    }
+
+    /// Keys saved before 1.0.1 count as the same bar status, so the update brings no repeat notification.
+    @Test func oldBarKeysMigrate() {
+        let old: Set = ["v3|bar|Yaquina Bay bar|Restricted – ALL recreational", "v3|bar|Depoe Bay bar|Closed",
+                   "v3|Gale Warning|KPQR.GL.W.0012"]
+        #expect(AlertNotifier.migrated(old) == ["v3|bar|Yaquina Bay bar|Restricted", "v3|bar|Depoe Bay bar|Closed",
+                                                "v3|Gale Warning|KPQR.GL.W.0012"])
+    }
     #endif
 }
 

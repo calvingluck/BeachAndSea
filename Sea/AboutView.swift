@@ -40,7 +40,7 @@ struct AboutView: View {
         return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
     }
 
-    static let intro = "Beach and Sea is a free, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA."
+    static let intro = "Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA."
     static let disclaimers: [(String, String)] = [
         ("Not official", "Beach and Sea is not affiliated with or endorsed by NOAA or the National Weather Service. It shows their public data; it is not a source of official warnings."),
         ("Not for navigation", "Tide times and heights are predictions. Conditions at your beach can differ from the nearest buoy, tide station or forecast point."),
