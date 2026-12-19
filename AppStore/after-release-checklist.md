@@ -53,11 +53,25 @@ The pre-submission list is [checklist.md](checklist.md).
   judge the 47 against the USCG limits with no sail words; Boat guide line "47 ft Motor Lifeboat (US Coast
   Guard): rated for 30 ft seas, 20 ft surf and 50 kt winds. The yacht figures below don't apply to this
   self-righting boat." Then ask where CAUTION and DANGER start. Builds on the research item above.
+- [ ] **Breaking distance: how far out waves break** (user, December 18, 2026). Test script
+  `Tools/breaking_distance.py`: breaker height from the buoy's WVHT and DPD (Komar and Gaughan), breaking
+  depth = height ÷ 0.78, then distance from the waterline at the current tide, (A) from a textbook sandy-beach
+  profile (Dean, 0.2 mm sand) and (B) from NOAA's CUDEM seabed map (~3 m). Newport results: A and B agree within
+  ~20–30%; 6 ft at 12 s breaks ~800–1,000 ft out, the 15 ft 21 s swell of December 18 ~2,600 ft; offshore reefs
+  (Yaquina Reef) break separately and are reported as such. First: compare the estimates with what's seen
+  from shore or on webcams over the winter. If it holds up: per-beach profiles built ahead of time (like
+  `coast.json`), "EXPERIMENTAL AND NOT OFFICIAL", never bar-crossing advice, and show the wording first. Not
+  included yet: wave angle (refraction), shelter by headlands and jetties, today's sandbars (the map's are from
+  its survey date). The same beach slopes would allow the Stockdon (2006) run-up in feet. **Webcam check** (user's idea,
+  December 18, 2026): `Tools/webcam_breaks.py`, run every 30 minutes in daylight by the launchd agent
+  `cc.gluck.sea.webcams`, saves a frame from the Chinook Winds (Lincoln City) and Seaside YouTube cameras with
+  the buoy, tide and estimate in `images/webcams/log.csv` (frames stay private). Next: calibrate each camera
+  (height, zoom, horizon row) from landmarks, then compare.
 - [ ] Tip jar (In-App Purchase) if people ask how to support the app; GitHub Sponsors first.
 - [ ] Compare the run-up log with NWS sneaker-wave alerts over the 2026–27 winter.
 - [ ] Android, Google TV and Android Auto (phase 3).
 - [ ] **iCloud sync of locations and boat** (decided December 5, 2026: after release): add a location or change the boat once, on every device. Needs the iCloud capability, conflict handling, and a privacy policy update.
-- [ ] **Keep the screen awake during read aloud** (user, December 11, 2026; low priority: on the Apple TV the Back button returns from the screensaver without stopping read aloud). A setting, **on by default**, that prevents the screensaver (and auto-lock) while read aloud is playing or paused (`UIApplication.shared.isIdleTimerDisabled` from `ReadAloud.start` until `stop`). Open: on iPhone/iPad too, or Apple TV only (I recommended all three); where the switch goes and its wording (show first).
+- [ ] **Keep the screen awake during read aloud** (user, December 11, 2026; low priority: on the Apple TV the Back button returns from the screensaver without stopping read aloud). A setting, **on by default**, that prevents the screensaver (and auto-lock) while read aloud is playing or paused (`UIApplication.shared.isIdleTimerDisabled` from `ReadAloud.start` until `stop`). **Apple TV only** (user, December 18, 2026). Open: where the switch goes and its wording (show first).
 - [ ] **About screen: "vibe-coded"** (user, December 11, 2026: not worth a new upload before 1.0). `AboutView.intro` still says "a free, open-source app"; change it to "a free, vibe-coded, open-source app" in the first update.
 - [ ] **Diagnostic log file name with date and time** (user, December 12, 2026): start the shared file's name with `YYYYMMDD_HHMM` (e.g. "20261212_1344 Beach and Sea diagnostic log.txt") so saving it doesn't ask to overwrite the last one and the files are easy to tell apart. `DiagnosticLog.exportURL` (TideKit) builds the name; the shared copy is deleted when About closes, so a new name each share is fine.
 - [ ] **Bar notifications by status only** (found in the iPhone log, December 12, 2026; user approved option A): the same Depoe Bay restriction notified 3 times because the Coast Guard reworded the limit ("30'", "30ft", "30 feet") and the notifier's bar key includes `w.detail` (`AlertNotifier.items`, `v3|bar|<title>|<detail>`). Key it on the bar's name and "Restricted"/"Closed" only: a changed or reworded size limit doesn't notify again; restricted ↔ closed does. Mind the first-check rule (a key-format change must not cause a burst) and add a test.
