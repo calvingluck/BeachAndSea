@@ -25,6 +25,8 @@ struct SafetyNote: View {
 struct AboutView: View {
     #if !os(tvOS)
     @AppStorage(AlertFeedback.settingKey) private var alertFeedback = true
+    #else
+    @AppStorage(ScreensaverSetting.key) private var keepScreensaverOff = true
     #endif
     #if os(macOS)
     // iPhone and iPad have this in Settings → Apps → Beach and Sea; the Mac has no such page.
@@ -59,6 +61,8 @@ struct AboutView: View {
     static let privacy = "No account, no tracking, no ads, no analytics. Your location is used once, on your device, when you ask, to find the nearest beach; only the beach's position is sent to NOAA's services. Your locations and boat are stored only on your device. Diagnostic logging and the run-up index log are off unless you turn them on, and the logs stay on your device unless you share them. The privacy policy lists everything stored on your device."
     static let runUpFooterTV = "Run-up index log: when on, the app saves the sneaker-wave run-up index for each saved location after every refresh, with the buoy readings, tide and NWS alert names it came from, so you can compare them over time. It stays on this device; turning it off deletes it."
     /// Apple TV (user-approved, December 10, 2026): the TV has no share button; the log is copied off with the developer's tools.
+    /// User-approved wording (December 18, 2026).
+    static let screensaverFooterTV = "When on, the screensaver doesn't start while the page is being read aloud or is paused. When off, it starts after the time set in the Apple TV's Settings; press Back to return, and read aloud keeps going."
     static let diagnosticFooterTV = "When on, the app keeps a short log of what it and its Top Shelf row did in the last 7 days: refreshes, errors from NOAA's services, timing and memory use. Saved locations appear by number (Location 1, Location 2), not by name. It stays on this device; turning it off deletes it."
 
     private var diagnosticToggle: some View {
@@ -107,6 +111,12 @@ struct AboutView: View {
                     link("Privacy policy", AppLinks.privacy)
                 }
                 .tvFocusable()
+                heading("Read aloud")
+                Toggle("Keep screensaver off during read aloud", isOn: $keepScreensaverOff)
+                    // Turned off while reading: let the screensaver start again now.
+                    .onChange(of: keepScreensaverOff) { _, on in if !on { ScreensaverSetting.hold(false) } }
+                Text(Self.screensaverFooterTV)
+                    .font(.callout).foregroundStyle(.secondary).tvFocusable()
                 heading("Diagnostics")
                 diagnosticToggle
                 runUpToggle

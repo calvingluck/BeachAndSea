@@ -50,6 +50,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
         self.script = script.filter { !$0.1.allSatisfy(\.isEmpty) }
+        ScreensaverSetting.hold(true)
         speak(from: 0)
         attachRemote(title: script.first?.1.first ?? "Beach and Sea")
     }
@@ -192,6 +193,7 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     }
 
     func stop() {
+        ScreensaverSetting.hold(false)
         detachRemote()
         synth.stopSpeaking(at: .immediate)
         #if os(iOS) || os(tvOS)
@@ -239,6 +241,20 @@ final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
         let id = ObjectIdentifier(u)
         MainActor.assumeIsolated { if id == last { stop() } }
+    }
+}
+
+/// Apple TV only (1.0.1; user, December 11 and 18, 2026): keeps the screensaver off while the page is read
+/// aloud or paused, so the page stays in view. A switch in About, on by default; read aloud ends by Stop or
+/// after the last section, and the screensaver can start again then.
+enum ScreensaverSetting {
+    static let key = "keepScreensaverOff"
+    static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+
+    @MainActor static func hold(_ on: Bool) {
+        #if os(tvOS)
+        UIApplication.shared.isIdleTimerDisabled = on && isOn
+        #endif
     }
 }
 

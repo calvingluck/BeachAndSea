@@ -13,7 +13,8 @@
 	<array>
 		<dict>
 			<!-- UserDefaults: 1C8F.1 for the App Group shared by the app, widgets and Top Shelf (SharedStore);
-			     CA92.1 for the app's own, the new-alert sound and haptic switch (AlertFeedback, @AppStorage). -->
+			     CA92.1 for the app's own, the new-alert sound and haptic switch (AlertFeedback, @AppStorage)
+			     and, on Apple TV, the read-aloud screensaver switch (ScreensaverSetting). -->
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
