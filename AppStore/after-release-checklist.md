@@ -67,7 +67,63 @@ The pre-submission list is [checklist.md](checklist.md).
   `cc.gluck.sea.webcams`, saves a frame from the Chinook Winds (Lincoln City) and Seaside YouTube cameras with
   the buoy, tide and estimate in `images/webcams/log.csv` (frames stay private). Next: calibrate each camera
   (height, zoom, horizon row) from landmarks, then compare.
-- [ ] Tip jar (In-App Purchase) if people ask how to support the app; GitHub Sponsors first.
+- [ ] **Beach-to-horizon view: ships and aircraft** (user's idea, December 19–20, 2026; research only). A ~180°
+  view from the beach: ships between the beach and the horizon (name, type, length, distance, speed in knots,
+  heading relative to the viewer, navigational status) and aircraft in the sky above them, placed by bearing,
+  visible range and elevation angle. Credits near the data, "Not for navigation". Steps, in order:
+  - [ ] Email adsb.fi: is an open-source app whose devices each query a small radius about once a minute,
+    while the view is open, with an identifying User-Agent, "personal, non-commercial"? Would they rather
+    the data be cached centrally?
+  - [ ] Decide for good: open source and never monetized (adsb.fi depends on it; affects the tip jar below).
+    Say in the README that forks are responsible for their own data-terms compliance.
+  - [ ] Set up a 1090 MHz ADS-B receiver (RTL-SDR, readsb) and feed adsb.fi (unlocks its snapshot endpoint).
+  - [ ] Set up an AIS receiver (RTL-SDR, AIS-catcher) and join AISHub (≥10 vessels, ≥90% uptime); email
+    AISHub about the derived-data design (bearing and distance only, no positions, MMSI or history) and how
+    to credit on widgets.
+  - [ ] Prototype the 180° view in SwiftUI with mock data (seaward arc, horizon line, ships and aircraft,
+    detail card); show mockups first.
+  - [ ] Build the server (costs money): poll AISHub once a minute per region, precompute JSON per beach,
+    App Attest on the endpoint, key in AWS Secrets Manager.
+  - [ ] Privacy: query adsb.fi with the beach's coordinates, not GPS; update `privacy.md` and the App Store
+    privacy label. Decide whether to show pleasure-craft names (maybe "Sailboat, 12 m" only).
+- [ ] ~~**Aids to navigation out of service**~~ **Dropped** (user, December 20, 2026: weekly PDFs aren't a dependable source for the app) (December 20, 2026 idea): USCG NAVCEN's daily Local Notice to
+  Mariners XML lists open discrepancies (light extinguished, daybeacon destroyed); show those near the beach.
+  Public domain, keyless. Also consider NGA MSI navigational warnings (mostly offshore).
+  **Checked December 20, 2026:** the daily XML file is **discontinued** (NAVCEN points to its MSI Products app,
+  navcen.uscg.gov/msi; a machine-readable feed from it not yet found). The weekly District 13 ("Northwest
+  District") LNM PDF still works (`navcen.uscg.gov/sites/default/files/pdf/lnms/lnm13WWYYYY.pdf`). Weeks 48–50 of 2026:
+  ~41–45 open discrepancies district-wide, 9–11 on the Oregon coast (Coos Bay buoy 2 adrift, Clatsop Spit buoy 8
+  missing, Depoe Bay bell buoy 2 unreported, Umpqua buoy 2 adrift, Rogue jetty light sound signal out…); about 1
+  change a week. Useful mainly for boaters near bars, not beach walkers.
+- [ ] **Maps** (user's idea, December 20, 2026; researched the same day). A static map of each saved location in
+  the app; a separate optional live map (GPS) with layers: **tsunami evacuation zones** (DOGAMI 2013 local/XXL and
+  distant/AKMax polygons, public ArcGIS FeatureServer `services8.arcgis.com/8PAo5HGmvRMlF2eU/.../DOGAMI_Tsunami_Evacuation_Zones_2013`,
+  returns GeoJSON; "informational purposes" disclaimer, no license stated: ask DOGAMI in writing; ~2.5 MB for one
+  model grid, so simplify and ship offline per stretch of coast, like `coast.json`). Evacuation **routes**, assembly
+  areas and sirens exist only on DOGAMI PDF brochures and in NANOOS's viewer (no download, no API, no reuse terms):
+  link out to the brochure and NANOOS instead. **Clams:** ODFW SEACOR maps are PDFs only (Coos, Tillamook, Netarts,
+  Yaquina, 2012–2014 surveys); ask ODFW.SEACOR@odfw.oregon.gov for GIS data, else link the PDFs. **Tested December 20, 2026:**
+  11 of the 15 map PDFs are GeoPDFs (ArcGIS export, NAD83 UTM 10N, lat/lon corners per panel), all Coos and Tillamook
+  and four Netarts; Netarts Happy Camp and the three Yaquina flats have no coordinates (landmarks would be needed,
+  ~5–10 m). Colored circles detected in the rendered panel (~1 m a pixel) convert to lat/lon; on Tillamook
+  Garibaldi Flat, 14 butter-clam sites came out and lined up with the pier and islet on a USGS aerial
+  (`images/2026-12-20_clam_circles_on_aerial.png`); circle size gives the density class (e.g. 1–5, 6–20, >20 per m²).
+  Expected error a few meters. Surveys are 2012–2014. ODFW states no reuse terms: ask before shipping.
+- [ ] **Whale sightings** (December 20, 2026 idea): Acartia (West Coast, open source; check its terms and
+  whether reads need a token) or iNaturalist (≤60 requests/min, per-observation license and credit; respect
+  hidden locations). Ocean Wise needs a key, so it would go through the server.
+  **Checked December 20, 2026:** Acartia's `acartia.io/api/v1/sightings/current` answered without a key: 167
+  sightings over 5 days, all in Puget Sound and the Salish Sea (mostly orcas), **none in Oregon**. iNaturalist
+  cetaceans on the Oregon coast, December 2024 – December 2026: 372 observations on 190 of 730 days (peak July–
+  September, 1 in 2 days; winter 4–11 days a month); median 2 days between sighting days, longest gap 75 days;
+  half posted within a day, median 2 days late; gray whales 46%; endangered species (fin, blue) have hidden
+  locations; licenses mostly CC BY-NC, some all rights reserved (can't be shown). Newport–Lincoln City: 86 days
+  with exact-location sightings in 2 years. Good for "whales seen nearby this week", not live alerts.
+- [ ] **Distress beacons** (December 20, 2026 idea, only with our own AIS feed): AIS SART, MOB and EPIRB beacons
+  (MMSI prefixes 970, 972, 974) are often tests; if shown, label carefully and pair with "If you see someone in
+  trouble, call 911 or the Coast Guard on VHF 16." Show the wording first. There's no public live SAR feed.
+- [ ] Tip jar (In-App Purchase) if people ask how to support the app; GitHub Sponsors first. (Check against
+  the "never monetized" question above: tips could make adsb.fi data commercial use.)
 - [ ] Compare the run-up log with NWS sneaker-wave alerts over the 2026–27 winter.
 - [ ] Android, Google TV and Android Auto (phase 3).
 - [ ] **iCloud sync of locations and boat** (decided December 5, 2026: after release): add a location or change the boat once, on every device. Needs the iCloud capability, conflict handling, and a privacy policy update.
