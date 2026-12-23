@@ -1,6 +1,6 @@
 # Tester feedback: to-do list
 
-Started December 22, 2026, from TestFlight tester feedback. Items 1, 2, 4 and 5 go into 1.1, item 3 into 1.0.1; all after 1.0: no new uploads before
+Started December 22, 2026, from TestFlight tester feedback. Items 1, 2, 4, 5 and 6 go into 1.1, item 3 into 1.0.1; all after 1.0: no new uploads before
 1.0 (builds 6/5/7 are final). Per the project rule, **show mockups and spoken-text samples and get approval
 before coding any visible or spoken change.** Questions A–H were answered on December 22, 2026 (listed at the end).
 
@@ -171,6 +171,17 @@ order and add new screens, so the first use can move.
   acronym that 1.1 adds.
 - [ ] Check that new sentences of our own go through `Speech.ownText` (`OwnText` on screen), so read aloud and
   VoiceOver say the full names; NOAA's text stays verbatim.
+
+## 6. Widgets: show when the tide height is old (1.1, user, December 23, 2026)
+
+iOS sometimes doesn't reload the widgets for hours (iPhone log: 5 h 54 min and 5 h 2 min overnight, December
+21-23), and the last tide height then stays on screen as if it were current. The timeline stays at 45 minutes
+(4 entries): 75 minutes would cut the stale time by only about 13%, and widget memory already peaks at 28 MB of
+about 30.
+
+- [ ] When a widget hasn't been reloaded for over an hour, show the time of its tide height (e.g. "3.1 ft at
+  1:45 AM") instead of a height that looks current. Mockups and VoiceOver wording to approve first.
+- [ ] Measure widget memory: this may need one more timeline entry.
 
 ## Decisions (December 22, 2026)
 
