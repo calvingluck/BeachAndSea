@@ -1,6 +1,6 @@
 # Tester feedback: to-do list
 
-Started December 22, 2026, from TestFlight tester feedback. Items 1, 2, 4, 5 and 6 go into 1.1, item 3 into 1.0.1; all after 1.0: no new uploads before
+Started December 22, 2026, from TestFlight tester feedback. Items 1, 2 and 4 to 7 go into 1.1, item 3 into 1.0.1; all after 1.0: no new uploads before
 1.0 (builds 6/5/7 are final). Per the project rule, **show mockups and spoken-text samples and get approval
 before coding any visible or spoken change.** Questions A–H were answered on December 22, 2026 (listed at the end).
 
@@ -182,6 +182,27 @@ about 30.
 - [ ] When a widget hasn't been reloaded for over an hour, show the time of its tide height (e.g. "3.1 ft at
   1:45 AM") instead of a height that looks current. Mockups and VoiceOver wording to approve first.
 - [ ] Measure widget memory: this may need one more timeline entry.
+
+## 7. Slow and satellite connections, safety alerts first (1.1, user, December 23, 2026)
+
+1.0.1 has the first two steps: NDBC's 5-day buoy files, and the open location loading first. Measured for
+Southbeach, a half-hourly refresh was about 194 KB; about 64 KB expected with the small files. Alerts are about
+3 KB and the bar report under 2 KB.
+
+- [ ] **C. Show and save each piece as it arrives:** alerts first, then tide, buoys, forecasts. Today nothing
+  is shown or saved until the slowest download ends.
+- [ ] **D. Store two weeks of exact tides,** so the tide height works offline (today it ends after about 2 days).
+  Check widget memory and snapshot size.
+- [ ] **E. On carrier satellite** (`NWPath.isUltraConstrained`, iOS 26.1): refresh only the open location, skip
+  the extras (10 m and 20 m winds), wait longer between retries.
+- [ ] **F. Apple's satellite entitlements:** `carrier-constrained.appcategory`, and `app-optimized` only after E
+  is done and tested on a real satellite connection.
+- [ ] **G. Alerts-first mode in Low Data Mode** (`isConstrained`): a boat's Iridium or Inmarsat hotspot looks like
+  ordinary Wi-Fi to iOS, but people can turn on Low Data Mode for that network.
+- [ ] **H. "Other ways to get warnings":** NOAA Weather Radio, NAVTEX, Coast Guard broadcasts. Wording to approve;
+  check which broadcasts still run (NWS proposed ending HF radiofax in June 2026).
+- [ ] **I. Clear alert age:** say plainly when alerts couldn't be checked recently; "No active alerts" never comes
+  from an old check. Wording (screen and spoken) to approve.
 
 ## Decisions (December 22, 2026)
 
