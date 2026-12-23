@@ -34,7 +34,10 @@ struct SeaApp: App {
         #if os(iOS)
         // Checks saved locations for new alerts about every 30 minutes, when iOS allows.
         .onChange(of: phase) { _, p in
-            if p == .background { AlertNotifications.scheduleRefresh() }
+            if p == .background {
+                AlertNotifications.scheduleRefresh()
+                model.widgetReload.flush()
+            }
             // Debug builds only: a copy of the logs where `devicectl` can read them (/wrapup backs them up,
             // session 10). Release builds remove any copy an earlier Debug build left (session 11).
             #if DEBUG

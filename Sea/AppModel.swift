@@ -16,6 +16,8 @@ final class AppModel {
 
     private let store = SharedStore.shared
     private let loader = SnapshotLoader()
+    /// One widget reload per round of refreshes, not one per location.
+    @ObservationIgnored let widgetReload = ReloadBatch { reloadWidgets() }
     private static let stationListMaxAge: TimeInterval = 30 * 86400
 
     /// My boat: one setting for every location, read by the Sea widget and Top Shelf too.
@@ -130,18 +132,21 @@ final class AppModel {
             refreshing.remove(fav.id)
             return await refresh(current, force: true)
         }
+        let isNew = snapshots[fav.id]?.loadTimes != snap.loadTimes
         snapshots[fav.id] = snap
         store.save(snap)
         store.appendRunUpLog(snap)
-        reloadWidgets()
+        if isNew { widgetReload.request() }
         #if !os(tvOS)
         await AlertNotifier.check(snap, favoriteID: fav.id)
         #endif
     }
 
     func refreshAll() async {
-        await withTaskGroup(of: Void.self) { group in
-            for f in favorites { group.addTask { await self.refresh(f) } }
+        await widgetReload.run {
+            await withTaskGroup(of: Void.self) { group in
+                for f in favorites { group.addTask { await self.refresh(f) } }
+            }
         }
     }
 }

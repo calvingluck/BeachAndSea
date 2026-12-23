@@ -639,3 +639,15 @@ private enum Scene {
         for v in BeachValue.allCases { #expect(!v.label.isEmpty && !v.spokenName.isEmpty) }
     }
 }
+
+/// Widgets reload only when a refresh brought new data (1.0.1).
+@Suite struct LoadTimesTests {
+    @Test func loadTimesChangeOnlyWithNewData() {
+        let a = Scene.snapshot(warnings: [])
+        var b = a
+        b.errors["buoy"] = "The request timed out."
+        #expect(a.loadTimes == b.loadTimes)
+        b.buoy?.fetchedAt += 1800
+        #expect(a.loadTimes != b.loadTimes)
+    }
+}
