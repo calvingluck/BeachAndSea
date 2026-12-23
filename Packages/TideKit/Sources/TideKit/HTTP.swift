@@ -21,7 +21,7 @@ public enum TideKitError: Error, LocalizedError, Sendable {
 /// so it can reach the developer instead of blocking traffic. The contact is the app's own
 /// support address, chosen by the developer for this purpose.
 public struct HTTPClient: Sendable {
-    public static let defaultUserAgent = "BeachAndSea/1.0 (https://calvingluck.github.io/BeachAndSea; BeachAndSea@gluck.cc)"
+    public static let defaultUserAgent = "BeachAndSea/1.0.1 (https://calvingluck.github.io/BeachAndSea; BeachAndSea@gluck.cc)"
 
     public var session: URLSession
     public var userAgent: String

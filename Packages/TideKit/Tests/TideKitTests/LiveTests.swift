@@ -8,6 +8,17 @@ import Testing
 /// Hits the real NOAA/NWS services. Run with: LIVE=1 swift test --filter LiveTests
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["LIVE"] == "1"))
 struct LiveTests {
+    /// The small buoy files the app asks for first (1.0.1): there, current, and with 48 hours of history.
+    @Test(arguments: [("46050", "txt", "WVHT"), ("46050", "spec", "SwH"), ("NWPO3", "txt", "WSPD")])
+    func fiveDayBuoyFiles(id: String, type: String, field: String) async throws {
+        let data = try await HTTPClient().data("https://www.ndbc.noaa.gov/data/5day2/\(id)_5day.\(type)")
+        let obs = NDBCParser.observations(String(decoding: data, as: UTF8.self), stationID: id)
+        let newest = try #require(obs.latest[field]?.time)
+        #expect(Date.now.timeIntervalSince(newest) < 6 * 3600)
+        let history = try #require(obs.history?[field])
+        #expect(try #require(history.last).time.timeIntervalSince(try #require(history.first).time) > 40 * 3600)
+    }
+
     @Test func southbeachEndToEnd() async throws {
         let st = TideStation(id: "9435380", name: "Southbeach", state: "OR", latitude: 44.62544, longitude: -124.04494, isReference: true)
         let snap = await SnapshotLoader().refresh(nil, favorite: Favorite(station: st))

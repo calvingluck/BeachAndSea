@@ -24,7 +24,7 @@ Free, vibe-coded, open-source: tides, buoy readings, forecasts and beach-safety 
 
 ## Description (4000)
 
-Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA.
+Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from the National Oceanic and Atmospheric Administration (NOAA).
 
 Add a beach with your current location or a city, state or ZIP code. Beach and Sea finds the nearest beach and picks its tide station, wave buoy, wind station, forecast zones and harbor bar for you.
 
@@ -63,7 +63,7 @@ Not official and not for navigation. Beach and Sea is not affiliated with or end
 
 The iOS text with Lock Screen and CarPlay replaced (the Mac has Beach Glance as a small widget only).
 
-Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA.
+Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from the National Oceanic and Atmospheric Administration (NOAA).
 
 Add a beach with your current location or a city, state or ZIP code. Beach and Sea finds the nearest beach and picks its tide station, wave buoy, wind station, forecast zones and harbor bar for you.
 
@@ -108,7 +108,7 @@ Single words: Apple already indexes the name and subtitle (Beach, Sea, Tides, bu
 
 The Apple TV has no widgets, Siri reports or notifications; Top Shelf leads.
 
-Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA.
+Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from the National Oceanic and Atmospheric Administration (NOAA).
 
 Add a beach with a city, state or ZIP code. Beach and Sea finds the nearest beach and picks its tide station, wave buoy, wind station, forecast zones and harbor bar for you.
 
@@ -138,6 +138,24 @@ surf,swell,wind,marine,forecast,NOAA,sneaker,wave,minus,pool,tsunami,rip,current
 
 Beach and Sea covers US coasts only (it uses US NOAA/National Weather Service data). To try it: select +, type "Newport, OR" (or ZIP 97365), select Find, then Add. No account or sign-in. To see the Top Shelf cards, move the app to the top row of the Home Screen.
 
+## What's New (version 1.0.1, draft)
+
+The descriptions above spell out NOAA from 1.0.1 on; the 1.0 pages keep the shorter text. Confirm the widget and
+slow-connection lines on the devices before submitting.
+
+iPhone, iPad and Mac:
+
+• Spells out abbreviations such as NWS and NDBC, on screen and when read aloud
+• Loads the location you're viewing first and downloads less data, which helps on slow connections
+• Reloads widgets less often when you have several locations, to use less battery
+• No longer repeats a bar notification when only the wording changes
+
+Apple TV:
+
+• New setting to keep the screensaver off during read aloud
+• Spells out abbreviations such as NWS and NDBC, on screen and when read aloud
+• Loads the location you're viewing first and downloads less data, which helps on slow connections
+
 ## What's New (version 1.0)
 
 First release.
@@ -166,7 +184,7 @@ App Store Connect › TestFlight › Test Information: one set for all platforms
 
 ### Beta App Description
 
-Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA. Add a beach with your location or a city, state or ZIP code; the app picks the nearest tide station, buoys and forecasts. Widgets show tides, waves, wind and weather on the Home Screen, and warnings such as sneaker waves come first. It covers US coasts only. Not official and not for navigation.
+Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from the National Oceanic and Atmospheric Administration (NOAA). Add a beach with your location or a city, state or ZIP code; the app picks the nearest tide station, buoys and forecasts. Widgets show tides, waves, wind and weather on the Home Screen, and warnings such as sneaker waves come first. It covers US coasts only. Not official and not for navigation.
 
 ### What to Test (per build)
 

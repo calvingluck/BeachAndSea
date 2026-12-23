@@ -478,7 +478,7 @@ Tools/                  make_coast.py (needs shapely), make_icons.py (needs Pill
 | What | Endpoint |
 |---|---|
 | Tides | `api.tidesandcurrents.noaa.gov/api/prod/datagetter` (retries once on a spurious "No Predictions data") |
-| Buoys | NDBC `realtime2/{id}.txt`, `realtime2/{id}.spec`, `data/derived2/{id}.dmv`, `activestations.xml` (`MM` means missing) |
+| Buoys | NDBC `data/5day2/{id}_5day.txt` and `.spec` (the 45-day `data/realtime2/{id}.txt` and `.spec` when those are missing or empty), `data/derived2/{id}.dmv`, `activestations.xml` (`MM` means missing) |
 | Forecast grid | `api.weather.gov/points/{lat},{lon}` → `forecastGridData`; `validTime` is an ISO start plus a duration |
 | Alerts | `api.weather.gov/alerts/active` by zone |
 | Bars | `weather.gov/source/pqr/barcams/AllBars.xml` (coordinates are hand-entered in `Bar.all`) |
