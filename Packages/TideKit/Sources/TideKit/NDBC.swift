@@ -16,8 +16,7 @@ public struct NDBCClient: Sendable {
 
     /// Standard meteorological data (WDIR WSPD GST WVHT DPD APD MWD PRES ATMP WTMP DEWP VIS PTDY TIDE).
     public func observations(station: String) async throws -> BuoyObservations {
-        let text = String(decoding: try await http.data("https://www.ndbc.noaa.gov/data/realtime2/\(station.uppercased()).txt"), as: UTF8.self)
-        return NDBCParser.observations(text, stationID: station)
+        try await recent(station, "txt")
     }
 
     /// Derived values, including wind speed adjusted to 10 m and 20 m (WSPD10, WSPD20).
@@ -28,7 +27,23 @@ public struct NDBCClient: Sendable {
 
     /// Spectral wave summary (swell vs. wind waves). Only wave buoys have it.
     public func spectral(station: String) async throws -> BuoyObservations {
-        let text = String(decoding: try await http.data("https://www.ndbc.noaa.gov/data/realtime2/\(station.uppercased()).spec"), as: UTF8.self)
+        try await recent(station, "spec")
+    }
+
+    /// The 5-day file (about 8 KB compressed), else the 45-day one (about 70 KB) with the same rows: the app
+    /// keeps 48 hours, and the size matters on slow links (1.0.1). Only a missing or empty 5-day file falls
+    /// back; after a timeout or a lost connection a bigger download would only take longer.
+    private func recent(_ station: String, _ type: String) async throws -> BuoyObservations {
+        let id = station.uppercased()
+        do {
+            let obs = try await observations("5day2/\(id)_5day.\(type)", station: station)
+            if !obs.latest.isEmpty { return obs }
+        } catch TideKitError.http {}
+        return try await observations("realtime2/\(id).\(type)", station: station)
+    }
+
+    private func observations(_ path: String, station: String) async throws -> BuoyObservations {
+        let text = String(decoding: try await http.data("https://www.ndbc.noaa.gov/data/" + path), as: UTF8.self)
         return NDBCParser.observations(text, stationID: station)
     }
 }

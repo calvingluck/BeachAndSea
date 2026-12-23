@@ -142,10 +142,11 @@ final class AppModel {
         #endif
     }
 
-    func refreshAll() async {
+    /// The open location first (else the last one opened), then the rest.
+    func refreshAll(first: String? = nil) async {
         await widgetReload.run {
-            await withTaskGroup(of: Void.self) { group in
-                for f in favorites { group.addTask { await self.refresh(f) } }
+            await RefreshOrder.run(favorites.map(\.id), first: first ?? store.lastOpened()) { id in
+                if let f = self.favorites.first(where: { $0.id == id }) { await self.refresh(f) }
             }
         }
     }

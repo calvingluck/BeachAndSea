@@ -42,6 +42,28 @@ public final class ReloadBatch {
     }
 }
 
+/// Refreshes one location before the rest, so on a slow connection it doesn't share it with 15 others (1.0.1).
+public enum RefreshOrder {
+    /// Runs `work` for `first`, then for the others together. They start after `headStart` at the latest,
+    /// so a location that can't load doesn't hold them up.
+    @MainActor
+    public static func run(_ ids: [String], first: String?, headStart: Duration = .seconds(10),
+                           _ work: @escaping @MainActor @Sendable (String) async -> Void) async {
+        await withTaskGroup(of: Void.self) { group in
+            if let first, ids.contains(first) {
+                let lead = Task { await work(first) }
+                group.addTask { await lead.value }
+                let (done, finish) = AsyncStream<Void>.makeStream()
+                Task { await lead.value; finish.finish() }
+                let limit = Task { try? await Task.sleep(for: headStart); finish.finish() }
+                for await _ in done {}
+                limit.cancel()
+            }
+            for id in ids where id != first { group.addTask { await work(id) } }
+        }
+    }
+}
+
 extension StationSnapshot {
     /// When each piece of data was loaded: unchanged when a refresh found nothing due or every source failed.
     public var loadTimes: [Date?] {

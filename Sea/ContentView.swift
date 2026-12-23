@@ -42,7 +42,7 @@ struct ContentView: View {
                 #if !os(tvOS)
                 if !model.favorites.isEmpty { AlertNotifications.requestPermission() }
                 #endif
-                await model.refreshAll()
+                await model.refreshAll(first: selection)
             }
             // beachandsea://location?id=… from the Apple TV Top Shelf.
             .onOpenURL { url in
@@ -162,7 +162,7 @@ struct ContentView: View {
                     .accessibilityInputLabels(["About and Disclaimers", "About", "Info", "Disclaimers"])
                 }
             }
-            .refreshable { await model.refreshAll() }
+            .refreshable { await model.refreshAll(first: selection) }
             #if os(macOS)
             // Wide enough for full location names and warning labels.
             .navigationSplitViewColumnWidth(min: 260, ideal: 300, max: 420)
