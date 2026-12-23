@@ -322,7 +322,7 @@ struct MinusTideList: View {
             }
             .font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading)
-            SourceLink(title: "NOAA tide predictions for \(snap.station.id)", url: Links.tideStation(snap.station.id))
+            SourceLink(title: "National Oceanic and Atmospheric Administration (NOAA) tide predictions for \(snap.station.id)", url: Links.tideStation(snap.station.id))
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -349,22 +349,28 @@ struct SourcesView: View {
         if typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 0) {
                 Text(k).foregroundStyle(.secondary)
-                value(v, url)
+                value(k, v, url)
             }
             .padding(.bottom, 4)
         } else {
             GridRow {
                 Text(k).foregroundStyle(.secondary)
-                value(v, url)
+                value(k, v, url)
             }
         }
     }
 
-    @ViewBuilder private func value(_ v: String, _ url: URL?) -> some View {
+    /// The model row is the app's own text; station names and the rest are NOAA's.
+    static func spoken(_ k: String, _ v: String) -> String {
+        k == "Model forecasts" ? Speech.ownText(v) : Speech.spokenAbbreviations(v)
+    }
+
+    @ViewBuilder private func value(_ k: String, _ v: String, _ url: URL?) -> some View {
+        let text = Text(v).accessibilityLabel(Text(spoken: Self.spoken(k, v)))
         #if os(tvOS)
-        SpokenText(v)
+        text
         #else
-        if let url { Link(destination: url) { SpokenText(v).multilineTextAlignment(.leading) } } else { SpokenText(v) }
+        if let url { Link(destination: url) { text.multilineTextAlignment(.leading) } } else { text }
         #endif
     }
 
@@ -387,7 +393,7 @@ struct SourcesView: View {
         out.append(("County / fire zone", [snap.sources?.county, snap.sources?.fireZone].compactMap { $0 }.joined(separator: " / ") + " (app alerts only)", nil))
         out.append(("Nearest bar", bar(snap.warnings?.bar), snap.warnings?.bar == nil ? nil : Links.bars))
         if let f = snap.seaForecast {
-            out.append(("Model forecasts", String(format: "NOAA GFS pressure and WaveWatch III swell near %.2f, %.2f (via PacIOOS ERDDAP)", f.latitude, f.longitude), nil))
+            out.append(("Model forecasts", String(format: "NOAA Global Forecast System (GFS) pressure and WaveWatch III swell near %.2f, %.2f (via the Pacific Islands Ocean Observing System, PacIOOS)", f.latitude, f.longitude), nil))
         }
         if let w = snap.seaForecast?.observed {
             out.append(("Weather station", "\(w.stationID) \(w.name): past rain and fog", URL(string: "https://www.weather.gov/wrh/timeseries?site=\(w.stationID)")))

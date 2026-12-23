@@ -12,10 +12,10 @@ enum AppLinks {
 
 /// The short safety line shown under the alerts and in the About screen.
 struct SafetyNote: View {
-    static let text = "Not official and not for navigation. Always check NWS alerts, beach signs, lifeguards and Coast Guard bar reports, and never turn your back on the ocean."
+    static let text = "Not official and not for navigation. Always check National Weather Service (NWS) alerts, beach signs, lifeguards and Coast Guard bar reports, and never turn your back on the ocean."
 
     var body: some View {
-        Text(Self.text)
+        OwnText(Self.text)
             .font(.caption)
             .foregroundStyle(.secondary)
             .tvFocusable()
@@ -42,13 +42,13 @@ struct AboutView: View {
         return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
     }
 
-    static let intro = "Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from NOAA."
+    static let intro = "Beach and Sea is a free, vibe-coded, open-source app that shows tides, buoy readings, forecasts and beach-safety warnings for US coasts, using public data from the National Oceanic and Atmospheric Administration (NOAA)."
     static let disclaimers: [(String, String)] = [
         ("Not official", "Beach and Sea is not affiliated with or endorsed by NOAA or the National Weather Service. It shows their public data; it is not a source of official warnings."),
         ("Not for navigation", "Tide times and heights are predictions. Conditions at your beach can differ from the nearest buoy, tide station or forecast point."),
         ("Data can be late, missing or wrong", "Buoy readings get only automated checks before they are published, and stations go offline. Each reading shows its age."),
         ("Always check official sources", "Read the National Weather Service's alerts, obey beach signs and lifeguards, and check Coast Guard bar reports before crossing a bar. Never turn your back on the ocean."),
-        ("Rules of thumb", "The DPD÷WVHT ratio, the sneaker-wave run-up index and the boat guide are rules of thumb from published research, not safety ratings. The run-up index is experimental."),
+        ("Rules of thumb", "The dominant wave period ÷ wave height ratio (DPD÷WVHT), the sneaker-wave run-up index and the boat guide are rules of thumb from published research, not safety ratings. The run-up index is experimental."),
         ("US coasts only", "Data comes from US government services and covers US coasts, including Alaska and Hawaii."),
         ("No warranty", "The app is provided as is, without warranty of any kind. Use it at your own risk."),
     ]
@@ -94,7 +94,7 @@ struct AboutView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text("About and Disclaimers").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader).tvFocusable()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(Self.intro)
+                    OwnText(Self.intro)
                     LabeledContent("Version", value: version)
                     link("Website and support", AppLinks.website)
                     link("Source code (MIT license)", AppLinks.source)
@@ -107,7 +107,7 @@ struct AboutView: View {
                 ForEach(Self.sources, id: \.0) { item($0.0, $0.1) }
                 heading("Privacy")
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(Self.privacy)
+                    OwnText(Self.privacy)
                     link("Privacy policy", AppLinks.privacy)
                 }
                 .tvFocusable()
@@ -120,7 +120,7 @@ struct AboutView: View {
                 heading("Diagnostics")
                 diagnosticToggle
                 runUpToggle
-                Text(Self.diagnosticFooterTV + "\n\n" + Self.runUpFooterTV)
+                OwnText(Self.diagnosticFooterTV + "\n\n" + Self.runUpFooterTV)
                     .font(.callout).foregroundStyle(.secondary).tvFocusable()
                 Button("Done") { dismiss() }
             }
@@ -137,7 +137,7 @@ struct AboutView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(Self.intro)
+                    OwnText(Self.intro)
                     LabeledContent("Version", value: version)
                     link("Website and support", AppLinks.website)
                     link("Source code (MIT license)", AppLinks.source)
@@ -171,7 +171,7 @@ struct AboutView: View {
                 }
 
                 Section("Privacy") {
-                    Text(Self.privacy)
+                    OwnText(Self.privacy)
                     link("Privacy policy", AppLinks.privacy)
                 }
 
@@ -188,7 +188,7 @@ struct AboutView: View {
                 } header: {
                     Text("Diagnostics")
                 } footer: {
-                    Text("When on, the app keeps a short log of what it and its widgets did in the last 7 days: refreshes, errors from NOAA's services, timing and memory use. Saved locations appear by number (Location 1, Location 2), not by name. It stays on this device unless you share it; turning it off deletes it. If something isn't working, please enable logging, reproduce the problem and send it to \(AppLinks.email).\n\nRun-up index log: when on, the app saves the sneaker-wave run-up index for each saved location after every refresh, with the buoy readings, tide and NWS alert names it came from, so you can compare them over time. It stays on this device unless you export it; turning it off deletes it.")
+                    OwnText("When on, the app keeps a short log of what it and its widgets did in the last 7 days: refreshes, errors from NOAA's services, timing and memory use. Saved locations appear by number (Location 1, Location 2), not by name. It stays on this device unless you share it; turning it off deletes it. If something isn't working, please enable logging, reproduce the problem and send it to \(AppLinks.email).\n\nRun-up index log: when on, the app saves the sneaker-wave run-up index for each saved location after every refresh, with the buoy readings, tide and NWS alert names it came from, so you can compare them over time. It stays on this device unless you export it; turning it off deletes it.")
                 }
             }
             .formStyle(.grouped)
@@ -201,7 +201,7 @@ struct AboutView: View {
     private func item(_ title: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.headline)
-            Text(text).font(.callout).foregroundStyle(.secondary)
+            OwnText(text).font(.callout).foregroundStyle(.secondary)
         }
         .tvFocusable()
     }

@@ -172,13 +172,13 @@ struct BoatGuideSection: View {
             }
             .tvFocusable()
         }
-        Text(BoatText.largestWave(g)).tvFocusable()
+        OwnText(BoatText.largestWave(g)).tvFocusable()
         Text(BoatText.capsizeTests(g)).tvFocusable()
-        steepness(g).tvFocusable()
-        if let peak = BoatText.forecastPeak(snap, boat: boat) { Text(peak).tvFocusable() }
-        if let following = BoatText.followingSeas(g, boat: boat) { Text(following).tvFocusable() }
+        steepness(g).accessibilityLabel(Text(spoken: Speech.ownText(BoatText.steepness(g)))).tvFocusable()
+        if let peak = BoatText.forecastPeak(snap, boat: boat) { OwnText(peak).tvFocusable() }
+        if let following = BoatText.followingSeas(g, boat: boat) { OwnText(following).tvFocusable() }
         if let csf = BoatText.capsizeScreening(boat) {
-            Text(csf).foregroundStyle(.secondary).tvFocusable()
+            OwnText(csf).foregroundStyle(.secondary).tvFocusable()
         }
     }
 
@@ -189,11 +189,11 @@ struct BoatGuideSection: View {
         }
         let label = s.replacingOccurrences(of: "_", with: " ")
         if g.breakingLikely == true {
-            return Text("NDBC steepness: \(label). Breaking waves are likely; the capsize figures above apply. ")
+            return Text("National Data Buoy Center (NDBC) steepness: \(label). Breaking waves are likely; the capsize figures above apply. ")
                 .foregroundStyle(.orange)
                 + Text("Take breaking seas end-on, not abeam: the US Naval Academy tests found capsizes happen when a boat is caught in the curl of the wave.")
         }
-        return Text("NDBC steepness: \(label). Offshore waves are mostly not breaking, which the capsize figures assume. ")
+        return Text("National Data Buoy Center (NDBC) steepness: \(label). Offshore waves are mostly not breaking, which the capsize figures assume. ")
             + Text("Near bars, shoals and the beach, waves of this size will still break.").foregroundStyle(.orange)
     }
 
@@ -261,9 +261,9 @@ enum BoatText {
         }
         let label = s.replacingOccurrences(of: "_", with: " ")
         if g.breakingLikely == true {
-            return "NDBC steepness: \(label). Breaking waves are likely; the capsize figures above apply. Take breaking seas end-on, not abeam: the US Naval Academy tests found capsizes happen when a boat is caught in the curl of the wave."
+            return "National Data Buoy Center (NDBC) steepness: \(label). Breaking waves are likely; the capsize figures above apply. Take breaking seas end-on, not abeam: the US Naval Academy tests found capsizes happen when a boat is caught in the curl of the wave."
         }
-        return "NDBC steepness: \(label). Offshore waves are mostly not breaking, which the capsize figures assume. Near bars, shoals and the beach, waves of this size will still break."
+        return "National Data Buoy Center (NDBC) steepness: \(label). Offshore waves are mostly not breaking, which the capsize figures assume. Near bars, shoals and the beach, waves of this size will still break."
     }
 
     static func forecastPeak(_ snap: StationSnapshot, boat: Boat?) -> String? {
@@ -277,7 +277,7 @@ enum BoatText {
     static func followingSeas(_ g: BoatGuide, boat: Boat?) -> String? {
         guard let band = g.followingSeaBoatLengths, let L = g.bandWaveLengthFeet, let T = g.bandPeriod else { return nil }
         return String(format: """
-            Following seas: %@ %.0f s apart are about %.0f ft long (5.12 × period²). The IMO warns that ships \
+            Following seas: %@ %.0f s apart are about %.0f ft long (5.12 × period²). The International Maritime Organization (IMO) warns that ships \
             can lose much of their stability riding a crest when the wave length is 0.6–2.3 × the ship's length: \
             here, boats %.0f–%.0f ft long%@.
             """, g.bandPeriodIsWindWaves ? "wind waves" : "waves", T, L, band.lowerBound, band.upperBound,
@@ -287,7 +287,8 @@ enum BoatText {
     static func capsizeScreening(_ boat: Boat?) -> String? {
         guard let csf = boat?.capsizeScreening else { return nil }
         return String(format: """
-            Capsize screening value %.2f: beam ÷ (displacement ÷ 64)^⅓, from the US Sailing/SNAME \
+            Capsize screening value %.2f: beam ÷ (displacement ÷ 64)^⅓, from the US Sailing/Society of Naval Architects and \
+            Marine Engineers (SNAME) \
             "Safety from Capsizing" study (1985). 2.0 or less is the usual guideline for going offshore. \
             It ignores hull shape and ballast, so treat it as a rough screen only.
             """, csf)

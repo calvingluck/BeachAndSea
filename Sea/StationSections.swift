@@ -16,6 +16,8 @@ struct SourceLink: View {
             Link(destination: url) {
                 Label(title, systemImage: "arrow.up.right.square")
             }
+            .accessibilityLabel(Text(spoken: Speech.ownText(title)))
+            .accessibilityInputLabels([title, Speech.ownText(title)])
             .font(.callout)
         }
         #endif
@@ -47,7 +49,7 @@ struct AlertsSection: View {
                     Text(snap.warnings == nil ? "Loading alerts…" : "Refresh to load the full alert text.")
                         .foregroundStyle(.secondary)
                 } else if alerts.isEmpty && bar == nil {
-                    Text("No active NWS alerts for \(zones.joined(separator: ", ")).")
+                    OwnText("No active NWS alerts for \(zones.joined(separator: ", ")).")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(alerts) { a in
@@ -397,9 +399,9 @@ struct RatioSection: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(spoken: Speech().ratio(s)))
                 .tvFocusable()
-                Text(PageText.ratioExplanation)
+                OwnText(PageText.ratioExplanation)
                 .tvFocusable()
-                Text(PageText.ratioBeachNote)
+                OwnText(PageText.ratioBeachNote)
                 .foregroundStyle(.secondary)
                 .tvFocusable()
             }
@@ -421,8 +423,8 @@ struct RatioSection: View {
 /// Paragraphs shown on the page and read aloud word for word.
 enum PageText {
     static let ratioExplanation = """
-        The ratio compares how far apart waves are in time (dominant period, seconds) with how tall they are \
-        (feet). When the period is short relative to the height, waves are steep and closely packed: a small \
+        The ratio compares how far apart waves are in time (dominant wave period, DPD, in seconds) with \
+        how tall they are (wave height, WVHT, in feet). When the period is short relative to the height, waves are steep and closely packed: a small \
         boat climbs one face and drops into the next trough before it has recovered, which is when boats get \
         swamped, pitch-poled or broached. Long-period swell of the same height passes under a boat as a gentle \
         roller. Below about 2, conditions are uncomfortable to dangerous for small boats, and any sea over \
@@ -434,7 +436,8 @@ enum PageText {
         """
     static let runUpExplanation = """
         How far a wave runs up the beach grows with period × √height: longer-period waves carry far more \
-        energy for the same height and surge much farther up the sand. Unlike DPD÷WVHT, this index rises with \
+        energy for the same height and surge much farther up the sand. Unlike the dominant wave period ÷ wave \
+        height ratio (DPD÷WVHT), this index rises with \
         long-period swell, which is when sneaker waves happen. The swell figure is the better guide, because \
         sneaker waves come from swell, not local wind waves. Watch for a sudden jump in swell period (e.g. from \
         about 10 s to 16 s or more within a day) after calm days, and remember the same waves reach much farther \
@@ -541,11 +544,11 @@ private struct RunUpIndexView: View {
         let nwsSneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > .now }
         VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 6) {
-            row("Swell (SwP × √SwH)", b?.swellStation, b?.swell?.swellRunUpIndex,
+            row("Swell (swell period × √swell height)", b?.swellStation, b?.swell?.swellRunUpIndex,
                 missing: b?.swellStation.map { "no recent swell data from \($0.id)" } ?? "no buoy within 150 nm reports swell")
-            row("Whole sea (DPD × √WVHT)", b?.waveStation, b?.waves?.seaRunUpIndex, missing: "no wave data")
+            row("Whole sea (dominant wave period × √wave height)", b?.waveStation, b?.waves?.seaRunUpIndex, missing: "no wave data")
             HStack(spacing: 4) {
-                Text("NWS sneaker-wave alert now:").foregroundStyle(.secondary)
+                OwnText("NWS sneaker-wave alert now:").foregroundStyle(.secondary)
                 switch nwsSneaker {
                 case true?: Text("YES").fontWeight(.bold).foregroundStyle(.red)
                 case false?: Text("none")
@@ -554,13 +557,13 @@ private struct RunUpIndexView: View {
             }
             }
             .tvFocusable()
-            Text(PageText.runUpExplanation)
+            OwnText(PageText.runUpExplanation)
             .tvFocusable()
             Text(PageText.runUpReference)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .tvFocusable()
-            Text(PageText.runUpEstimateNote)
+            OwnText(PageText.runUpEstimateNote)
             .foregroundStyle(.secondary)
             .tvFocusable()
             RunUpLogView(stationID: snap.key, refreshedAt: b?.fetchedAt)
@@ -568,15 +571,18 @@ private struct RunUpIndexView: View {
     }
 
     private func row(_ label: String, _ station: BuoyStation?, _ i: RunUpIndex?, missing: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        // The label spells out its terms, so the values go on their own line.
+        VStack(alignment: .leading, spacing: 0) {
             Text(label).foregroundStyle(.secondary)
-            if let station, i != nil { Text(station.id).foregroundStyle(.secondary) }
-            if let i {
-                Text(String(format: "%.0f", i.value)).font(.title3.weight(.bold))
-                Text(String(format: "%.0f s, %.1f ft", i.period, i.heightFeet)).foregroundStyle(.secondary)
-                if let t = i.time { Text(Fmt.age(t, now: .now)).font(.caption).foregroundStyle(.secondary) }
-            } else {
-                Text("— \(missing)").foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let station, i != nil { Text(station.id).foregroundStyle(.secondary) }
+                if let i {
+                    Text(String(format: "%.0f", i.value)).font(.title3.weight(.bold))
+                    Text(String(format: "%.0f s, %.1f ft", i.period, i.heightFeet)).foregroundStyle(.secondary)
+                    if let t = i.time { Text(Fmt.age(t, now: .now)).font(.caption).foregroundStyle(.secondary) }
+                } else {
+                    Text("— \(missing)").foregroundStyle(.secondary)
+                }
             }
         }
         .monospacedDigit()
@@ -596,7 +602,7 @@ private struct RunUpLogView: View {
             // The "Log" heading and its summary are one block, so the Apple TV reads them in order.
             VStack(alignment: .leading, spacing: 4) {
                 Text("Log").font(.headline).padding(.top, 6).accessibilityAddTraits(.isHeader)
-                Text(!store.runUpLoggingEnabled
+                OwnText(!store.runUpLoggingEnabled
                      ? "Logging is off. To keep a log of this index here, turn on \"Run-up index log\" in About and Disclaimers."
                      : rows.isEmpty
                      ? "Nothing saved yet. A row is added after each refresh that brings new buoy readings or a change in NWS alerts."

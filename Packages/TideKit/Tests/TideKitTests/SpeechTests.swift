@@ -508,6 +508,32 @@ private enum Scene {
     }
 }
 
+/// The app's own sentences: full names, no letters (user-approved wording, December 23, 2026).
+@Suite struct OwnTextTests {
+    @Test func approvedSentences() {
+        let nws = "Always check National Weather Service alerts, beach signs"
+        #expect(Speech.ownText("Always check National Weather Service (NWS) alerts, beach signs") == nws)
+        #expect(Speech.ownText("NWS sneaker-wave alert now: none.") == "National Weather Service sneaker-wave alert now: none.")
+        #expect(Speech.ownText("It never replaces an NWS alert") == "It never replaces a National Weather Service alert")
+        #expect(Speech.ownText("Unlike the dominant wave period ÷ wave height ratio (DPD÷WVHT), this index")
+                == "Unlike the dominant wave period divided by wave height ratio, this index")
+        #expect(Speech.ownText("The dominant wave period ÷ wave height ratio (DPD÷WVHT), the") == "The dominant wave period divided by wave height ratio, the")
+        #expect(Speech.ownText("(dominant wave period, DPD, in seconds) (wave height, WVHT, in feet)")
+                == "(dominant wave period, in seconds) (wave height, in feet)")
+        #expect(Speech.ownText("National Data Buoy Center (NDBC) steepness: AVERAGE.") == "National Data Buoy Center steepness: AVERAGE.")
+        #expect(Speech.ownText("The International Maritime Organization (IMO) warns") == "The International Maritime Organization warns")
+        #expect(Speech.ownText("Forecast peak in the next 24 h: WVHT 9.5 ft at") == "Forecast peak in the next 24 hours: wave height 9.5 feet at")
+        #expect(Speech.ownText("the significant wave height (WVHT 6.2 ft), which") == "the significant wave height (6.2 feet), which")
+        #expect(Speech.ownText("NOAA Global Forecast System (GFS) pressure (via the Pacific Islands Ocean Observing System, PacIOOS)")
+                == "National Oceanic and Atmospheric Administration Global Forecast System pressure (via the Pacific Islands Ocean Observing System)")
+    }
+
+    /// NOAA's own text keeps its abbreviations.
+    @Test func noaaTextUnchanged() {
+        #expect(Speech.spokenAbbreviations("THE NWS HAS ISSUED") == "THE NWS HAS ISSUED")
+    }
+}
+
 @Suite struct RightNowTests {
     @Test func approvedLines() {
         let d = Scene.snapshot(warnings: Scene.threeWarnings).display(at: Scene.now)

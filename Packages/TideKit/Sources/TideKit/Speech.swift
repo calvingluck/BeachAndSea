@@ -111,6 +111,44 @@ public struct Speech: Sendable {
         return t
     }
 
+    /// The app's own sentences (never NOAA's text) as VoiceOver and read aloud say them: full names every
+    /// time, without the letters after them (user, December 23, 2026: "National Weather Service", not
+    /// "National Weather Service N W S").
+    public static func ownText(_ text: String) -> String {
+        var t = text
+        for (short, full) in ownNames {
+            // "National Weather Service (NWS)", "…Observing System, PacIOOS": the name alone.
+            t = t.replacingOccurrences(of: "\(full) (\(short))", with: full)
+            t = t.replacingOccurrences(of: "\(full), \(short)", with: full)
+        }
+        let rules: [(String, String)] = [
+            (#"(?i)(dominant wave period) ÷ (wave height ratio) \(DPD÷WVHT\)"#, "$1 divided by $2"),
+            (#"(dominant wave period), DPD,"#, "$1,"),
+            (#"(wave height), WVHT,"#, "$1,"),
+            (#"\(WVHT ([\d.]+) ft\)"#, "($1 feet)"),
+            (#"\bWVHT ([\d.]+) ft\b"#, "wave height $1 feet"),
+            (#"\b24 h\b"#, "24 hours"),
+            (#"\b([Aa])n NWS\b"#, "$1 NWS"),
+        ]
+        for (pattern, words) in rules {
+            t = t.replacingOccurrences(of: pattern, with: words, options: .regularExpression)
+        }
+        for (short, full) in ownNames {
+            t = t.replacingOccurrences(of: #"\b"# + short + #"\b"#, with: full, options: .regularExpression)
+        }
+        return spokenAbbreviations(t)
+    }
+
+    static let ownNames = [
+        ("NOAA", "National Oceanic and Atmospheric Administration"),
+        ("NWS", "National Weather Service"),
+        ("NDBC", "National Data Buoy Center"),
+        ("IMO", "International Maritime Organization"),
+        ("SNAME", "Society of Naval Architects and Marine Engineers"),
+        ("GFS", "Global Forecast System"),
+        ("PacIOOS", "Pacific Islands Ocean Observing System"),
+    ]
+
     static let dayNames = ["sun": "Sunday", "mon": "Monday", "tue": "Tuesday", "wed": "Wednesday",
                            "thu": "Thursday", "fri": "Friday", "sat": "Saturday"]
 

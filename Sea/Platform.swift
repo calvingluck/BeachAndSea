@@ -94,6 +94,16 @@ struct SpokenText: View {
     }
 }
 
+/// The app's own sentences, spoken with full names ("National Weather Service", not "NWS").
+/// Never for NOAA's text, which is only spelled out as in `SpokenText`.
+struct OwnText: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text).accessibilityLabel(Text(spoken: Speech.ownText(text)))
+    }
+}
+
 struct Paragraphs: View {
     let text: String
     /// A small heading shown above the text (on Apple TV, in the first paragraph's block so it's read first).

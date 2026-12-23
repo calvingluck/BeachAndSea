@@ -272,7 +272,7 @@ enum ReadAloudScript {
         rightNow += alertLines.isEmpty ? ["No active alerts."] : alertLines
         let r = speech.rightNow(d)
         rightNow += [r.seas, r.seaTemperature, r.tide, r.wind].compactMap { $0 }
-        rightNow.append(SafetyNote.text)  // under the Right now box (user, session 13: it wasn't read)
+        rightNow.append(Speech.ownText(SafetyNote.text))  // under the Right now box (user, session 13: it wasn't read)
         out.append((.init(part: .rightNow), rightNow))
 
         // 2. Active alerts: NOAA's full text, then the bar report; each alert is its own section (outlined
@@ -337,19 +337,19 @@ enum ReadAloudScript {
         if let i = b?.swell?.swellRunUpIndex { runUp.append(String(format: "Swell index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
         if let i = b?.waves?.seaRunUpIndex { runUp.append(String(format: "Whole sea index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
         let sneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > now }
-        runUp.append("NWS sneaker-wave alert now: \(sneaker == true ? "yes" : "none").")
-        runUp += [PageText.runUpExplanation, PageText.runUpReference, PageText.runUpEstimateNote]
+        runUp.append(Speech.ownText("NWS sneaker-wave alert now: \(sneaker == true ? "yes" : "none")."))
+        runUp += [PageText.runUpExplanation, PageText.runUpReference, PageText.runUpEstimateNote].map(Speech.ownText)
         out.append((.init(part: .runUp), runUp))
         let s = b?.seaState ?? SeaState(waveHeightFeet: nil, dominantPeriod: nil)
-        out.append((.init(part: .ratio), [ExperimentalNote.text, "Dominant wave period divided by wave height ratio.", speech.ratio(s), PageText.ratioExplanation, PageText.ratioBeachNote]))
+        out.append((.init(part: .ratio), [ExperimentalNote.text, "Dominant wave period divided by wave height ratio.", speech.ratio(s), Speech.ownText(PageText.ratioExplanation), PageText.ratioBeachNote]))
 
         // 7. Boat guide (experimental).
         var boatLines = [ExperimentalNote.text, "Boat guide for sailing yachts."]
         boatLines.append(boat.map { "Your boat: \($0.title)." } ?? "No boat set.")
         if let g = BoatGuide(observations: snap.buoy?.waves) {
             if let boat { boatLines.append(BoatText.status(g, boat: boat) + ".") }
-            boatLines += [BoatText.largestWave(g), BoatText.capsizeTests(g), BoatText.steepness(g)]
-            boatLines += [BoatText.forecastPeak(snap, boat: boat), BoatText.followingSeas(g, boat: boat), BoatText.capsizeScreening(boat)].compactMap { $0 }
+            boatLines += [BoatText.largestWave(g), BoatText.capsizeTests(g), BoatText.steepness(g)].map(Speech.ownText)
+            boatLines += [BoatText.forecastPeak(snap, boat: boat), BoatText.followingSeas(g, boat: boat), BoatText.capsizeScreening(boat)].compactMap { $0.map(Speech.ownText) }
         } else {
             boatLines.append("No wave height from the wave buoy right now.")
         }
@@ -372,7 +372,7 @@ enum ReadAloudScript {
         out.append((.init(part: .buoys), buoys))
 
         // 9. Data sources.
-        out.append((.init(part: .sources), ["Data sources."] + SourcesView.rows(snap).map { "\($0.0): \($0.1)." }))
+        out.append((.init(part: .sources), ["Data sources."] + SourcesView.rows(snap).map { "\($0.0): \(SourcesView.spoken($0.0, $0.1))." }))
         return out
     }
 
