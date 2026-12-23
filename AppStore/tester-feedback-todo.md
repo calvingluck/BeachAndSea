@@ -1,6 +1,6 @@
 # Tester feedback: to-do list
 
-Started December 22, 2026, from TestFlight tester feedback. Items 1, 2 and 4 go into 1.1, item 3 into 1.0.1; all after 1.0: no new uploads before
+Started December 22, 2026, from TestFlight tester feedback. Items 1, 2, 4 and 5 go into 1.1, item 3 into 1.0.1; all after 1.0: no new uploads before
 1.0 (builds 6/5/7 are final). Per the project rule, **show mockups and spoken-text samples and get approval
 before coding any visible or spoken change.** Questions A–H were answered on December 22, 2026 (listed at the end).
 
@@ -159,6 +159,18 @@ choosing a separate section between the DPD÷WVHT ratio and the Boat guide). The
 - [ ] Data missing (no spectrum from the buoy): fall back to the mockup's wind-sea + swell model from WVHT,
   DPD, swell and wind waves, and say so.
 - [ ] Tick the boat-on-the-waves entry in `after-release-checklist.md` when it ships.
+
+## 5. Recheck acronyms after the 1.1 reorganization (1.1, user, December 23, 2026)
+
+1.0.1 spells out each acronym where a reader first meets it in the 1.0 page order. Items 1, 2 and 4 change that
+order and add new screens, so the first use can move.
+
+- [ ] Once the new structure and flow are final, verify that the **first occurrence of each acronym is spelled
+  out**: on the main page in its new order, on every detail screen by itself (each can be opened first), in
+  About, and on the website (`README.md`, `privacy.md`). Use the tables in item 3 as the checklist, plus any
+  acronym that 1.1 adds.
+- [ ] Check that new sentences of our own go through `Speech.ownText` (`OwnText` on screen), so read aloud and
+  VoiceOver say the full names; NOAA's text stays verbatim.
 
 ## Decisions (December 22, 2026)
 
