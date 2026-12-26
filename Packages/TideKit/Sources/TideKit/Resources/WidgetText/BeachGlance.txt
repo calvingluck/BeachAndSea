@@ -1,0 +1,7 @@
+Four lines in large, bold text: the place, the most important alert and how many more there are, the waves, and the next tide with its height and time.
+
+On a rough day the waves line turns red and says ROUGH.
+---
+For a quick look, and for CarPlay, which shows small widgets beside the map.
+
+Sizes: small. On iPhone and iPad it also fits the Lock Screen in three shapes: above the clock, rectangular and circular.

@@ -1,0 +1,11 @@
+The tide graph shows 24 hours before now and 24 hours ahead, with a line for now. The next four high and low tides are listed with their times and heights.
+
+The purple line is the sneaker-wave run-up index (RU), an experiment, with its own scale on the right. It is solid up to now, then dashed for the forecast. An up arrow after the number means it rose by more than 5 in the last 6 hours.
+
+Warnings come most important first. A red octagon is a warning, an orange triangle an advisory, and a blue square a watch or statement. Sneaker waves have a red triangle. With no warnings, the large sizes show the next daylight minus tide.
+
+The large sizes add the buoy readings: wave height (WVHT), dominant and average wave period (DPD, APD), mean wave direction (MWD), wind speed, gusts and direction (WSPD, GST, WDIR), air pressure (PRES) and its change in 3 hours, and air, sea and dew point temperatures. The number after "r" is the wave period divided by the wave height. It turns red when the sea is rough.
+---
+For walking on the beach and planning tide pools: the tide, the waves and any warnings at a glance.
+
+Sizes: small, medium and large, and extra-large on iPad and Mac.

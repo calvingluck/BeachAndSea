@@ -115,7 +115,7 @@ struct AlertTitles: View {
                 }
                 Divider()
             }
-            RightNowRows(d: snap.display(at: now))
+            RightNowRows(snap: snap, d: snap.display(at: now))
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -138,6 +138,7 @@ struct AlertTitles: View {
 /// The "Right now" condition lines; each is one VoiceOver stop with the approved spoken sentence,
 /// and opens its detail screen.
 private struct RightNowRows: View {
+    let snap: StationSnapshot
     let d: StationSnapshot.Display
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -145,6 +146,11 @@ private struct RightNowRows: View {
         let spoken = Speech().rightNow(d)
         let s = d.seaState
         VStack(alignment: .leading, spacing: 0) {
+            let beach = snap.seaForecast?.observed?.current(at: d.date)
+            row("beach.umbrella", "Beach", beach?.spoken ?? "Beach: no current weather.", .beachForecast, ["Beach", "Weather", "Forecast"]) {
+                if let beach { Text(beach.text) } else { Text("No current weather").foregroundStyle(.secondary) }
+            }
+            Divider()
             row("water.waves", "Seas", spoken.seas, .seas, ["Seas", "Waves"]) {
                 // At accessibility sizes the badge sits above the numbers so they use the full width.
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
@@ -195,7 +201,7 @@ private struct RightNowRows: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: icon).frame(width: 24).foregroundStyle(Contrast.teal)
-                    Text(label).foregroundStyle(.secondary).frame(minWidth: 44, alignment: .leading)
+                    Text(label).foregroundStyle(.secondary).frame(minWidth: 50, alignment: .leading)
                     value().fontWeight(.semibold)
                 }
             }

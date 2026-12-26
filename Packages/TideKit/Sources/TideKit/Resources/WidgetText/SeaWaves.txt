@@ -1,0 +1,11 @@
+The graph shows 24 hours measured, then 24 hours of forecast in dashed lines, with a line for now.
+
+WVHT is the wave height in feet. DPD is the dominant wave period, the seconds between the strongest waves, with circle markers. APD is the average wave period, a dotted line.
+
+The ratio is the dominant period divided by the wave height. Under 2, waves are high and close together, which is rough for boats. A high ratio does not mean the beach is safe: sneaker waves come with long periods.
+
+The bottom line shows CAUTION or DANGER when the largest likely wave is high for the length of your boat, then the wave alerts. With no alerts, it shows the boat length these waves call for.
+---
+For boaters and surf watchers: how high the waves are and how far apart.
+
+Sizes: small, medium and large.

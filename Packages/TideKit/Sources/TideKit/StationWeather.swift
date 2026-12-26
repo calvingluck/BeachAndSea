@@ -24,13 +24,56 @@ public struct ObservedWeather: Codable, Sendable {
     public var longitude: Double
     /// Oldest first.
     public var observations: [Observation]
+    /// The newest readings (1.1; nil in older snapshots).
+    public var current: Current?
 
-    public init(stationID: String, name: String, latitude: Double, longitude: Double, observations: [Observation]) {
+    /// What the station reports now, for the "Beach" row of "Right now" (user, December 25, 2026). A report often
+    /// leaves some readings out, so each is the newest of the last 90 minutes.
+    public struct Current: Codable, Hashable, Sendable {
+        public var time: Date
+        public var temperatureF: Double?
+        public var windMPH: Double?
+        public var gustMPH: Double?
+        /// NWS's words, e.g. "Clear" or "Light Rain".
+        public var weather: String?
+
+        public init(time: Date, temperatureF: Double?, windMPH: Double?, gustMPH: Double?, weather: String?) {
+            self.time = time
+            self.temperatureF = temperatureF
+            self.windMPH = windMPH
+            self.gustMPH = gustMPH
+            self.weather = weather
+        }
+
+        /// "48°, 8 mph, Clear"
+        public var text: String {
+            let wind = windMPH.map { "\(Self.whole($0)) mph" + (gust.map { ", gusts \(Self.whole($0))" } ?? "") }
+            return [temperatureF.map { "\(Self.whole($0))°" }, wind, weather].compactMap { $0 }.joined(separator: ", ")
+        }
+
+        /// "Beach: 48 degrees, wind 8 miles per hour, clear."
+        public var spoken: String {
+            let wind = windMPH.map { w -> String in
+                if w < 1 { return "wind calm" }
+                return "wind \(Self.whole(w)) \(w.rounded() == 1 ? "mile" : "miles") per hour" + (gust.map { ", gusting \(Self.whole($0))" } ?? "")
+            }
+            return "Beach: " + [temperatureF.map { "\(Self.whole($0)) degrees" }, wind, weather?.lowercased()].compactMap { $0 }.joined(separator: ", ") + "."
+        }
+
+        private var gust: Double? { gustMPH.flatMap { $0 >= (windMPH ?? 0) + 1 ? $0 : nil } }
+        private static func whole(_ v: Double) -> String { String(Int(v.rounded())) }
+    }
+
+    /// `current` while it's under 2 hours old.
+    public func current(at now: Date) -> Current? { current.flatMap { now.timeIntervalSince($0.time) < 2 * 3600 ? $0 : nil } }
+
+    public init(stationID: String, name: String, latitude: Double, longitude: Double, observations: [Observation], current: Current? = nil) {
         self.stationID = stationID
         self.name = name
         self.latitude = latitude
         self.longitude = longitude
         self.observations = observations
+        self.current = current
     }
 
     /// Stations farther than this from the beach aren't used.
@@ -67,9 +110,9 @@ extension NWSClient {
             throw TideKitError.api("No airport weather station within 25 nm")
         }
         let start = since.formatted(.iso8601)
-        let obs = try NWSParser.observations(try await http.data(
-            "https://api.weather.gov/stations/\(s.id)/observations?start=\(start)", accept: "application/geo+json"))
-        return ObservedWeather(stationID: s.id, name: s.name, latitude: s.latitude, longitude: s.longitude, observations: obs)
+        let data = try await http.data("https://api.weather.gov/stations/\(s.id)/observations?start=\(start)", accept: "application/geo+json")
+        return ObservedWeather(stationID: s.id, name: s.name, latitude: s.latitude, longitude: s.longitude,
+                               observations: try NWSParser.observations(data), current: try NWSParser.currentWeather(data))
     }
 }
 
@@ -102,6 +145,30 @@ extension NWSParser {
             .filter { $0.id.count == 4 && ($0.id.hasPrefix("K") || $0.id.hasPrefix("P")) && $0.id.allSatisfy(\.isLetter) }
             .filter { nm($0) <= ObservedWeather.maxDistanceNM }
             .min { nm($0) < nm($1) }
+    }
+
+    /// The API gives °C and km/h.
+    static func currentWeather(_ data: Data) throws -> ObservedWeather.Current? {
+        struct R: Decodable {
+            struct F: Decodable {
+                struct V: Decodable { let value: Double? }
+                struct P: Decodable { let timestamp: String; let textDescription: String?; let temperature: V?; let windSpeed: V?; let windGust: V? }
+                let properties: P
+            }
+            let features: [F]?
+        }
+        let all = (try JSONDecoder().decode(R.self, from: data).features ?? []).compactMap { f in
+            DateParsing.iso8601(f.properties.timestamp).map { (time: $0, p: f.properties) }
+        }.sorted { $0.time > $1.time }
+        guard let newest = all.first?.time else { return nil }
+        let recent = all.filter { newest.timeIntervalSince($0.time) <= 90 * 60 }.map(\.p)
+        // Wind and gust come from one report, so an old gust isn't shown with a new wind.
+        let wind = recent.first { $0.windSpeed?.value != nil }
+        let c = ObservedWeather.Current(
+            time: newest, temperatureF: recent.lazy.compactMap { $0.temperature?.value }.first.map { $0 * 9 / 5 + 32 },
+            windMPH: wind?.windSpeed?.value.map { $0 / 1.609344 }, gustMPH: wind?.windGust?.value.map { $0 / 1.609344 },
+            weather: recent.lazy.compactMap { $0.textDescription }.first { !$0.isEmpty })
+        return c.temperatureF == nil && c.windMPH == nil && c.weather == nil ? nil : c
     }
 
     static func observations(_ data: Data) throws -> [ObservedWeather.Observation] {

@@ -1,0 +1,9 @@
+Three graphs share one time line: waves, wind and weather. Each shows 24 hours measured, then 24 hours of forecast in dashed lines, with a line for now.
+
+Each value has the color of its line. The key names the lines: wave height, wave periods, wind speed, gusts, air and sea temperature, feels like, and air pressure.
+
+The boat check compares the largest likely wave with the length of your boat: CAUTION from 30 percent of the length, DANGER from 60 percent. It is a rule of thumb for sailing yachts, not a safety rating.
+---
+For seeing waves, wind and weather change together, before a trip or a day at the coast.
+
+Sizes: large, and extra-large on iPad and Mac.

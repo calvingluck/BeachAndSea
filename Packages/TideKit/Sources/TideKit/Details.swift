@@ -121,6 +121,12 @@ public enum DetailText {
         }
     }
 
+    // Beach forecast
+    public static let beachForecast = [
+        "The temperature, wind and weather at the top are measured now at the nearest airport weather station, in miles per hour. The beach itself can be windier.",
+        "The forecast is the National Weather Service's for the beach. Wind at sea is on the Wind screen, in knots.",
+    ]
+
     // Tide
     public static func tide(station: String) -> [String] {
         ["Heights are measured from the average of each day's lower low tide (mean lower low water, MLLW). A tide below zero is a minus tide: it uncovers beach and tide pools that are usually under water.",

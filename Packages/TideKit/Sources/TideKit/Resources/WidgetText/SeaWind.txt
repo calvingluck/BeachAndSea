@@ -1,0 +1,9 @@
+The graph shows 24 hours measured, then 24 hours of forecast in dashed lines, with a line for now. The arrows point the way the wind blows.
+
+WSPD is the wind speed, GST the gusts (with triangle markers) and WDIR the direction the wind comes from. Dotted lines show the wind speed at 10 and 20 meters above the sea. Speeds are in knots.
+
+The bottom line shows REEF, LOWER SAILS or DANGER when the strongest gust in the forecast is too much for your boat, then the wind alerts. With no alerts, it shows the strongest gust in the forecast.
+---
+For sailors, and for anyone who wants to know when the wind will rise.
+
+Sizes: small, medium and large.

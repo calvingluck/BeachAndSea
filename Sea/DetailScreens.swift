@@ -7,10 +7,13 @@ import TideUI
 enum DetailScreen: Hashable {
     /// An alert, by `NWSAlert.screenKey`.
     case alert(String)
-    case noAlerts, bar, seas, seaTemperature, tide, wind
+    case noAlerts, bar, beachForecast, seas, seaTemperature, tide, wind
+    /// A widget with its details and description.
+    case widget(WidgetPage)
+    case moreWidgets
 
     #if DEBUG
-    /// Simulator testing only: `-openDetail <alert|noAlerts|bar|seas|seaTemperature|tide|wind>`; `alert` is the first one.
+    /// Simulator testing only: `-openDetail <alert|noAlerts|bar|beach|seas|seaTemperature|tide|wind|widgetWind|widgetBeach|widgetSea|moreWidgets>`; `alert` is the first one.
     @MainActor static func fromArguments(_ snap: StationSnapshot) -> DetailScreen? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-openDetail"), args.count > i + 1 else { return nil }
@@ -18,6 +21,11 @@ enum DetailScreen: Hashable {
         case "alert": snap.ordered(snap.warnings?.alerts ?? [], now: .now).first.map { .alert($0.screenKey) }
         case "noAlerts": .noAlerts
         case "bar": .bar
+        case "beach": .beachForecast
+        case "widgetWind": .widget(.init(kind: .wind, size: .medium))
+        case "widgetBeach": .widget(.init(kind: .beach, size: .large))
+        case "widgetSea": .widget(.init(kind: .sea, size: WidgetMetrics.hasExtraLarge ? .extraLarge : .large))
+        case "moreWidgets": .moreWidgets
         case "seas": .seas
         case "seaTemperature": .seaTemperature
         case "tide": .tide
@@ -54,7 +62,7 @@ struct DetailLink<Content: View>: View {
 }
 
 /// Keeps the row's own colors; shows a press, and focus on Apple TV.
-private struct DetailRowStyle: ButtonStyle {
+struct DetailRowStyle: ButtonStyle {
     @Environment(\.isFocused) private var focused
 
     func makeBody(configuration: Configuration) -> some View {
@@ -138,6 +146,10 @@ struct DetailScreenView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var reader = ReadAloud()
+    @State private var width: CGFloat = .infinity
+    #if os(iOS)
+    @Environment(\.verticalSizeClass) private var verticalSize
+    #endif
 
     /// The parts of a screen in reading order, for read aloud's outline, Back and Forward.
     enum Part: String { case top, graph, readings, notifications, boat, meaning, rank }
@@ -153,6 +165,9 @@ struct DetailScreenView: View {
                 case .alert(let id): alert(snap, id)
                 case .noAlerts: noAlerts(snap)
                 case .bar: bar(snap)
+                case .beachForecast: beachForecast(snap, d)
+                case .widget(let page): widget(snap, d, page)
+                case .moreWidgets: moreWidgets(d)
                 case .seas: seas(snap, d)
                 case .seaTemperature: seaTemperature(snap, d)
                 case .tide: tide(snap, d)
@@ -165,6 +180,35 @@ struct DetailScreenView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if case .widget(let page) = screen, isPinned(page), let snap { pinned(page, snap) }
+        }
+    }
+
+    /// Medium and small widgets always stay at the top. Larger ones do up to 100% text with the screen upright;
+    /// otherwise they scroll away with the rest, so there's room to read (user's choice D). On Apple TV the card
+    /// scrolls: it would fill most of the screen.
+    private func isPinned(_ page: WidgetPage) -> Bool {
+        #if os(tvOS)
+        return false
+        #else
+        if page.size == .medium || page.size == .small { return true }
+        #if os(iOS)
+        if verticalSize == .compact { return false }
+        #endif
+        return typeSize <= .large
+        #endif
+    }
+
+    /// The widget stays at the top while its details scroll under it.
+    private func pinned(_ page: WidgetPage, _ snap: StationSnapshot) -> some View {
+        VStack(spacing: 0) {
+            WidgetPreview(page: page, d: snap.display(at: .now), boat: model.boat, width: width - 32).padding(.vertical, 10)
+            Divider()
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .background(.background)
     }
 
     // MARK: Parts
@@ -316,6 +360,95 @@ struct DetailScreenView: View {
 
     // MARK: Conditions
 
+    @ViewBuilder private func beachForecast(_ snap: StationSnapshot, _ d: StationSnapshot.Display) -> some View {
+        let w = snap.seaForecast?.observed, c = w?.current(at: d.date)
+        top("Beach", spoken: [c?.spoken ?? DetailScript.noWeather]) {
+            Text(c?.text ?? DetailScript.noWeather).font(.title2.weight(.bold))
+            if let w, let c { Text("From \(w.name) (\(w.stationID)), \(Fmt.age(c.time, now: d.date))").foregroundStyle(Contrast.secondary) }
+        }
+        BeachForecastSection(snap: snap).readAloudTarget(.beachForecast, reader)
+        box("What the numbers mean", .meaning) { texts(DetailText.beachForecast) }
+    }
+
+    @ViewBuilder private func nextTides(_ d: StationSnapshot.Display) -> some View {
+        box("Next tides", .readings) {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(d.nextEvents.prefix(4).enumerated()), id: \.offset) { _, e in
+                    row("\(e.kind == .high ? "▲ High" : "▼ Low")  \(Fmt.dayTime(e.time, relativeTo: d.date))", "\(Fmt.feet(e.height)) ft",
+                        e.height < 0 ? .orange : .primary, spoken: Speech().tideEvent(e, now: d.date))
+                }
+            }
+            .tvFocusable()
+        }
+    }
+
+    // MARK: Widgets
+
+    /// The widget's topic in full, then what its parts mean, then the introduction (user, December 22, 2026).
+    @ViewBuilder private func widget(_ snap: StationSnapshot, _ d: StationSnapshot.Display, _ page: WidgetPage) -> some View {
+        if !isPinned(page) {
+            WidgetPreview(page: page, d: d, boat: model.boat, width: width)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .tvFocusable()
+        }
+        heading(page.title).tvFocusable()
+        switch page.kind {
+        case .beach:
+            alertTexts(snap)
+            nextTides(d)
+            MinusTideList(snap: snap).readAloudTarget(.minusTides, reader)
+            RunUpSection(snap: snap).readAloudTarget(.runUp, reader)
+        case .sea:
+            ForecastSection(snap: snap).readAloudTarget(.forecast, reader)
+            BeachForecastSection(snap: snap).readAloudTarget(.beachForecast, reader)
+            BuoyReadingsSection(snap: snap).readAloudTarget(.buoys, reader)
+            BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
+        case .weather:
+            BeachForecastSection(snap: snap).readAloudTarget(.beachForecast, reader)
+        case .wind:
+            ForecastSection(snap: snap).readAloudTarget(.forecast, reader)
+            gusts(d)
+        case .waves:
+            ForecastSection(snap: snap).readAloudTarget(.forecast, reader)
+            RatioSection(snap: snap).readAloudTarget(.ratio, reader)
+            BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
+        }
+        let text = page.kind.text
+        box(DetailScript.shows, .meaning) { texts(text.description) }
+        box(DetailScript.about, .rank) { texts(DetailScript.introduction(text)) }
+    }
+
+    @ViewBuilder private func moreWidgets(_ d: StationSnapshot.Display) -> some View {
+        #if !os(tvOS)
+        heading("More widgets")
+        MoreWidgets(d: d)
+        ForEach(DetailScript.otherWidgets, id: \.name) { w in
+            HeadedBox(w.name) {
+                VStack(alignment: .leading, spacing: 10) { texts(w.text.description + DetailScript.introduction(w.text, add: w.name == "Beach Glance")) }
+                    .font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .readAloudTarget(.detail, item: w.name, reader)
+        }
+        #endif
+    }
+
+    @ViewBuilder private func alertTexts(_ snap: StationSnapshot) -> some View {
+        let alerts = snap.ordered(snap.warnings?.alerts ?? [], now: .now)
+        HeadedBox("Active alerts") {
+            VStack(alignment: .leading, spacing: 14) {
+                if alerts.isEmpty { Text("No active alerts").readAloudTarget(.detail, item: "none", reader).tvFocusable() }
+                ForEach(alerts) { a in
+                    AlertText(alert: a, title: snap.alertTitle(a), onWidget: snap.widgetKind(a) != nil, zone: snap.zone(of: a), url: snap.alertLink(a)).selectable()
+                        .readAloudTarget(.detail, item: a.id, reader)
+                }
+                if let b = snap.restrictedBar { BarText(report: b).selectable().tvFocusable().readAloudTarget(.detail, item: "bar", reader) }
+            }
+            .font(.callout)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
     @ViewBuilder private func seas(_ snap: StationSnapshot, _ d: StationSnapshot.Display) -> some View {
         let s = d.seaState, speech = Speech(), b = snap.buoy
         top("Seas", spoken: [speech.rightNow(d).seas, speech.forecastPeakWaves(d)]) {
@@ -342,6 +475,7 @@ struct DetailScreenView: View {
             }
             .tvFocusable()
         }
+        ForecastSection(snap: snap).readAloudTarget(.forecast, reader)
         box("What ROUGH means", .meaning) { texts([DetailText.rough]) }
         RatioSection(snap: snap).readAloudTarget(.ratio, reader)
         RunUpSection(snap: snap).readAloudTarget(.runUp, reader)
@@ -378,15 +512,7 @@ struct DetailScreenView: View {
             Text(d.height.map { "\(Fmt.feet($0)) ft" + (d.rising.map { $0 ? ", rising" : ", falling" } ?? "") } ?? "No tide data").font(.title2.weight(.bold))
         }
         box("24 hours back, 24 hours ahead", .graph) { DetailGraph(d, .tide).tvFocusable() }
-        box("Next tides", .readings) {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(d.nextEvents.prefix(4).enumerated()), id: \.offset) { _, e in
-                    row("\(e.kind == .high ? "▲ High" : "▼ Low")  \(Fmt.dayTime(e.time, relativeTo: d.date))", "\(Fmt.feet(e.height)) ft",
-                        e.height < 0 ? .orange : .primary, spoken: Speech().tideEvent(e, now: d.date))
-                }
-            }
-            .tvFocusable()
-        }
+        nextTides(d)
         MinusTideList(snap: snap).readAloudTarget(.minusTides, reader)
         box("What the heights mean", .meaning) { texts(DetailText.tide(station: "\(snap.station.name) \(snap.station.id)")) }
     }
@@ -407,6 +533,12 @@ struct DetailScreenView: View {
             DetailGraph(d, .wind).tvFocusable()
             if let t = Self.station("From station", b?.windStation, b?.windDistanceNM, b?.wind?.newestTime) { source(t) }
         }
+        gusts(d)
+        box("What these mean", .meaning) { texts(DetailText.wind) }
+    }
+
+    @ViewBuilder private func gusts(_ d: StationSnapshot.Display) -> some View {
+        let speech = Speech()
         if let boat = model.boat {
             box("Gusts and your boat: \(boat.title)", .boat) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -428,7 +560,6 @@ struct DetailScreenView: View {
         } else {
             box("Gusts and your boat", .boat) { texts([DetailScript.noBoat]) }
         }
-        box("What these mean", .meaning) { texts(DetailText.wind) }
     }
 }
 
@@ -437,6 +568,23 @@ struct DetailScreenView: View {
 enum DetailScript {
     static let ended = "This alert is no longer active."
     static let barOpen = "No bar restriction is reported now."
+    #if os(tvOS)
+    static let shows = "What the card shows", about = "About this card"
+    #else
+    static let shows = "What the widget shows", about = "About this widget"
+    #endif
+    static let otherWidgets = [(name: "Beach Glance", text: WidgetText(.glance)), (name: "Beach Value", text: WidgetText(.value))]
+
+    /// What it's for, how to add it, the sizes. Apple TV's cards have one size.
+    static func introduction(_ t: WidgetText, add: Bool = true) -> [String] {
+        #if os(tvOS)
+        [t.introduction.first, WidgetText.howToAdd].compactMap { $0 }
+        #else
+        t.introduction + (add ? [WidgetText.howToAdd] : [])
+        #endif
+    }
+
+    static let noWeather = "No current weather for this beach."
     static let noBoat = "No boat set. Choose one in the Boat guide on the location page."
 
 
@@ -475,6 +623,10 @@ enum DetailScript {
         var out: [(ReadAloud.Target, [String])] = []
         func add(_ part: DetailScreenView.Part, _ lines: [String?]) { out.append((.init(part: .detail, item: part.rawValue), lines.compactMap { $0 })) }
         func own(_ t: [String]) -> [String] { t.map(Speech.ownText) }
+        let nextTides = ["Next tides."] + d.nextEvents.prefix(4).map { speech.tideEvent($0, now: now) }
+        let gusts = boat.map { b in
+            [speech.gustWord(d, boat: b) ?? "Your boat: \(b.title)."] + GustLevel.limits(lengthFeet: b.lengthFeet).map { speech.gustLimit($0.0, knots: $0.1) }
+        } ?? [noBoat]
 
         switch screen {
         case .alert(let id):
@@ -488,10 +640,44 @@ enum DetailScript {
         case .bar:
             if let b = snap.restrictedBar { add(.top, ReadAloudScript.barText(b)) } else { add(.top, [barOpen]) }
             add(.meaning, ["What a restricted bar means."] + own(DetailText.bar))
+        case .beachForecast:
+            add(.top, [snap.seaForecast?.observed?.current(at: now)?.spoken ?? noWeather])
+            out.append(ReadAloudScript.beachForecast(snap))
+            add(.meaning, ["What the numbers mean."] + own(DetailText.beachForecast))
+        case .widget(let page):
+            let text = page.kind.text
+            let first = out.count
+            switch page.kind {
+            case .beach:
+                let alerts = snap.ordered(snap.warnings?.alerts ?? [], now: now)
+                for (i, a) in alerts.enumerated() { out.append((.init(part: .detail, item: a.id), (i == 0 ? ["Active alerts."] : []) + ReadAloudScript.alertText(a))) }
+                if alerts.isEmpty { out.append((.init(part: .detail, item: "none"), ["No active alerts."])) }
+                if let b = snap.restrictedBar { out.append((.init(part: .detail, item: "bar"), ReadAloudScript.barText(b))) }
+                add(.readings, nextTides)
+                out.append(ReadAloudScript.minusTides(snap, now: now))
+                out.append(ReadAloudScript.runUp(snap, now: now))
+            case .sea:
+                out += [ReadAloudScript.marineForecast(snap), ReadAloudScript.beachForecast(snap), ReadAloudScript.buoyReadings(snap, now: now), ReadAloudScript.boatGuide(snap, boat: boat)]
+            case .weather:
+                out.append(ReadAloudScript.beachForecast(snap))
+            case .wind:
+                out.append(ReadAloudScript.marineForecast(snap))
+                add(.boat, gusts)
+            case .waves:
+                out += [ReadAloudScript.marineForecast(snap), ReadAloudScript.ratio(snap), ReadAloudScript.boatGuide(snap, boat: boat)]
+            }
+            out[first].1.insert(page.title + ".", at: 0)
+            add(.meaning, [shows + "."] + own(text.description))
+            add(.rank, [about + "."] + own(introduction(text)))
+        case .moreWidgets:
+            for w in otherWidgets {
+                out.append((.init(part: .detail, item: w.name), [w.name + "."] + own(w.text.description + introduction(w.text, add: w.name == "Beach Glance"))))
+            }
         case .seas:
             add(.top, [speech.rightNow(d).seas, speech.forecastPeakWaves(d)])
             add(.graph, [speech.wavesDetail(d)])
             add(.readings, ["Readings."] + seaReadings(snap, d).map(\.spoken))
+            out.append(ReadAloudScript.marineForecast(snap))
             add(.meaning, ["What rough means."] + own([DetailText.rough]))
             out.append(ReadAloudScript.ratio(snap))
             out.append(ReadAloudScript.runUp(snap, now: now))
@@ -502,17 +688,13 @@ enum DetailScript {
         case .tide:
             add(.top, [speech.tideNow(d)])
             add(.graph, [speech.tideDetail(d)])
-            add(.readings, ["Next tides."] + d.nextEvents.prefix(4).map { speech.tideEvent($0, now: now) })
+            add(.readings, nextTides)
             out.append(ReadAloudScript.minusTides(snap, now: now))
             add(.meaning, ["What the heights mean."] + own(DetailText.tide(station: "\(snap.station.name) \(snap.station.id)")))
         case .wind:
             add(.top, [speech.rightNow(d).wind ?? "No wind data.", speech.forecastPeakGust(d)])
             add(.graph, [speech.windDetail(d)])
-            if let boat {
-                add(.boat, [speech.gustWord(d, boat: boat) ?? "Your boat: \(boat.title)."] + GustLevel.limits(lengthFeet: boat.lengthFeet).map { speech.gustLimit($0.0, knots: $0.1) })
-            } else {
-                add(.boat, [noBoat])
-            }
+            add(.boat, gusts)
             add(.meaning, ["What these mean."] + own(DetailText.wind))
         }
         if !out.isEmpty { out[out.count - 1].1.append(Speech.ownText(SafetyNote.text)) }

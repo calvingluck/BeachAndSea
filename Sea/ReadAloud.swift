@@ -263,23 +263,8 @@ enum ScreensaverSetting {
 /// What read aloud says for each part: the page's own words, with NOAA's text verbatim.
 @MainActor
 enum ReadAloudScript {
-    static func make(_ snap: StationSnapshot, boat: Boat?, now: Date = .now) -> [(ReadAloud.Target, [String])] {
-        let d = snap.display(at: now)
-        let speech = Speech()
-        var out: [(ReadAloud.Target, [String])] = []
-
-        // 1. Right now: alert names, then seas, sea temperature, tide, wind.
-        var rightNow = ["\(snap.place?.name ?? snap.station.displayName). Right now."]
-        let alertLines = d.warnings.map { speech.warningLine($0, now: now) } + d.otherAlerts.map { speech.alertLine($0, now: now) }
-        rightNow += alertLines.isEmpty ? ["No active alerts."] : alertLines
-        let r = speech.rightNow(d)
-        rightNow += [r.seas, r.seaTemperature, r.tide, r.wind].compactMap { $0 }
-        rightNow.append(Speech.ownText(SafetyNote.text))  // under the Right now box (user, session 13: it wasn't read)
-        out.append((.init(part: .rightNow), rightNow))
-
-        // Each alert's full text is on its own screen (1.1; user, December 25, 2026).
-
-        // 2. Detailed beach forecast (NWS's text, mph read as "miles per hour").
+    /// NWS's text; mph is read as "miles per hour".
+    static func beachForecast(_ snap: StationSnapshot) -> (ReadAloud.Target, [String]) {
         var beach = ["Detailed beach forecast."]
         if let f = snap.forecast?.beach {
             if let u = f.updated { beach.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
@@ -287,9 +272,11 @@ enum ReadAloudScript {
         } else {
             beach.append("No forecast loaded.")
         }
-        out.append((.init(part: .beachForecast), beach))
+        return (.init(part: .beachForecast), beach)
+    }
 
-        // 3. Detailed marine forecast (NOAA's text).
+    /// NOAA's text.
+    static func marineForecast(_ snap: StationSnapshot) -> (ReadAloud.Target, [String]) {
         var forecast = ["Detailed marine forecast."]
         if let f = snap.forecast?.marine {
             if let u = f.updated { forecast.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
@@ -297,11 +284,11 @@ enum ReadAloudScript {
         } else {
             forecast.append("No forecast loaded.")
         }
-        out.append((.init(part: .forecast), forecast))
+        return (.init(part: .forecast), forecast)
+    }
 
-        let b = snap.buoy
-
-        // 4. Boat guide (experimental).
+    /// Experimental.
+    static func boatGuide(_ snap: StationSnapshot, boat: Boat?) -> (ReadAloud.Target, [String]) {
         var boatLines = [ExperimentalNote.text, "Boat guide for sailing yachts."]
         boatLines.append(boat.map { "Your boat: \($0.title)." } ?? "No boat set.")
         if let g = BoatGuide(observations: snap.buoy?.waves) {
@@ -312,9 +299,11 @@ enum ReadAloudScript {
             boatLines.append("No wave height from the wave buoy right now.")
         }
         boatLines.append(BoatText.caveat)
-        out.append((.init(part: .boat), boatLines))
+        return (.init(part: .boat), boatLines)
+    }
 
-        // 5. Buoy readings.
+    static func buoyReadings(_ snap: StationSnapshot, now: Date = .now) -> (ReadAloud.Target, [String]) {
+        let b = snap.buoy
         var buoys = ["Buoy readings."]
         for (role, station, distance, obs) in [("Wave buoy", b?.waveStation, b?.waveDistanceNM, b?.waves),
                                                ("Wind station", b?.windStation, b?.windDistanceNM, b?.windStation?.id == b?.waveStation?.id ? nil : b?.wind),
@@ -327,7 +316,28 @@ enum ReadAloudScript {
             buoys += BuoyFields.lines(obs).map { Speech.reading($0.code, value: $0.value, unit: $0.unit) + "." }
         }
         if buoys.count == 1 { buoys.append("No buoy data.") }
-        out.append((.init(part: .buoys), buoys))
+        return (.init(part: .buoys), buoys)
+    }
+
+    static func make(_ snap: StationSnapshot, boat: Boat?, now: Date = .now) -> [(ReadAloud.Target, [String])] {
+        let d = snap.display(at: now)
+        let speech = Speech()
+        var out: [(ReadAloud.Target, [String])] = []
+
+        // 1. Right now: alert names, then seas, sea temperature, tide, wind.
+        var rightNow = ["\(snap.place?.name ?? snap.station.displayName). Right now."]
+        let alertLines = d.warnings.map { speech.warningLine($0, now: now) } + d.otherAlerts.map { speech.alertLine($0, now: now) }
+        rightNow += alertLines.isEmpty ? ["No active alerts."] : alertLines
+        let r = speech.rightNow(d)
+        rightNow += [snap.seaForecast?.observed?.current(at: now)?.spoken, r.seas, r.seaTemperature, r.tide, r.wind].compactMap { $0 }
+        rightNow.append(Speech.ownText(SafetyNote.text))  // under the Right now box (user, session 13: it wasn't read)
+        out.append((.init(part: .rightNow), rightNow))
+
+        // Each alert's full text is on its own screen (1.1; user, December 25, 2026).
+
+        // The forecasts are on the Beach and Seas screens (1.1; user, December 25, 2026).
+        out.append(boatGuide(snap, boat: boat))
+        out.append(buoyReadings(snap, now: now))
 
         // 6. Data sources.
         out.append((.init(part: .sources), ["Data sources."] + SourcesView.rows(snap).map { "\($0.0): \(SourcesView.spoken($0.0, $0.1))." }))

@@ -27,7 +27,7 @@ Add a location with your current position or a city, state or ZIP code. The app 
 - **Beach Glance and Beach Value:** large text for CarPlay and quick looks, and Lock Screen widgets, including any single reading you choose.
 - **Siri:** "Hey Siri, beach report in Beach and Sea" reads the report for the nearest beach; waves, wind, weather and sea reports too.
 - **Alert notifications:** a notification when a new alert starts at one of your locations; warnings and bar closures are Time Sensitive.
-- **The app:** a "Right now" summary, the full text of every active alert, tide-pool planning, the NWS beach and marine forecasts, an experimental sneaker-wave run-up index, a boat guide based on published yacht-capsize research, and every buoy reading. It can read the whole page aloud.
+- **The app:** a "Right now" summary with the current weather at the beach, a details screen for each of its lines and for each widget, the full text of every active alert, tide-pool planning, the NWS beach and marine forecasts, an experimental sneaker-wave run-up index, a boat guide based on published yacht-capsize research, and every buoy reading. It can read the whole page aloud.
 - **Apple TV:** an app with the same information, and Top Shelf cards for each saved location.
 
 Units are feet (tide heights above MLLW, mean lower low water), knots (kt), °F, and hectopascals (hPa) for pressure in the widgets.
@@ -45,6 +45,92 @@ Every widget is chosen and set to a location the same way: add it, then pick the
 | Sea | Sea | large, extra-large | All three graphs, a key and the boat check |
 | Beach Glance | Beach Glance | small; Lock Screen inline, rectangular and circular | Large text for CarPlay and quick looks: the most important alert, waves and the next tide |
 | Beach Value | Beach Value | Lock Screen circular and rectangular | One reading of your choice |
+
+### What each widget shows
+
+The app shows these same descriptions on each widget's details screen.
+
+#### Beach
+
+The tide graph shows 24 hours before now and 24 hours ahead, with a line for now. The next four high and low tides are listed with their times and heights.
+
+The purple line is the sneaker-wave run-up index (RU), an experiment, with its own scale on the right. It is solid up to now, then dashed for the forecast. An up arrow after the number means it rose by more than 5 in the last 6 hours.
+
+Warnings come most important first. A red octagon is a warning, an orange triangle an advisory, and a blue square a watch or statement. Sneaker waves have a red triangle. With no warnings, the large sizes show the next daylight minus tide.
+
+The large sizes add the buoy readings: wave height (WVHT), dominant and average wave period (DPD, APD), mean wave direction (MWD), wind speed, gusts and direction (WSPD, GST, WDIR), air pressure (PRES) and its change in 3 hours, and air, sea and dew point temperatures. The number after "r" is the wave period divided by the wave height. It turns red when the sea is rough.
+
+For walking on the beach and planning tide pools: the tide, the waves and any warnings at a glance.
+
+Sizes: small, medium and large, and extra-large on iPad and Mac.
+
+#### Sea
+
+Three graphs share one time line: waves, wind and weather. Each shows 24 hours measured, then 24 hours of forecast in dashed lines, with a line for now.
+
+Each value has the color of its line. The key names the lines: wave height, wave periods, wind speed, gusts, air and sea temperature, feels like, and air pressure.
+
+The boat check compares the largest likely wave with the length of your boat: CAUTION from 30 percent of the length, DANGER from 60 percent. It is a rule of thumb for sailing yachts, not a safety rating.
+
+For seeing waves, wind and weather change together, before a trip or a day at the coast.
+
+Sizes: large, and extra-large on iPad and Mac.
+
+#### Sea Weather
+
+The graph shows 24 hours measured, then 24 hours of forecast, with a line for now. The lines are air temperature, sea temperature, feels like (magenta) and air pressure (PRES, dotted, with its own scale on the medium and large sizes).
+
+On the forecast side, light-blue bars show the chance of rain. On the past side, a thin blue strip shows when it rained at the nearest airport. A gray band marks fog, when you can see less than 1 mile.
+
+The arrow after the pressure shows its change in 3 hours. A fast fall often means that wind and rain are coming.
+
+From 80°F, a word gives the National Weather Service's heat category: CAUTION, EXTREME CAUTION, DANGER or EXTREME DANGER. The note after the sea temperature describes the risk to someone who falls in without a survival suit.
+
+For choosing clothes and timing: how warm it feels, when rain or fog may come, and how cold the sea is.
+
+Sizes: small, medium and large.
+
+#### Sea Wind
+
+The graph shows 24 hours measured, then 24 hours of forecast in dashed lines, with a line for now. The arrows point the way the wind blows.
+
+WSPD is the wind speed, GST the gusts (with triangle markers) and WDIR the direction the wind comes from. Dotted lines show the wind speed at 10 and 20 meters above the sea. Speeds are in knots.
+
+The bottom line shows REEF, LOWER SAILS or DANGER when the strongest gust in the forecast is too much for your boat, then the wind alerts. With no alerts, it shows the strongest gust in the forecast.
+
+For sailors, and for anyone who wants to know when the wind will rise.
+
+Sizes: small, medium and large.
+
+#### Sea Waves
+
+The graph shows 24 hours measured, then 24 hours of forecast in dashed lines, with a line for now.
+
+WVHT is the wave height in feet. DPD is the dominant wave period, the seconds between the strongest waves, with circle markers. APD is the average wave period, a dotted line.
+
+The ratio is the dominant period divided by the wave height. Under 2, waves are high and close together, which is rough for boats. A high ratio does not mean the beach is safe: sneaker waves come with long periods.
+
+The bottom line shows CAUTION or DANGER when the largest likely wave is high for the length of your boat, then the wave alerts. With no alerts, it shows the boat length these waves call for.
+
+For boaters and surf watchers: how high the waves are and how far apart.
+
+Sizes: small, medium and large.
+
+#### Beach Glance
+
+Four lines in large, bold text: the place, the most important alert and how many more there are, the waves, and the next tide with its height and time.
+
+On a rough day the waves line turns red and says ROUGH.
+
+For a quick look, and for CarPlay, which shows small widgets beside the map.
+
+Sizes: small. On iPhone and iPad it also fits the Lock Screen in three shapes: above the clock, rectangular and circular.
+
+#### Beach Value
+
+One reading of your choice: waves, wind, weather, tide or the number of active alerts. Up to four circles fit side by side below the clock.
+
+For the Lock Screen on iPhone and iPad, circular or rectangular. Touch and hold it, tap Edit Widget, and choose a location and a value.
 
 ### Beach widget
 
@@ -219,15 +305,13 @@ Each location's page reads top to bottom, everyday information first and technic
 
 | # | Section | What it shows | Read aloud |
 |---|---|---|---|
-| 1 | Right now | Alert names, then one line each for seas, sea temperature, tide and wind. Every row opens a screen with the details | Yes |
-| 2 | Beach Widgets, Sea Widgets | Every widget, as it looks on this device (Top Shelf cards on Apple TV) | No (repeats Right now) |
-| 3 | Detailed Beach Forecast | NWS's 7-day forecast for the location, verbatim (mph and °F), linked to its [forecast.weather.gov](https://forecast.weather.gov) page | Yes |
-| 4 | Detailed Marine Forecast | The marine zone's NWS forecast, verbatim | Yes |
-| 5 | Boat guide (sailing yachts) | Your boat's status and the research behind it (experimental) | Yes |
-| 6 | Buoy readings | Every reading from the wave buoy, wind station and swell buoy | Yes |
-| 7 | Data sources | The stations, zones and bar used, with links | Yes |
-| 8 | Override sources | Choose a different tide station, buoy or zone | No |
-| 9 | Problems | Only when a data source failed | No |
+| 1 | Right now | Alert names, then one line each for the beach's current weather, seas, sea temperature, tide and wind. Every row opens a screen with the details | Yes |
+| 2 | Widgets | Every widget, as it looks on this device, largest sizes first (extra-large first on iPad and Mac; Top Shelf cards on Apple TV). A link under each opens its details screen, and "... more widgets" opens Beach Glance and Beach Value (not on Apple TV) | No (repeats Right now) |
+| 3 | Boat guide (sailing yachts) | Your boat's status and the research behind it (experimental) | Yes |
+| 4 | Buoy readings | Every reading from the wave buoy, wind station and swell buoy | Yes |
+| 5 | Data sources | The stations, zones and bar used, with links | Yes |
+| 6 | Override sources | Choose a different tide station, buoy or zone | No |
+| 7 | Problems | Only when a data source failed | No |
 
 **The screens behind "Right now".** Each has its own speaker button and ends with an explanation:
 
@@ -236,15 +320,27 @@ Each location's page reads top to bottom, everyday information first and technic
 | An alert | The full NWS text, verbatim; this location's notifications; what the alert means (for some alert types) and where it ranks in the widgets' order |
 | No active alerts | This location's notifications (not on Apple TV) |
 | A restricted or closed bar | The Coast Guard's bar report, notifications, and what restricted and closed mean |
-| Seas | The wave graph, every wave reading, what ROUGH means, the DPD÷WVHT ratio and the sneaker-wave run-up index with its log (both experimental) |
+| Beach | The current temperature, wind and weather from the nearest airport weather station (a reading under 2 hours old, else "no current weather"), then the **Detailed Beach Forecast**: NWS's 7-day forecast for the location, verbatim (mph and °F), linked to its [forecast.weather.gov](https://forecast.weather.gov) page |
+| Seas | The wave graph, the **Detailed Marine Forecast** (the marine zone's NWS forecast, verbatim), every wave reading, what ROUGH means, the DPD÷WVHT ratio and the sneaker-wave run-up index with its log (both experimental) |
 | Sea | Sea temperature over the last 24 hours and what each note means |
 | Tide | The tide graph, the next four tides, and **Tide Pool Planning**: each daylight minus tide in the next 3 months ("Ideal tides will be −2.2 ft during daylight hours on May 27, 2026 at 10:27", with the window it stays at −2 ft or lower with the sun up), or "No tides ≤ −2.0 ft during daylight within the next 3 months. Maybe consider dock fouling instead." |
 | Wind | The wind graph, the strongest gust forecast, and when to reef, lower sails or stay in port for your boat |
+
+**The screens behind the widgets.** Each shows the widget, its details, what the widget shows, and what it is for and how to add it, with its own speaker button. Small and medium widgets stay at the top while the details scroll; larger ones do too up to 100% text with the screen upright.
+
+| Widget | Details on its screen |
+|---|---|
+| Beach | Every alert's full text, the next four tides, Tide Pool Planning, the sneaker-wave run-up index |
+| Sea | Detailed Marine Forecast, Detailed Beach Forecast, buoy readings, boat guide |
+| Sea Weather | Detailed Beach Forecast |
+| Sea Wind | Detailed Marine Forecast, and your boat's gust levels |
+| Sea Waves | Detailed Marine Forecast, the DPD÷WVHT ratio, boat guide |
 
 **Right now** example:
 
 | | |
 |---|---|
+| Beach | 48°, 8 mph, Clear |
 | Seas | **ROUGH** 6.2 ft every 9 s |
 | Sea | 56°F · cold shock |
 | Tide | 5.9 ft falling · low 18:15, 2.8 ft |
@@ -300,7 +396,7 @@ Time Sensitive notifications get through Focus modes, and Siri can announce them
 
 ## Apple TV
 
-The Apple TV app has every section of the location page in the same order, with the widget previews as Top Shelf cards. Each block can be selected with the remote, and VoiceOver reads each block in order. The **Top Shelf** row (when Beach and Sea is in the top row of the Home Screen) shows each location's Beach card and Sea card side by side ("Southbeach · Beach", "Southbeach · Sea"); select one to open that location. The Apple TV redraws the row when it chooses; highlighting Beach and Sea in the top row for a few seconds prompts it.
+The Apple TV app has every section of the location page in the same order, with Top Shelf cards in place of the widgets, each with its own details screen. Each block can be selected with the remote, and VoiceOver reads each block in order. The **Top Shelf** row (when Beach and Sea is in the top row of the Home Screen) shows each location's Beach card and Sea card side by side ("Southbeach · Beach", "Southbeach · Sea"); select one to open that location. The Apple TV redraws the row when it chooses; highlighting Beach and Sea in the top row for a few seconds prompts it.
 
 ## Data sources
 

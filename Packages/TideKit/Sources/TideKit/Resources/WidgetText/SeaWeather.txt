@@ -1,0 +1,11 @@
+The graph shows 24 hours measured, then 24 hours of forecast, with a line for now. The lines are air temperature, sea temperature, feels like (magenta) and air pressure (PRES, dotted, with its own scale on the medium and large sizes).
+
+On the forecast side, light-blue bars show the chance of rain. On the past side, a thin blue strip shows when it rained at the nearest airport. A gray band marks fog, when you can see less than 1 mile.
+
+The arrow after the pressure shows its change in 3 hours. A fast fall often means that wind and rain are coming.
+
+From 80°F, a word gives the National Weather Service's heat category: CAUTION, EXTREME CAUTION, DANGER or EXTREME DANGER. The note after the sea temperature describes the risk to someone who falls in without a survival suit.
+---
+For choosing clothes and timing: how warm it feels, when rain or fog may come, and how cold the sea is.
+
+Sizes: small, medium and large.

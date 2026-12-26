@@ -47,11 +47,9 @@ struct StationDetailView: View {
                 if let snap {
                     // The user's order (session 7): the everyday parts first, the technical ones later, so
                     // read aloud (top to bottom) can be stopped once enough has been heard.
-                    // Alerts, tide pools, the run-up index and the ratio are on the screens "Right now" opens (1.1).
+                    // Alerts, the forecasts, tide pools, the run-up index and the ratio are on the screens "Right now" opens (1.1).
                     // The widgets (not read aloud: they repeat "Right now"); Top Shelf cards on Apple TV.
                     WidgetPreviews(snap: snap)
-                    BeachForecastSection(snap: snap).readAloudTarget(.beachForecast, reader)
-                    ForecastSection(snap: snap).readAloudTarget(.forecast, reader)
                     BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
                     BuoyReadingsSection(snap: snap).readAloudTarget(.buoys, reader)
                     SourcesView(snap: snap).readAloudTarget(.sources, reader)
@@ -117,6 +115,7 @@ struct StationDetailView: View {
 /// The three widget sizes at their real point sizes, side by side when there's room.
 struct WidgetPreviews: View {
     @Environment(AppModel.self) private var model
+    @State private var width: CGFloat = .infinity
     let snap: StationSnapshot
 
     var body: some View {
@@ -124,48 +123,30 @@ struct WidgetPreviews: View {
             let d = snap.display(at: ctx.date)
             VStack(alignment: .leading, spacing: 16) {
             #if os(tvOS)
-            // The Top Shelf card (Apple TV has no widgets). tvOS text is ~2.15× larger than iOS.
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Top Shelf preview").font(.headline).foregroundStyle(.secondary)
-                ExtraLargeTideView(d, pager: .disabled)
-                    .padding(36)
-                    .frame(width: 1280, height: 720, alignment: .topLeading)
-                    .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 24))
-                    .environment(\.colorScheme, .dark)
+            // The Top Shelf cards (Apple TV has no widgets). tvOS text is ~2.15× larger than iOS.
+            ForEach([WidgetPage(kind: .beach, size: .extraLarge), WidgetPage(kind: .sea, size: .extraLarge)]) { p in
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(p.kind == .beach ? "Top Shelf preview" : "Top Shelf preview: Sea").font(.headline).foregroundStyle(.secondary)
+                    WidgetPreview(page: p, d: d, boat: model.boat)
+                }
+                .tvFocusable()
+                WidgetLink(p)
             }
-            .tvFocusable()
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Top Shelf preview: Sea").font(.headline).foregroundStyle(.secondary)
-                ExtraLargeSeaView(d, boat: model.boat, pager: .disabled)
-                    .padding(36)
-                    .frame(width: 1280, height: 720, alignment: .topLeading)
-                    .background(Color(white: 0.08), in: RoundedRectangle(cornerRadius: 24))
-                    .environment(\.colorScheme, .dark)
-            }
-            .tvFocusable()
             #else
-            // Largest first.
-            Text("Beach Widgets").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text("Widgets").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
             FlowRow {
-                WidgetFrame(size: WidgetMetrics.large) { LargeTideView(d) }
-                WidgetFrame(size: WidgetMetrics.medium) { MediumTideView(d) }
-                WidgetFrame(size: WidgetMetrics.small, padding: SmallTideView.margin) { SmallTideView(d) }
-            }
-            Text("Sea Widgets").font(.title3.weight(.semibold)).padding(.top, 8).accessibilityAddTraits(.isHeader)
-            FlowRow {
-                WidgetFrame(size: WidgetMetrics.large) { LargeSeaView(d, boat: model.boat) }
-                ForEach(SeaGraph.allCases, id: \.self) { g in
-                    WidgetFrame(size: WidgetMetrics.large) { LargeTopicSeaView(d, graph: g, boat: model.boat) }
-                }
-                ForEach(SeaGraph.allCases, id: \.self) { g in
-                    WidgetFrame(size: WidgetMetrics.medium) { MediumSeaView(d, graph: g, boat: model.boat) }
-                }
-                ForEach(SeaGraph.allCases, id: \.self) { g in
-                    WidgetFrame(size: WidgetMetrics.small, padding: SmallTideView.margin) { SmallSeaView(d, graph: g, boat: model.boat) }
+                ForEach(WidgetPage.previews) { p in
+                    VStack(alignment: .leading, spacing: 6) {
+                        WidgetPreview(page: p, d: d, boat: model.boat, width: width)
+                        WidgetLink(p)
+                    }
                 }
             }
+            WidgetLink.moreWidgets
             #endif
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         }
     }
 }
@@ -236,6 +217,15 @@ enum WidgetMetrics {
     static var small: CGSize { .init(width: sizes.small, height: sizes.small) }
     static var medium: CGSize { .init(width: sizes.wide, height: sizes.small) }
     static var large: CGSize { .init(width: sizes.wide, height: sizes.tall) }
+    /// iPad and Mac.
+    static let extraLarge = CGSize(width: 715.5, height: 337.5)
+    @MainActor static var hasExtraLarge: Bool {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        true
+        #endif
+    }
 }
 
 struct WidgetFrame<Content: View>: View {
