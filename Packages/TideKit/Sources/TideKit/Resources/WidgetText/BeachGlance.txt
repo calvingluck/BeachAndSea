@@ -4,4 +4,6 @@ On a rough day the waves line turns red and says ROUGH.
 ---
 For a quick look, and for CarPlay, which shows small widgets beside the map.
 
-Sizes: small. On iPhone and iPad it also fits the Lock Screen in three shapes: above the clock, rectangular and circular.
+Sizes: small. On iPhone and iPad it also fits the Lock Screen in three shapes: one line beside the date, rectangular and circular.
+
+To add it to the Lock Screen: touch and hold the Lock Screen, tap Customize, tap the widget area by the clock, and choose Beach and Sea. For the one-line shape, tap the date instead. Then tap the widget and choose a location.

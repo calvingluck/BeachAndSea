@@ -1,3 +1,5 @@
 One reading of your choice: waves, wind, weather, tide or the number of active alerts. Up to four circles fit side by side below the clock.
 ---
-For the Lock Screen on iPhone and iPad, circular or rectangular. Touch and hold it, tap Edit Widget, and choose a location and a value.
+For the Lock Screen on iPhone and iPad, circular or rectangular. It is one widget: add it once for each value you want.
+
+To add it: touch and hold the Lock Screen, tap Customize, tap the widget area by the clock, and choose Beach and Sea. Then tap the widget and choose a location and a value.

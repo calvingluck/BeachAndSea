@@ -459,7 +459,7 @@ struct DetailScreenView: View {
         MoreWidgets(d: d)
         ForEach(DetailScript.otherWidgets, id: \.name) { w in
             HeadedBox(w.name) {
-                VStack(alignment: .leading, spacing: 10) { texts(w.text.description + DetailScript.introduction(w.text, add: w.name == "Beach Glance")) }
+                VStack(alignment: .leading, spacing: 10) { texts(w.text.description + DetailScript.otherIntroduction(w)) }
                     .font(.callout).frame(maxWidth: .infinity, alignment: .leading)
             }
             .readAloudTarget(.detail, item: w.name, reader)
@@ -610,11 +610,21 @@ enum DetailScript {
     static let otherWidgets = [(name: "Beach Glance", text: WidgetText(.glance)), (name: "Beach Value", text: WidgetText(.value))]
 
     /// What it's for, how to add it, the sizes. Apple TV's cards have one size.
-    static func introduction(_ t: WidgetText, add: Bool = true) -> [String] {
+    static func introduction(_ t: WidgetText) -> [String] {
         #if os(tvOS)
         [t.introduction.first, WidgetText.howToAdd].compactMap { $0 }
         #else
-        t.introduction + (add ? [WidgetText.howToAdd] : [])
+        t.introduction + [WidgetText.howToAdd]
+        #endif
+    }
+
+    /// Beach Glance also goes on the Lock Screen (its own text says how), so these steps name the Home Screen.
+    static func otherIntroduction(_ w: (name: String, text: WidgetText)) -> [String] {
+        guard w.name == "Beach Glance" else { return w.text.introduction }
+        #if os(iOS)
+        return w.text.introduction + [WidgetText.howToAdd.replacingOccurrences(of: "To add it:", with: "To add it to the Home Screen:")]
+        #else
+        return introduction(w.text)
         #endif
     }
 
@@ -705,7 +715,7 @@ enum DetailScript {
             add(.rank, [about + "."] + own(introduction(text)))
         case .moreWidgets:
             for w in otherWidgets {
-                out.append((.init(part: .detail, item: w.name), [w.name + "."] + own(w.text.description + introduction(w.text, add: w.name == "Beach Glance"))))
+                out.append((.init(part: .detail, item: w.name), [w.name + "."] + own(w.text.description + otherIntroduction(w))))
             }
         case .boatGuide:
             out.append(ReadAloudScript.boatGuide(snap, boat: boat))

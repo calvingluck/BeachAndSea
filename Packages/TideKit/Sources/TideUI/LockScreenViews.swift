@@ -44,13 +44,14 @@ private func tideText(_ e: TideEvent, _ d: StationSnapshot.Display, word: Bool =
     return "\(arrow)\(kind) \(Fmt.num(e.height, 1)) ft \(Speech().clock(e.time))"
 }
 
-/// Beach Glance, inline (above the clock): "⛔ Sneaker waves +4 · ▼ Low 2.8 ft 1:07 PM".
+/// Beach Glance, inline (beside the date): "⛔ Sneaker waves +4 ▼2.8 ft". The date takes part of the line, so the
+/// word and the time are left out: with them the height was cut off (user, December 25, 2026).
 public struct GlanceInlineView: View {
     let d: StationSnapshot.Display
     public init(_ d: StationSnapshot.Display) { self.d = d }
 
     public var body: some View {
-        let tide = d.nextEvents.first.map { " · " + tideText($0, d) } ?? ""
+        let tide = d.nextEvents.first.map { " \($0.kind == .high ? "▲" : "▼")\(Fmt.num($0.height, 1)) ft" } ?? ""
         Group {
             if let a = TopAlert(d) {
                 Label(a.text + tide, systemImage: a.symbol)

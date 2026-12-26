@@ -124,13 +124,17 @@ On a rough day the waves line turns red and says ROUGH.
 
 For a quick look, and for CarPlay, which shows small widgets beside the map.
 
-Sizes: small. On iPhone and iPad it also fits the Lock Screen in three shapes: above the clock, rectangular and circular.
+Sizes: small. On iPhone and iPad it also fits the Lock Screen in three shapes: one line beside the date, rectangular and circular.
+
+To add it to the Lock Screen: touch and hold the Lock Screen, tap Customize, tap the widget area by the clock, and choose Beach and Sea. For the one-line shape, tap the date instead. Then tap the widget and choose a location.
 
 #### Beach Value
 
 One reading of your choice: waves, wind, weather, tide or the number of active alerts. Up to four circles fit side by side below the clock.
 
-For the Lock Screen on iPhone and iPad, circular or rectangular. Touch and hold it, tap Edit Widget, and choose a location and a value.
+For the Lock Screen on iPhone and iPad, circular or rectangular. It is one widget: add it once for each value you want.
+
+To add it: touch and hold the Lock Screen, tap Customize, tap the widget area by the clock, and choose Beach and Sea. Then tap the widget and choose a location and a value.
 
 ### Beach widget
 
@@ -156,9 +160,9 @@ On the large sizes, the ratio ("r1.44") is shown in red and bold when the sea is
 | Waves | "Waves 3 ft 12 s"; on a rough day "6 ft 9 s ROUGH" in red ("Waves" is dropped so the line stays large) |
 | Next tide, with its height | ▼ Low 2.8 ft 1:07 PM |
 
-On the Lock Screen (iPhone and iPad), Beach Glance comes in three more sizes: **inline** above the clock ("⛔ Sneaker waves +4 · ▼ Low 2.8 ft 1:07 PM"), **rectangular** (the same four lines) and **circular** (the alert count with its shape, then the next tide's height and time).
+On the Lock Screen (iPhone and iPad), Beach Glance comes in three more sizes: **inline**, one line beside the date ("⛔ Sneaker waves +4 ▼2.8 ft": the top alert and the next tide's height), **rectangular** (the same four lines) and **circular** (the alert count with its shape, then the next tide's height and time).
 
-**Beach Value** shows one reading of your choice, circular or rectangular; up to four circles fit side by side below the clock. Long-press it, tap *Edit Widget*, and choose a location and a value:
+**Beach Value** shows one reading of your choice, circular or rectangular; up to four circles fit side by side below the clock. It is one widget: add it once for each value you want. While customizing the Lock Screen, tap the widget and choose a location and a value:
 
 | Group | Values (label on the widget) |
 |---|---|

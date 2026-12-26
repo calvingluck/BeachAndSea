@@ -133,24 +133,45 @@ struct MoreWidgets: View {
     var body: some View {
         #if !os(tvOS)
         FlowRow {
-            WidgetFrame(size: WidgetMetrics.small) { GlanceView(d) }.accessibilityElement(children: .combine)
+            labeled(Self.glanceTitle) {
+                WidgetFrame(size: WidgetMetrics.small) { GlanceView(d) }.accessibilityElement(children: .combine)
+            }
             #if os(iOS)
-            lockScreen {
+            labeled("Beach Glance: Lock Screen") { lockScreen {
+                Text("In the date line").font(.caption).foregroundStyle(.white.opacity(0.8))
                 GlanceInlineView(d).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+                    .dynamicTypeSize(...DynamicTypeSize.large)   // the Lock Screen's own size doesn't grow
                 HStack(spacing: 14) {
                     GlanceRectangularView(d).frame(width: 172, height: 76)
                     GlanceCircularView(d).frame(width: 76, height: 76)
                 }
-            }
-            lockScreen {
+            } }
+            labeled("Beach Value: Lock Screen", note: "One widget: add it once for each value you want") { lockScreen {
                 HStack(spacing: 10) {
                     ForEach([BeachValue.waveHeight, .gust, .seaTemperature, .nextLow], id: \.self) { ValueCircularView($0, d).frame(width: 66, height: 66) }
                 }
                 ValueRectangularView(.nextHigh, d).frame(width: 172, height: 76, alignment: .leading)
-            }
+            } }
             #endif
         }
         #endif
+    }
+
+    #if os(iOS)
+    private static let glanceTitle = "Beach Glance: Home Screen and CarPlay"
+    #else
+    private static let glanceTitle = "Beach Glance"
+    #endif
+
+    /// Which widget a picture shows and where it goes: without it, one Beach Value widget looked like several.
+    private func labeled<V: View>(_ title: String, note: String? = nil, @ViewBuilder _ content: () -> V) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            if let note { Text(note).font(.subheadline) }
+            content()
+        }
+        .frame(width: 320, alignment: .leading)   // fixed, so FlowRow measures the wrapped height at large text
+        .padding(.bottom, 8)
     }
 
     /// Lock Screen widgets in white on a dark picture, as on the device.
