@@ -14,6 +14,8 @@ public struct SnapshotLoader: Sendable {
     public static let buoyMaxAge: TimeInterval = 30 * 60
     public static let warningsMaxAge: TimeInterval = 30 * 60
     public static let forecastMaxAge: TimeInterval = 30 * 60
+    /// The airport's current weather ("Beach" row): every 30 minutes, and when a location is opened, unless just checked.
+    public static let weatherMaxAge: TimeInterval = 30 * 60, openedWeatherMaxAge: TimeInterval = 60
     /// The NWS grid updates about hourly.
     public static let seaForecastMaxAge: TimeInterval = 60 * 60
     public static let sourcesMaxAge: TimeInterval = 24 * 3600
@@ -29,7 +31,8 @@ public struct SnapshotLoader: Sendable {
         models = ModelForecastClient(http: http)
     }
 
-    public func refresh(_ previous: StationSnapshot?, favorite: Favorite, now: Date = .now, force: Bool = false) async -> StationSnapshot {
+    /// `weatherMaxAge`: also refreshes the airport's current weather when it's older; the widgets don't show it.
+    public func refresh(_ previous: StationSnapshot?, favorite: Favorite, now: Date = .now, force: Bool = false, weatherMaxAge: TimeInterval? = nil) async -> StationSnapshot {
         // Data for another location or tide station must never be reused.
         let previous = previous.flatMap { $0.station.id == favorite.station.id && $0.place == favorite.place ? $0 : nil }
         var snap = previous ?? StationSnapshot(station: favorite.station, place: favorite.place)
@@ -52,7 +55,7 @@ public struct SnapshotLoader: Sendable {
         let sources = snap.sources
 
         async let tideTask: Result<StationSnapshot.TideData, Error>? =
-            stale(previous?.tide?.fetchedAt, Self.tideMaxAge) || previous?.tide?.extremes == nil ? capture { try await loadTide(st, now: now) } : nil
+            stale(previous?.tide?.fetchedAt, Self.tideMaxAge) || previous?.tide?.extremes?.contains { $0.kind == .low } != true ? capture { try await loadTide(st, now: now) } : nil
         async let buoyTask: Result<StationSnapshot.BuoyData, Error>? =
             stale(previous?.buoy?.fetchedAt, Self.buoyMaxAge) || Self.lacksHistory(previous?.buoy) ? capture { try await loadBuoys(sources, now: now) } : nil
         async let warnTask: Result<StationSnapshot.WarningsData, Error>? =
@@ -65,19 +68,30 @@ public struct SnapshotLoader: Sendable {
         let point = Self.seaForecastPoint(sources, favorite: favorite)
         let pointChanged = previous?.seaForecast.map { abs($0.latitude - point.0) > 0.001 || abs($0.longitude - point.1) > 0.001 } ?? true
         let previousGrid = pointChanged ? nil : previous?.seaForecast?.gridURL
+        let seaDue = stale(previous?.seaForecast?.fetchedAt, Self.seaForecastMaxAge) || pointChanged
+        // The hourly sea forecast brings the airport's weather too.
+        let oldWeather = seaDue ? nil : previous?.seaForecast?.observed
+        async let weatherTask: ObservedWeather? = Self.weather(oldWeather, maxAge: weatherMaxAge, nws: nws, now: now)
         async let seaTask: Result<SeaForecast, Error>? =
-            stale(previous?.seaForecast?.fetchedAt, Self.seaForecastMaxAge) || pointChanged
+            seaDue
                 ? capture { try await loadSeaForecast(latitude: point.0, longitude: point.1, gridURL: previousGrid, now: now,
                                                       beach: (favorite.latitude, favorite.longitude),
                                                       previous: pointChanged ? nil : previous?.seaForecast) } : nil
 
         apply(await tideTask, to: &snap.tide, key: "tide", errors: &snap.errors, fetched: &fetched)
         apply(await seaTask, to: &snap.seaForecast, key: "seaForecast", errors: &snap.errors, fetched: &fetched)
+        if let w = await weatherTask { snap.seaForecast?.observed = w; fetched.append("weather") }
         apply(await buoyTask, to: &snap.buoy, key: "buoy", errors: &snap.errors, fetched: &fetched)
         apply(await warnTask, to: &snap.warnings, key: "warnings", errors: &snap.errors, fetched: &fetched)
         apply(await forecastTask, to: &snap.forecast, key: "forecast", errors: &snap.errors, fetched: &fetched)
         DiagnosticLog.log(Self.logLine(DiagnosticLog.label(for: favorite.id), fetched: fetched, errors: snap.errors, seconds: Date().timeIntervalSince(started)))
         return snap
+    }
+
+    /// Nil when it isn't due or can't be reached: the last readings stay until they're 2 hours old.
+    static func weather(_ old: ObservedWeather?, maxAge: TimeInterval?, nws: NWSClient, now: Date) async -> ObservedWeather? {
+        guard let old, let maxAge, old.checkedAt.map({ now.timeIntervalSince($0) > maxAge }) ?? true else { return nil }
+        return await within(extrasDeadline) { try? await nws.latestWeather(old, now: now) } ?? nil
     }
 
     /// "Refresh Lincoln City, OR: tide, buoy in 2.8 s; failed: forecast (HTTP 503)".

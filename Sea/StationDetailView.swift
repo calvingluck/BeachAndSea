@@ -106,7 +106,30 @@ struct StationDetailView: View {
                 try? await Task.sleep(for: .seconds(1))
                 AccessibilityNotification.Announcement(note).post()
             }
-            await model.refresh(favorite)
+        }
+        .modifier(KeepFresh(favorite: favorite))
+    }
+}
+
+/// Refreshes a location when it's opened or the app comes back to it, then whatever is due while it stays on screen.
+struct KeepFresh: ViewModifier {
+    let favorite: Favorite
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+
+    private struct Key: Hashable { let id: String, away: Bool }
+
+    func body(content: Content) -> some View {
+        content.task(id: Key(id: favorite.id, away: phase == .background)) {
+            guard phase != .background else { return }
+            var opened = true
+            while !Task.isCancelled {
+                // Its own task, so opening a details screen meanwhile doesn't cut the downloads off.
+                let (fav, first) = (model.favorites.first { $0.id == favorite.id } ?? favorite, opened)
+                await Task { await model.refresh(fav, opened: first) }.value
+                opened = false
+                try? await Task.sleep(for: .seconds(5 * 60))
+            }
         }
     }
 }

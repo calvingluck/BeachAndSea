@@ -26,6 +26,8 @@ public struct ObservedWeather: Codable, Sendable {
     public var observations: [Observation]
     /// The newest readings (1.1; nil in older snapshots).
     public var current: Current?
+    /// When `current` was last checked (1.1; nil in older snapshots).
+    public var checkedAt: Date?
 
     /// What the station reports now, for the "Beach" row of "Right now" (user, December 25, 2026). A report often
     /// leaves some readings out, so each is the newest of the last 90 minutes.
@@ -64,10 +66,20 @@ public struct ObservedWeather: Codable, Sendable {
         private static func whole(_ v: Double) -> String { String(Int(v.rounded())) }
     }
 
+    /// With the station's last few hours added (`recent`), keeping 25 hours.
+    func adding(_ recent: ObservedWeather, now: Date) -> ObservedWeather {
+        var w = recent
+        let first = recent.observations.first?.time ?? .distantFuture
+        w.observations = observations.filter { $0.time < first && $0.time >= now - 25 * 3600 } + recent.observations
+        w.current = recent.current ?? current
+        return w
+    }
+
     /// `current` while it's under 2 hours old.
     public func current(at now: Date) -> Current? { current.flatMap { now.timeIntervalSince($0.time) < 2 * 3600 ? $0 : nil } }
 
-    public init(stationID: String, name: String, latitude: Double, longitude: Double, observations: [Observation], current: Current? = nil) {
+    public init(stationID: String, name: String, latitude: Double, longitude: Double, observations: [Observation], current: Current? = nil, checkedAt: Date? = nil) {
+        self.checkedAt = checkedAt
         self.stationID = stationID
         self.name = name
         self.latitude = latitude
@@ -112,7 +124,15 @@ extension NWSClient {
         let start = since.formatted(.iso8601)
         let data = try await http.data("https://api.weather.gov/stations/\(s.id)/observations?start=\(start)", accept: "application/geo+json")
         return ObservedWeather(stationID: s.id, name: s.name, latitude: s.latitude, longitude: s.longitude,
-                               observations: try NWSParser.observations(data), current: try NWSParser.currentWeather(data))
+                               observations: try NWSParser.observations(data), current: try NWSParser.currentWeather(data), checkedAt: .now)
+    }
+
+    /// The same station's last 3 hours added to `w`: one request of about 2 KB, for the "Beach" row.
+    func latestWeather(_ w: ObservedWeather, now: Date) async throws -> ObservedWeather {
+        let data = try await http.data("https://api.weather.gov/stations/\(w.stationID)/observations?start=\((now - 3 * 3600).formatted(.iso8601))",
+                                       accept: "application/geo+json")
+        return w.adding(ObservedWeather(stationID: w.stationID, name: w.name, latitude: w.latitude, longitude: w.longitude,
+                                        observations: try NWSParser.observations(data), current: try NWSParser.currentWeather(data), checkedAt: now), now: now)
     }
 }
 

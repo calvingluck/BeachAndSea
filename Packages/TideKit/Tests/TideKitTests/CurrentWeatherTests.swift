@@ -33,4 +33,29 @@ import Testing
         #expect(w.current(at: c.time + 3600) == c)
         #expect(w.current(at: c.time + 3 * 3600) == nil)
     }
+
+    private func station(_ hoursAgo: [Double], from now: Date, checked: Date?, f: Double) -> ObservedWeather {
+        let obs = hoursAgo.map { ObservedWeather.Observation(time: now - $0 * 3600, visibilityMeters: nil, rain: false) }
+        let c = obs.last.map { ObservedWeather.Current(time: $0.time, temperatureF: f, windMPH: nil, gustMPH: nil, weather: nil) }
+        return ObservedWeather(stationID: "KONP", name: "Newport", latitude: 44.58, longitude: -124.06, observations: obs, current: c, checkedAt: checked)
+    }
+
+    /// The last hours are added without repeats, and an empty answer keeps the readings.
+    @Test func addingTheLatest() {
+        let now = Date(timeIntervalSince1970: 1_798_250_000)
+        let old = station([26, 20, 2, 1], from: now, checked: now - 3600, f: 48), new = station([2, 1, 0.2], from: now, checked: now, f: 50)
+        let w = old.adding(new, now: now)
+        #expect(w.observations.map { now.timeIntervalSince($0.time) / 3600 }.map { ($0 * 10).rounded() / 10 } == [20, 2, 1, 0.2])
+        #expect(w.current?.temperatureF == 50 && w.checkedAt == now)
+        let none = old.adding(station([], from: now, checked: now, f: 0), now: now)
+        #expect(none.current?.temperatureF == 48 && none.observations.count == 3)
+    }
+
+    /// Not due: nothing is asked of the server.
+    @Test func onlyWhenDue() async {
+        let now = Date.now, w = station([0.5], from: now, checked: now - 30, f: 48)
+        #expect(await SnapshotLoader.weather(w, maxAge: SnapshotLoader.openedWeatherMaxAge, nws: NWSClient(), now: now) == nil)
+        #expect(await SnapshotLoader.weather(w, maxAge: nil, nws: NWSClient(), now: now) == nil)
+        #expect(await SnapshotLoader.weather(nil, maxAge: 0, nws: NWSClient(), now: now) == nil)
+    }
 }

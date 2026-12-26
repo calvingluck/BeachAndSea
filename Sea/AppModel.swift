@@ -121,11 +121,15 @@ final class AppModel {
 
     // MARK: Refresh
 
-    func refresh(_ fav: Favorite, force: Bool = false) async {
+    /// `opened`: the location was just opened, so the beach's current weather is checked even if it isn't due.
+    func refresh(_ fav: Favorite, force: Bool = false, opened: Bool = false) async {
+        // At launch every location refreshes; the opened one then only checks the weather if that didn't.
+        while opened, refreshing.contains(fav.id) { try? await Task.sleep(for: .milliseconds(250)) }
         guard !refreshing.contains(fav.id) else { return }
         refreshing.insert(fav.id)
         defer { refreshing.remove(fav.id) }
-        let snap = await loader.refresh(snapshots[fav.id], favorite: fav, force: force)
+        let snap = await loader.refresh(snapshots[fav.id], favorite: fav, force: force,
+                                        weatherMaxAge: opened ? SnapshotLoader.openedWeatherMaxAge : SnapshotLoader.weatherMaxAge)
         // The favorite may have been removed or changed while loading.
         guard let current = favorites.first(where: { $0.id == fav.id }) else { return }
         if current != fav {

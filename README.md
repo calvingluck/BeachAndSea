@@ -320,7 +320,7 @@ Each location's page reads top to bottom, everyday information first and technic
 | An alert | The full NWS text, verbatim; this location's notifications; what the alert means (for some alert types) and where it ranks in the widgets' order |
 | No active alerts | This location's notifications (not on Apple TV) |
 | A restricted or closed bar | The Coast Guard's bar report, notifications, and what restricted and closed mean |
-| Beach | The current temperature, wind and weather from the nearest airport weather station (a reading under 2 hours old, else "no current weather"), then the **Detailed Beach Forecast**: NWS's 7-day forecast for the location, verbatim (mph and °F), linked to its [forecast.weather.gov](https://forecast.weather.gov) page |
+| Beach | The current temperature, wind and weather from the nearest airport weather station (checked whenever you open the location, and every 30 minutes while it stays open; a reading under 2 hours old, else "no current weather"), then the **Detailed Beach Forecast**: NWS's 7-day forecast for the location, verbatim (mph and °F), linked to its [forecast.weather.gov](https://forecast.weather.gov) page |
 | Seas | The wave graph, the **Detailed Marine Forecast** (the marine zone's NWS forecast, verbatim), every wave reading, what ROUGH means, the DPD÷WVHT ratio and the sneaker-wave run-up index with its log (both experimental) |
 | Sea | Sea temperature over the last 24 hours and what each note means |
 | Tide | The tide graph, the next four tides, and **Tide Pool Planning**: each daylight minus tide in the next 3 months ("Ideal tides will be −2.2 ft during daylight hours on May 27, 2026 at 10:27", with the window it stays at −2 ft or lower with the sun up), or "No tides ≤ −2.0 ft during daylight within the next 3 months. Maybe consider dock fouling instead." |
@@ -330,7 +330,7 @@ Each location's page reads top to bottom, everyday information first and technic
 
 | Widget | Details on its screen |
 |---|---|
-| Beach | Every alert's full text; the tides with their dates (the previous high and low, the next ten, the next three below −2 ft, and the three highest in the next 3 months); Tide Pool Planning, the sneaker-wave run-up index |
+| Beach | Every alert's full text; the tides with their dates (the previous high and low, the next ten, and the three lowest and three highest in the next 3 months); Tide Pool Planning, the sneaker-wave run-up index |
 | Sea | Detailed Marine Forecast, Detailed Beach Forecast, buoy readings, boat guide |
 | Sea Weather | Detailed Beach Forecast |
 | Sea Wind | Detailed Marine Forecast, and your boat's gust levels |
@@ -412,7 +412,7 @@ All data is public and comes from NOAA:
 | Tide predictions | CO-OPS (6-minute for reference stations; high and low only, cosine-interpolated, for subordinate stations); 36 hours back to 48 ahead kept for the graph | 12 h |
 | Buoys | NDBC real-time readings, spectral data (swell and wind waves) and derived wind speed at 10 m and 20 m above sea level; 48 hours kept for graphs, including swell height and period for the run-up index | 30 min |
 | Sea forecast | NWS grid forecast at the wave buoy's position: wave height and period, wind, gusts, direction, air temperature, heat index, apparent temperature (feels like), chance of rain and thunder, visibility and the weather type (for fog). The grid has no pressure or sea-temperature forecast. | 1 h |
-| Weather station | NWS observations from the nearest airport weather station within 25 nm of the beach (e.g. Newport, KONP): whether it rained and the visibility, for past rain and fog on the Weather graph. Rain amounts are often missing, so only "rained" is shown. | 1 h |
+| Weather station | NWS observations from the nearest airport weather station within 25 nm of the beach (e.g. Newport, KONP): whether it rained and the visibility, for past rain and fog on the Weather graph. Rain amounts are often missing, so only "rained" is shown. Also the current temperature, wind and weather in "Right now". | 1 h; current weather in the app 30 min and on opening |
 | Nearest stations | NDBC active stations: the wave buoy is the nearest with wave height and period in the last 6 hours; the wind station the nearest reporting both wind and gusts, unless it is more than 20 nm farther than the nearest with wind alone (then the nearest with either) | 24 h |
 | Alerts | NWS active alerts for the marine zone and the shore zone (beach alerts are issued for land zones); the app also checks county and fire-weather zones | 30 min |
 | Marine forecast text | NWS zone forecast | 30 min |

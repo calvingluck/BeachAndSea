@@ -79,6 +79,10 @@ struct LiveTests {
             let w = try await NWSClient().observedWeather(latitude: lat, longitude: lon, since: .now - 25 * 3600)
             print(name, w.stationID, w.name, w.observations.count, "obs; rain", w.observations.filter(\.rain).count, "fog", w.observations.filter(\.fog).count)
             #expect(!w.observations.isEmpty)
+            if name == "Southbeach" {
+                let again = try await NWSClient().latestWeather(w, now: .now)
+                #expect(again.current != nil && again.observations.count >= w.observations.count - 1)
+            }
         }
     }
 

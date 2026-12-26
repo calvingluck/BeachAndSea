@@ -189,6 +189,7 @@ struct DetailScreenView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             if case .widget(let page) = screen, isPinned(page), let snap { pinned(page, snap) }
         }
+        .modifier(KeepFresh(favorite: favorite))
     }
 
     /// Medium and small widgets always stay at the top. Larger ones do up to 100% text with the screen upright;
@@ -388,31 +389,31 @@ struct DetailScreenView: View {
         }
     }
 
-    /// The previous high and low, the next ten, the next below −2 ft and the highest in 3 months, with dates.
+    /// The previous high and low, the next ten, and the lowest and highest in 3 months, with dates.
     @ViewBuilder private func tideLists(_ snap: StationSnapshot, _ d: StationSnapshot.Display) -> some View {
         if let t = snap.tide.map({ TideLists($0, now: d.date) }) {
             box("Tides", .readings) {
                 tides("Previous", t.previous)
                 tides("Next ten", t.next)
-                tides("Next low tides below \(Fmt.feet(TideLists.lowLimit, digits: 0)) ft", t.lows, none: t)
-                if !t.highs.isEmpty { tides("Highest tides in the next \(Speech.tidePoolMonths) months", t.highs) }
+                tides("Lowest tides in the next \(Speech.tidePoolMonths) months", t.lowest)
+                tides("Highest tides in the next \(Speech.tidePoolMonths) months", t.highest)
             }
         }
     }
 
-    /// `none`: say so when fewer than three were found.
-    private func tides(_ title: String, _ events: [TideEvent], none: TideLists? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            ForEach(events, id: \.time) { e in
-                row("\(e.kind == .high ? "▲ High" : "▼ Low")  \(Fmt.day(e.time)) \(Fmt.time(e.time))", "\(Fmt.feet(e.height)) ft",
-                    e.height < 0 ? .orange : .primary, spoken: Speech().datedTideEvent(e))
+    @ViewBuilder private func tides(_ title: String, _ events: [TideEvent]) -> some View {
+        if !events.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                ForEach(events, id: \.time) { e in
+                    row("\(e.kind == .high ? "▲ High" : "▼ Low")  \(Fmt.day(e.time)) \(Fmt.time(e.time))", "\(Fmt.feet(e.height)) ft",
+                        e.height < 0 ? .orange : .primary, spoken: Speech().datedTideEvent(e))
+                }
             }
-            if let none, events.count < 3 { Text(Speech().noMoreTides(none, any: events.isEmpty)).foregroundStyle(Contrast.secondary) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 6)
+            .tvFocusable()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 6)
-        .tvFocusable()
     }
 
     // MARK: Widgets
