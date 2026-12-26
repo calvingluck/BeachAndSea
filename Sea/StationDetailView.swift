@@ -150,7 +150,29 @@ struct StationDetailView: View {
                 try? await Task.sleep(for: .seconds(1))
                 AccessibilityNotification.Announcement(note).post()
             }
-            await model.refresh(favorite)
+        }
+        .modifier(KeepFresh(favorite: favorite))
+    }
+}
+
+/// Refreshes whatever is due (alerts after 30 minutes) when a location is opened or the app comes back to it,
+/// and every 5 minutes while it stays on screen, so an open page doesn't keep showing old alerts.
+struct KeepFresh: ViewModifier {
+    let favorite: Favorite
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+
+    private struct Key: Hashable { let id: String, away: Bool }
+
+    func body(content: Content) -> some View {
+        content.task(id: Key(id: favorite.id, away: phase == .background)) {
+            guard phase != .background else { return }
+            while !Task.isCancelled {
+                // Its own task, so leaving the page meanwhile doesn't cut the downloads off.
+                let fav = model.favorites.first { $0.id == favorite.id } ?? favorite
+                await Task { await model.refresh(fav) }.value
+                try? await Task.sleep(for: .seconds(5 * 60))
+            }
         }
     }
 }
