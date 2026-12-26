@@ -45,8 +45,33 @@ import Testing
         #expect(next == "Low tide 2.8 feet at 1:07 PM.")
     }
 
-    @Test func onlyApprovedMeanings() {
-        #expect(DetailText.meaning(ofAlert: "Gale Warning")?.count == 2)
-        #expect(DetailText.meaning(ofAlert: "Gale Watch") == nil)
+    private func alert(_ event: String, _ text: String = "") -> NWSAlert {
+        NWSAlert(id: event, event: event, headline: "", nwsHeadline: nil, description: text, severity: "Moderate", onset: nil, ends: nil, zones: [])
+    }
+
+    @Test func alertMeanings() {
+        let named = ["Tsunami Warning", "Tsunami Advisory", "Tsunami Watch", "Beach Hazards Statement", "High Surf Warning", "High Surf Advisory",
+                     "Coastal Flood Warning", "Coastal Flood Advisory", "Gale Warning", "Storm Warning", "Hurricane Force Wind Warning",
+                     "High Wind Warning", "Small Craft Advisory", "Hazardous Seas Warning", "Rip Current Statement", "Gale Watch"]
+        for event in named { #expect(DetailText.meaning(of: alert(event)) != nil, "\(event)") }
+        #expect(DetailText.meaning(of: alert("Dense Fog Advisory")) == nil)
+        #expect(DetailText.meaning(of: alert("Hurricane Force Wind Warning"))?.first?.contains("64 knots or more") == true)
+        #expect(DetailText.meaningTitle(of: alert("Gale Warning")) == "What a Gale Warning means")
+    }
+
+    /// The Beach Hazards text mentions sneaker waves only sometimes; High Surf keeps its own meaning too.
+    @Test func sneakerWaveMeanings() {
+        let beach = alert("Beach Hazards Statement", "sneaker waves possible."), surf = alert("High Surf Advisory", "Sneaker waves possible.")
+        #expect(DetailText.meaning(of: beach) == DetailText.sneakerWaves)
+        #expect(DetailText.meaningTitle(of: beach) == "What sneaker waves are")
+        #expect(DetailText.meaningTitle(of: alert("Beach Hazards Statement", "Tidal overflow flooding.")) == "What a Beach Hazards Statement means")
+        #expect(DetailText.meaning(of: surf)?.count == 4)
+        #expect(DetailText.meaningTitle(of: surf) == "What a High Surf Advisory means")
+    }
+
+    @Test func meaningsAreSpokenInWords() {
+        let spoken = DetailText.meaning(of: alert("High Wind Warning"))?.map(Speech.ownText).joined(separator: " ") ?? ""
+        #expect(spoken.contains("40 miles per hour"))
+        #expect(!spoken.contains("mph"))
     }
 }

@@ -266,8 +266,8 @@ struct DetailScreenView: View {
                 AlertText(alert: a, title: snap.alertTitle(a), onWidget: kind != nil, zone: snap.zone(of: a), url: snap.alertLink(a)).selectable()
             }
             notifications(snap)
-            if let meaning = DetailText.meaning(ofAlert: a.event) {
-                box(DetailScript.meaningTitle(a.event), .meaning) { texts(meaning) }
+            if let meaning = DetailText.meaning(of: a) {
+                box(DetailText.meaningTitle(of: a), .meaning) { texts(meaning) }
             }
             if let kind {
                 box("Where it ranks", .rank) {
@@ -439,7 +439,6 @@ enum DetailScript {
     static let barOpen = "No bar restriction is reported now."
     static let noBoat = "No boat set. Choose one in the Boat guide on the location page."
 
-    static func meaningTitle(_ event: String) -> String { "What a \(event) means" }
 
     struct Reading: Identifiable {
         let name: String, value: String, color: Color, spoken: String
@@ -482,7 +481,7 @@ enum DetailScript {
             guard let a = snap.alert(id) else { add(.top, [ended]); break }
             add(.top, [snap.spokenAlert(a, now: now)])
             add(.readings, ReadAloudScript.alertText(a))
-            if let m = DetailText.meaning(ofAlert: a.event) { add(.meaning, [meaningTitle(a.event) + "."] + own(m)) }
+            if let m = DetailText.meaning(of: a) { add(.meaning, [DetailText.meaningTitle(of: a) + "."] + own(m)) }
             if let k = snap.widgetKind(a) { add(.rank, [speech.rank(k)]) }
         case .noAlerts:
             add(.top, ["No active alerts."])

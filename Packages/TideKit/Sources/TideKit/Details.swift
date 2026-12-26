@@ -16,14 +16,78 @@ public enum DetailText {
         "hurricane force, storm, gale or high wind warnings", "harbor bars", "rip currents",
     ]
 
-    /// What an alert type means, by its NWS name; nil until the user has approved wording for it.
-    public static func meaning(ofAlert event: String) -> [String]? {
+    /// What an alert means, from its type and whether its text mentions sneaker waves (NWS issues those inside
+    /// Beach Hazards Statements and High Surf products); nil for types without approved wording.
+    public static func meaning(of a: NWSAlert) -> [String]? {
+        let sneaker = BeachWarning.Kind.from(alert: a) == .sneakerWave
+        guard let own = meaning(ofAlert: a.event) else { return sneaker ? sneakerWaves : nil }
+        guard sneaker else { return own }
+        return a.event == "Beach Hazards Statement" ? sneakerWaves : own + sneakerWaves
+    }
+
+    /// The heading over `meaning(of:)`.
+    public static func meaningTitle(of a: NWSAlert) -> String {
+        meaning(of: a) == sneakerWaves ? "What sneaker waves are" : "What a \(a.event) means"
+    }
+
+    static let sneakerWaves = [
+        "A sneaker wave runs much farther up the beach than the waves before it, without warning. The sea can look calm for up to 30 minutes first.",
+        "Never turn your back on the ocean, and stay off jetties, rocks and logs.",
+    ]
+    private static let highSurf = [
+        "Breaking waves are a threat to life and property in the surf zone; a warning means the threat is especially high. The limits vary by region.",
+        "Stay well back from the water, and off jetties, rocks and logs.",
+    ]
+    private static let watch = ["Conditions may reach the warning level, but whether, where or when is still uncertain."]
+
+    /// By NWS name. Wording approved by the user, December 25, 2026. Definitions and limits: NWS glossary, marine
+    /// FAQ (question 14), Portland's hazard thresholds, weather.gov/safety (tsunami alerts, rip currents), NWS
+    /// Medford's Fall 2018 newsletter and NWSI 10-1605 section 43 (sneaker waves). Advice for beach and boats: ours.
+    static func meaning(ofAlert event: String) -> [String]? {
         switch event {
-        case "Gale Warning":  // NWS glossary: sustained winds or frequent gusts of 34 to 47 kt, predicted or occurring
+        case "Tsunami Warning":
+            ["A tsunami that could cause widespread flooding is expected or already happening.",
+             "Move to high ground or inland now, and follow instructions from local officials."]
+        case "Tsunami Advisory":
+            ["A tsunami may bring strong currents or waves that are dangerous to anyone in or near the water.",
+             "Stay out of the water and away from beaches and waterways."]
+        case "Tsunami Watch":
+            ["A distant earthquake has happened and a tsunami is possible. Stay tuned, and be ready to act."]
+        case "Beach Hazards Statement":
+            ["The National Weather Service uses this for dangers at the beach, such as flooding at high tide. The text above says which.",
+             "Stay well back from the water."]
+        case "High Surf Warning", "High Surf Advisory": highSurf
+        case "Coastal Flood Warning":
+            ["Flooding that seriously threatens life and property is happening, about to happen or highly likely.",
+             "Stay off the beach and away from low-lying areas."]
+        case "Coastal Flood Advisory":
+            ["Water may rise above the normal high tide level. Low areas near beaches and bays may flood.",
+             "Beaches can be narrower than usual, so don't get cut off."]
+        case "Gale Warning":
             ["The National Weather Service issues a Gale Warning when winds, or frequent gusts, of 34 to 47 knots are happening or forecast at sea. It is written for boats: stay in port, or head for shelter.",
              "On the beach: wind this strong builds high, steep waves. Stay well back from the water, and off jetties, rocks and logs."]
+        case "Storm Warning": seaWind("48 to 63 knots")
+        case "Hurricane Force Wind Warning": seaWind("64 knots or more")
+        case "High Wind Warning":
+            ["Strong winds are happening or expected on land: generally 40 mph or more for an hour, or gusts of 58 mph or more.",
+             "Watch for falling trees and blowing sand."]
+        case "Small Craft Advisory":
+            ["Wind or seas may be dangerous for small boats. On the West Coast that generally means winds of 21 to 33 knots, seas of 10 feet or more, or steep waves."]
+        case "Hazardous Seas Warning":
+            ["Waves are high or steep enough to meet the local limit for a warning.", "Boats: stay in port, or head for shelter.",
+             "On the beach: expect large, powerful surf."]
+        case "Rip Current Statement":
+            ["Rip currents are strong, narrow flows of water that run from the beach out past the breaking waves. They often form on calm, sunny days.",
+             "Swim only at a beach with lifeguards."]
+        case "Gale Watch", "Storm Watch", "Hurricane Force Wind Watch", "High Wind Watch", "Hazardous Seas Watch",
+             "Coastal Flood Watch", "High Surf Watch": watch
         default: nil
         }
+    }
+
+    private static func seaWind(_ range: String) -> [String] {
+        ["Winds, or frequent gusts, of \(range) are happening or forecast at sea.", "Boats: stay in port, or head for shelter.",
+         "On the beach: stay well back from the water."]
     }
 
     // Bars (33 CFR 165.1325)
