@@ -52,7 +52,7 @@ public struct SnapshotLoader: Sendable {
         let sources = snap.sources
 
         async let tideTask: Result<StationSnapshot.TideData, Error>? =
-            stale(previous?.tide?.fetchedAt, Self.tideMaxAge) ? capture { try await loadTide(st, now: now) } : nil
+            stale(previous?.tide?.fetchedAt, Self.tideMaxAge) || previous?.tide?.extremes == nil ? capture { try await loadTide(st, now: now) } : nil
         async let buoyTask: Result<StationSnapshot.BuoyData, Error>? =
             stale(previous?.buoy?.fetchedAt, Self.buoyMaxAge) || Self.lacksHistory(previous?.buoy) ? capture { try await loadBuoys(sources, now: now) } : nil
         async let warnTask: Result<StationSnapshot.WarningsData, Error>? =
@@ -127,7 +127,8 @@ public struct SnapshotLoader: Sendable {
             events: events.filter { $0.time <= now + 15 * 86400 },
             curve: fullCurve.slice(from: now - 36 * 3600, to: now + 48 * 3600),
             minusTides: Array(minus.prefix(10)),
-            minusTideSearchEnd: searchEnd
+            minusTideSearchEnd: searchEnd,
+            extremes: TideLists.extremes(events, now: now)
         )
     }
 

@@ -11,9 +11,11 @@ enum DetailScreen: Hashable {
     /// A widget with its details and description.
     case widget(WidgetPage)
     case moreWidgets
+    /// Off the location page since they're long; a line there opens each (user, December 25, 2026).
+    case boatGuide, buoyReadings
 
     #if DEBUG
-    /// Simulator testing only: `-openDetail <alert|noAlerts|bar|beach|seas|seaTemperature|tide|wind|widgetWind|widgetBeach|widgetSea|moreWidgets>`; `alert` is the first one.
+    /// Simulator testing only: `-openDetail <alert|noAlerts|bar|beach|seas|seaTemperature|tide|wind|widgetWind|widgetBeach|widgetSea|moreWidgets|boatGuide|buoyReadings>`; `alert` is the first one.
     @MainActor static func fromArguments(_ snap: StationSnapshot) -> DetailScreen? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-openDetail"), args.count > i + 1 else { return nil }
@@ -26,6 +28,8 @@ enum DetailScreen: Hashable {
         case "widgetBeach": .widget(.init(kind: .beach, size: .large))
         case "widgetSea": .widget(.init(kind: .sea, size: WidgetMetrics.hasExtraLarge ? .extraLarge : .large))
         case "moreWidgets": .moreWidgets
+        case "boatGuide": .boatGuide
+        case "buoyReadings": .buoyReadings
         case "seas": .seas
         case "seaTemperature": .seaTemperature
         case "tide": .tide
@@ -168,6 +172,8 @@ struct DetailScreenView: View {
                 case .beachForecast: beachForecast(snap, d)
                 case .widget(let page): widget(snap, d, page)
                 case .moreWidgets: moreWidgets(d)
+                case .boatGuide: BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
+                case .buoyReadings: BuoyReadingsSection(snap: snap).readAloudTarget(.buoys, reader)
                 case .seas: seas(snap, d)
                 case .seaTemperature: seaTemperature(snap, d)
                 case .tide: tide(snap, d)
@@ -382,6 +388,33 @@ struct DetailScreenView: View {
         }
     }
 
+    /// The previous high and low, the next ten, the next below −2 ft and the highest in 3 months, with dates.
+    @ViewBuilder private func tideLists(_ snap: StationSnapshot, _ d: StationSnapshot.Display) -> some View {
+        if let t = snap.tide.map({ TideLists($0, now: d.date) }) {
+            box("Tides", .readings) {
+                tides("Previous", t.previous)
+                tides("Next ten", t.next)
+                tides("Next low tides below \(Fmt.feet(TideLists.lowLimit, digits: 0)) ft", t.lows, none: t)
+                if !t.highs.isEmpty { tides("Highest tides in the next \(Speech.tidePoolMonths) months", t.highs) }
+            }
+        }
+    }
+
+    /// `none`: say so when fewer than three were found.
+    private func tides(_ title: String, _ events: [TideEvent], none: TideLists? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            ForEach(events, id: \.time) { e in
+                row("\(e.kind == .high ? "▲ High" : "▼ Low")  \(Fmt.day(e.time)) \(Fmt.time(e.time))", "\(Fmt.feet(e.height)) ft",
+                    e.height < 0 ? .orange : .primary, spoken: Speech().datedTideEvent(e))
+            }
+            if let none, events.count < 3 { Text(Speech().noMoreTides(none, any: events.isEmpty)).foregroundStyle(Contrast.secondary) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, 6)
+        .tvFocusable()
+    }
+
     // MARK: Widgets
 
     /// The widget's topic in full, then what its parts mean, then the introduction (user, December 22, 2026).
@@ -396,7 +429,7 @@ struct DetailScreenView: View {
         switch page.kind {
         case .beach:
             alertTexts(snap)
-            nextTides(d)
+            tideLists(snap, d)
             MinusTideList(snap: snap).readAloudTarget(.minusTides, reader)
             RunUpSection(snap: snap).readAloudTarget(.runUp, reader)
         case .sea:
@@ -653,7 +686,7 @@ enum DetailScript {
                 for (i, a) in alerts.enumerated() { out.append((.init(part: .detail, item: a.id), (i == 0 ? ["Active alerts."] : []) + ReadAloudScript.alertText(a))) }
                 if alerts.isEmpty { out.append((.init(part: .detail, item: "none"), ["No active alerts."])) }
                 if let b = snap.restrictedBar { out.append((.init(part: .detail, item: "bar"), ReadAloudScript.barText(b))) }
-                add(.readings, nextTides)
+                if let t = snap.tide { add(.readings, ["Tides."] + speech.tideLists(TideLists(t, now: now))) }
                 out.append(ReadAloudScript.minusTides(snap, now: now))
                 out.append(ReadAloudScript.runUp(snap, now: now))
             case .sea:
@@ -673,6 +706,10 @@ enum DetailScript {
             for w in otherWidgets {
                 out.append((.init(part: .detail, item: w.name), [w.name + "."] + own(w.text.description + introduction(w.text, add: w.name == "Beach Glance"))))
             }
+        case .boatGuide:
+            out.append(ReadAloudScript.boatGuide(snap, boat: boat))
+        case .buoyReadings:
+            out.append(ReadAloudScript.buoyReadings(snap, now: now))
         case .seas:
             add(.top, [speech.rightNow(d).seas, speech.forecastPeakWaves(d)])
             add(.graph, [speech.wavesDetail(d)])

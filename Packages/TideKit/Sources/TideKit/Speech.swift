@@ -210,7 +210,7 @@ public struct Speech: Sendable {
 
     /// Newer formatters put a narrow no-break space before "PM"; use a plain space so the text is
     /// the same everywhere (and on Android later).
-    private func plainSpaces(_ s: String) -> String {
+    func plainSpaces(_ s: String) -> String {
         s.replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ")
     }
 

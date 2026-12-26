@@ -50,8 +50,7 @@ struct StationDetailView: View {
                     // Alerts, the forecasts, tide pools, the run-up index and the ratio are on the screens "Right now" opens (1.1).
                     // The widgets (not read aloud: they repeat "Right now"); Top Shelf cards on Apple TV.
                     WidgetPreviews(snap: snap)
-                    BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
-                    BuoyReadingsSection(snap: snap).readAloudTarget(.buoys, reader)
+                    MoreDetails()
                     SourcesView(snap: snap).readAloudTarget(.sources, reader)
                 } else {
                     ProgressView("Loading \(favorite.displayName)…")
@@ -245,6 +244,20 @@ struct WidgetFrame<Content: View>: View {
 
 /// Tide Pool Planning (user-approved, session 7; was "Daylight minus tides"): each daylight minus tide
 /// in the 3-month search as one sentence, with the window it stays at −2 ft or lower with the sun up.
+/// The Boat guide and the buoy readings, each behind one line.
+struct MoreDetails: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            DetailLink(screen: .boatGuide, spoken: "Boat guide for sailing yachts.", names: ["Boat guide", "Boat"]) { Text("Boat guide (sailing yachts)").fontWeight(.semibold) }
+            Divider()
+            DetailLink(screen: .buoyReadings, spoken: "Buoy readings.", names: ["Buoy readings", "Buoys"]) { Text("Buoy readings").fontWeight(.semibold) }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
 struct MinusTideList: View {
     let snap: StationSnapshot
 

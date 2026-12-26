@@ -80,8 +80,11 @@ public struct StationSnapshot: Codable, Sendable {
         /// Daylight minus tides found in the 3-month search, soonest first.
         public var minusTides: [MinusTideOpportunity]
         public var minusTideSearchEnd: Date
+        /// The low tides below −2 ft and the highest tides in the same search (`TideLists`; 1.1, nil in older snapshots).
+        public var extremes: [TideEvent]?
 
-        public init(fetchedAt: Date, events: [TideEvent], curve: TideCurve, minusTides: [MinusTideOpportunity], minusTideSearchEnd: Date) {
+        public init(fetchedAt: Date, events: [TideEvent], curve: TideCurve, minusTides: [MinusTideOpportunity], minusTideSearchEnd: Date, extremes: [TideEvent]? = nil) {
+            self.extremes = extremes
             self.fetchedAt = fetchedAt
             self.events = events
             self.curve = curve

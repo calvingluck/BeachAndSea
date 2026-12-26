@@ -336,10 +336,9 @@ enum ReadAloudScript {
         // Each alert's full text is on its own screen (1.1; user, December 25, 2026).
 
         // The forecasts are on the Beach and Seas screens (1.1; user, December 25, 2026).
-        out.append(boatGuide(snap, boat: boat))
-        out.append(buoyReadings(snap, now: now))
+        // The boat guide and the buoy readings have their own screens too.
 
-        // 6. Data sources.
+        // 2. Data sources.
         out.append((.init(part: .sources), ["Data sources."] + SourcesView.rows(snap).map { "\($0.0): \(SourcesView.spoken($0.0, $0.1))." }))
         return out
     }

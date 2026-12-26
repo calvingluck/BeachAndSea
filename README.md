@@ -307,8 +307,8 @@ Each location's page reads top to bottom, everyday information first and technic
 |---|---|---|---|
 | 1 | Right now | Alert names, then one line each for the beach's current weather, seas, sea temperature, tide and wind. Every row opens a screen with the details | Yes |
 | 2 | Widgets | Every widget, as it looks on this device, largest sizes first (extra-large first on iPad and Mac; Top Shelf cards on Apple TV). A link under each opens its details screen, and "... more widgets" opens Beach Glance and Beach Value (not on Apple TV) | No (repeats Right now) |
-| 3 | Boat guide (sailing yachts) | Your boat's status and the research behind it (experimental) | Yes |
-| 4 | Buoy readings | Every reading from the wave buoy, wind station and swell buoy | Yes |
+| 3 | Boat guide (sailing yachts) | A line that opens its own screen: your boat's status and the research behind it (experimental) | On its own screen |
+| 4 | Buoy readings | A line that opens its own screen: every reading from the wave buoy, wind station and swell buoy | On its own screen |
 | 5 | Data sources | The stations, zones and bar used, with links | Yes |
 | 6 | Override sources | Choose a different tide station, buoy or zone | No |
 | 7 | Problems | Only when a data source failed | No |
@@ -330,7 +330,7 @@ Each location's page reads top to bottom, everyday information first and technic
 
 | Widget | Details on its screen |
 |---|---|
-| Beach | Every alert's full text, the next four tides, Tide Pool Planning, the sneaker-wave run-up index |
+| Beach | Every alert's full text; the tides with their dates (the previous high and low, the next ten, the next three below −2 ft, and the three highest in the next 3 months); Tide Pool Planning, the sneaker-wave run-up index |
 | Sea | Detailed Marine Forecast, Detailed Beach Forecast, buoy readings, boat guide |
 | Sea Weather | Detailed Beach Forecast |
 | Sea Wind | Detailed Marine Forecast, and your boat's gust levels |
