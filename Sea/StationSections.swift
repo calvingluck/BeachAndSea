@@ -24,7 +24,12 @@ struct SourceLink: View {
     }
 }
 
-// MARK: - 1. Active alerts (raw text)
+// MARK: - 1. Alerts
+
+extension NWSAlert {
+    /// Names the alert's screen. NWS gives each update a new id, so an open screen follows the event itself.
+    var screenKey: String { eventKey ?? id }
+}
 
 extension StationSnapshot {
     /// The alert's title in the app, as on the widgets: a sneaker-wave alert that NWS names otherwise is
@@ -32,97 +37,84 @@ extension StationSnapshot {
     func alertTitle(_ a: NWSAlert) -> String {
         widgetKind(a) == .sneakerWave && !a.event.lowercased().contains("sneaker") ? "Sneaker waves (\(a.event))" : a.event
     }
-}
 
-struct AlertsSection: View {
-    let snap: StationSnapshot
-    /// Read aloud outlines each alert on its own (session 13).
-    var reader: ReadAloud? = nil
+    /// Finds an alert by `screenKey`.
+    func alert(_ key: String) -> NWSAlert? { warnings?.alerts?.first { $0.screenKey == key } }
 
-    var body: some View {
-        let zones = snap.sources?.alertZones ?? []
-        let alerts = sorted(snap.warnings?.alerts ?? [])
-        let bar = snap.warnings?.bar.flatMap { $0.isRestricted(now: .now) ? $0 : nil }
-        HeadedBox("Active alerts") {
-            VStack(alignment: .leading, spacing: 14) {
-                if snap.warnings?.alerts == nil {
-                    Text(snap.warnings == nil ? "Loading alerts…" : "Refresh to load the full alert text.")
-                        .foregroundStyle(.secondary)
-                } else if alerts.isEmpty && bar == nil {
-                    OwnText("No active NWS alerts for \(zones.joined(separator: ", ")).")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(alerts) { a in
-                    let area = zones.first { a.isIn([$0]) } ?? zones.first
-                    AlertText(alert: a, title: snap.alertTitle(a), onWidget: kind(a) != nil, zone: area, url: area.flatMap(link))
-                        .readAloudItem(.alerts, item: a.id, reader)
-                    Divider()
-                }
-                if let bar { BarText(report: bar).tvFocusable().readAloudItem(.alerts, item: "bar", reader) }
-                #if !os(tvOS)
-                LocationAlertsRow(id: snap.key)
-                Divider()
-                #endif
-                SafetyNote()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .selectable()
-        }
+    /// The harbor bar's report while it's restricted or closed.
+    var restrictedBar: BarReport? { warnings?.bar.flatMap { $0.isRestricted(now: .now) ? $0 : nil } }
+
+    /// Same shapes as the widgets: widget alerts use their warning type, the rest go by the NWS event name.
+    @MainActor func badge(_ a: NWSAlert) -> SeverityBadge {
+        if let kind = widgetKind(a) { return SeverityBadge(BeachWarning(id: a.id, kind: kind, title: a.event)) }
+        return SeverityBadge(AlertSeverity(event: a.event))
     }
 
-    private func kind(_ a: NWSAlert) -> BeachWarning.Kind? { snap.widgetKind(a) }
+    /// "Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM.": titled the way the widgets
+    /// show it before being spoken.
+    func spokenAlert(_ a: NWSAlert, now: Date = .now) -> String {
+        var named = a
+        named.event = alertTitle(a)
+        return Speech().alertLine(named, now: now)
+    }
 
-    private func link(_ area: String) -> URL? {
-        if area == snap.sources?.county?.uppercased(), let shore = snap.sources?.shoreZone { return Links.alerts(zone: shore, county: area) }
+    /// The location's zone the alert covers, and that zone's page on weather.gov.
+    func zone(of a: NWSAlert) -> String? {
+        let zones = sources?.alertZones ?? []
+        return zones.first { a.isIn([$0]) } ?? zones.first
+    }
+
+    func alertLink(_ a: NWSAlert) -> URL? {
+        guard let area = zone(of: a) else { return nil }
+        if area == sources?.county?.uppercased(), let shore = sources?.shoreZone { return Links.alerts(zone: shore, county: area) }
         return Links.alerts(zone: area)
     }
-
-    private func sorted(_ alerts: [NWSAlert]) -> [NWSAlert] { snap.ordered(alerts) }
 }
 
 // widgetKind(_:) and ordered(_:now:) live in TideKit (Snapshot.swift).
 
-/// Top of the location screen: just the title and time of each active alert. The full text is in Active alerts.
+/// Top of the location screen, "Right now" (user-approved, session 6): the alerts, then one line each for
+/// seas, sea temperature, tide and wind. Every row opens its detail screen (1.1).
 struct AlertTitles: View {
     let snap: StationSnapshot
 
     var body: some View {
         let now = Date.now
         let alerts = snap.ordered(snap.warnings?.alerts ?? [], now: now)
-        let bar = snap.warnings?.bar.flatMap { $0.isRestricted(now: now) ? $0 : nil }
-        // "Right now" (user-approved, session 6): the alerts, then one line each for seas, sea
-        // temperature, tide and wind.
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Right now").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader).tvFocusable()
-        VStack(alignment: .leading, spacing: 4) {
+        let bar = snap.restrictedBar
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Right now").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader).tvFocusable().padding(.bottom, 6)
             if alerts.isEmpty && bar == nil {
-                Label(snap.warnings == nil ? "Loading alerts…" : "No active alerts", systemImage: "checkmark.circle")
-                    .foregroundStyle(.secondary)
+                if snap.warnings?.alerts == nil {
+                    Label("Loading alerts…", systemImage: "clock").foregroundStyle(.secondary).padding(.vertical, 7).tvFocusable()
+                } else {
+                    noAlerts
+                }
+                Divider()
             }
             ForEach(alerts) { a in
                 let onWidget = snap.widgetKind(a) != nil
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    badge(a)
-                    // One run of text, so at large sizes the time wraps after the name instead of
-                    // squeezing it into a narrow column ("Advi-sory").
-                    Text("\(Text(snap.alertTitle(a)).fontWeight(onWidget ? .semibold : .regular).foregroundColor(onWidget ? .red : .primary)) \(Text(Fmt.span(a.onset, a.ends, now: now)).font(.callout).foregroundColor(.secondary))")
+                let title = snap.alertTitle(a)
+                // One VoiceOver stop: "Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."
+                DetailLink(screen: .alert(a.screenKey), spoken: snap.spokenAlert(a, now: now), names: [title, a.event]) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        snap.badge(a)
+                        // One run of text, so at large sizes the time wraps after the name instead of
+                        // squeezing it into a narrow column ("Advi-sory").
+                        Text("\(Text(title).fontWeight(onWidget ? .semibold : .regular).foregroundColor(onWidget ? .red : .primary)) \(Text(Fmt.span(a.onset, a.ends, now: now)).font(.callout).foregroundColor(.secondary))")
+                    }
                 }
-                // One VoiceOver stop per alert: "Sneaker waves, from a Beach Hazards Statement, until tomorrow at 2:55 PM."
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(spoken: spokenLine(a, now: now)))
+                Divider()
             }
             if let bar {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    SeverityBadge(bar.isClosed ? .warning : .advisory, red: bar.isClosed)
-                    Text("\(bar.name) bar: \(bar.status)").fontWeight(.semibold).foregroundStyle(.red)
+                DetailLink(screen: .bar, spoken: "\(bar.name) bar \(bar.status.lowercased()).", names: ["\(bar.name) bar", "Bar"]) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        SeverityBadge(bar.isClosed ? .warning : .advisory, red: bar.isClosed)
+                        Text("\(bar.name) bar: \(bar.status)").fontWeight(.semibold).foregroundStyle(.red)
+                    }
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(spoken: "\(bar.name) bar \(bar.status.lowercased())."))
+                Divider()
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tvFocusable()
-            Divider()
             RightNowRows(d: snap.display(at: now))
         }
         .padding(16)
@@ -131,21 +123,20 @@ struct AlertTitles: View {
         SafetyNote()
     }
 
-    /// Same shapes as the widgets: widget alerts use their warning type, the rest go by the NWS event name.
-    private func badge(_ a: NWSAlert) -> SeverityBadge {
-        if let kind = snap.widgetKind(a) { return SeverityBadge(BeachWarning(id: a.id, kind: kind, title: a.event)) }
-        return SeverityBadge(AlertSeverity(event: a.event))
-    }
-
-    /// Sneaker-wave alerts are titled the way the widgets show them before being spoken.
-    private func spokenLine(_ a: NWSAlert, now: Date) -> String {
-        var named = a
-        named.event = snap.alertTitle(a)
-        return Speech().alertLine(named, now: now)
+    /// Opens the location's notification settings; the Apple TV has none, so there it's only a line.
+    @ViewBuilder private var noAlerts: some View {
+        let label = Label("No active alerts", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+        #if os(tvOS)
+        label.padding(.vertical, 7).tvFocusable()
+        #else
+        DetailLink(screen: .noAlerts, spoken: "No active alerts.", names: ["No active alerts", "Alerts", "Notifications"],
+                   hint: "Opens notification settings for this location.") { label }
+        #endif
     }
 }
 
-/// The "Right now" condition lines; each is one VoiceOver stop with the approved spoken sentence.
+/// The "Right now" condition lines; each is one VoiceOver stop with the approved spoken sentence,
+/// and opens its detail screen.
 private struct RightNowRows: View {
     let d: StationSnapshot.Display
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -153,8 +144,8 @@ private struct RightNowRows: View {
     var body: some View {
         let spoken = Speech().rightNow(d)
         let s = d.seaState
-        VStack(alignment: .leading, spacing: 8) {
-            row("water.waves", "Seas", spoken.seas) {
+        VStack(alignment: .leading, spacing: 0) {
+            row("water.waves", "Seas", spoken.seas, .seas, ["Seas", "Waves"]) {
                 // At accessibility sizes the badge sits above the numbers so they use the full width.
                 let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
                                                           : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
@@ -168,18 +159,21 @@ private struct RightNowRows: View {
                 }
             }
             if let sea = d.seaTempF, let line = spoken.seaTemperature {
-                row("thermometer.medium", "Sea", line) {
+                Divider()
+                row("thermometer.medium", "Sea", line, .seaTemperature, ["Sea temperature", "Sea"]) {
                     Text("\(Fmt.num(sea.value))°F") + Text(SeaTempRisk(seaF: sea.value).map { " · \($0.note)" } ?? "").foregroundColor(.orange)
                 }
             }
-            row(d.rising == true ? "arrow.up" : "arrow.down", "Tide", spoken.tide) {
+            Divider()
+            row(d.rising == true ? "arrow.up" : "arrow.down", "Tide", spoken.tide, .tide, ["Tide", "Tides"]) {
                 let next = d.nextEvents.first
                 Text(d.height.map { "\(Fmt.feet($0)) ft \(d.rising == true ? "rising" : "falling")" } ?? "—")
                     + Text(next.map { " · \($0.kind == .high ? "high" : "low") \(Fmt.time($0.time)), " } ?? "").foregroundColor(.secondary)
                     + Text(next.map { "\(Fmt.feet($0.height)) ft" } ?? "").foregroundColor(next.map { $0.height < 0 } == true ? .orange : .secondary)
             }
             if let m = d.wind, let speed = m.windSpeedKnots?.value, let line = spoken.wind {
-                row("wind", "Wind", line) {
+                Divider()
+                row("wind", "Wind", line, .wind, ["Wind"]) {
                     Text("\(Fmt.compass(m.windDirection?.value)) \(Fmt.num(speed)) kt" + (m.gustKnots.map { ", gusts \(Fmt.num($0.value))" } ?? ""))
                 }
             }
@@ -188,8 +182,8 @@ private struct RightNowRows: View {
     }
 
     /// Icon and label beside the value; at accessibility sizes, the value goes on the next line.
-    @ViewBuilder private func row<V: View>(_ icon: String, _ label: String, _ spoken: String, @ViewBuilder value: () -> V) -> some View {
-        Group {
+    @ViewBuilder private func row<V: View>(_ icon: String, _ label: String, _ spoken: String, _ screen: DetailScreen, _ names: [String], @ViewBuilder value: () -> V) -> some View {
+        DetailLink(screen: screen, spoken: spoken, names: names) {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 6) {
@@ -206,16 +200,13 @@ private struct RightNowRows: View {
                 }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(spoken: spoken))
-        .tvFocusable()
     }
 }
 
 #if !os(tvOS)
 /// This location's notifications: on, paused until a time, or off, with the button that changes it
 /// (user-approved, session 11). The same choices are on each notification (press and hold).
-private struct LocationAlertsRow: View {
+struct LocationAlertsRow: View {
     let id: String
     @Environment(AppModel.self) private var model
 
@@ -254,7 +245,7 @@ private struct LocationAlertsRow: View {
 }
 #endif
 
-private struct AlertText: View {
+struct AlertText: View {
     let alert: NWSAlert
     let title: String
     let onWidget: Bool
@@ -282,7 +273,7 @@ private struct AlertText: View {
     }
 }
 
-private struct BarText: View {
+struct BarText: View {
     let report: BarReport
 
     var body: some View {
@@ -381,12 +372,16 @@ private struct StationReadings: View {
 
 struct RatioSection: View {
     let snap: StationSnapshot
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let s = snap.buoy?.seaState ?? SeaState(waveHeightFeet: nil, dominantPeriod: nil)
         HeadedBox("DPD÷WVHT ratio", spoken: "Dominant wave period divided by wave height ratio", experimental: true) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                // Stacked at accessibility sizes, so "ROUGH" isn't squeezed onto two lines.
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                                          : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                layout {
                     Text(s.ratio.map { String(format: "%.2f", $0) } ?? "—")
                         .font(.title2.weight(.bold))
                         .foregroundStyle(s.isRough ? .red : .primary)

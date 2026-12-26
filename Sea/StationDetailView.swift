@@ -8,7 +8,9 @@ struct StationDetailView: View {
 
     @AppStorage(AlertFeedback.settingKey) private var alertFeedback = true
     @State private var reader = ReadAloud()
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    #if DEBUG
+    @State private var testScreen: DetailScreen?
+    #endif
 
     /// Changes whenever the set of alerts does.
     private func alertKey(_ snap: StationSnapshot?) -> String {
@@ -18,7 +20,7 @@ struct StationDetailView: View {
     }
 
     /// Simulator testing only: `-scrollTo 0.5` opens the page halfway down, for screenshots.
-    private static var testScrollAnchor: UnitPoint? {
+    static var testScrollAnchor: UnitPoint? {
         #if DEBUG
         let args = ProcessInfo.processInfo.arguments
         if let i = args.firstIndex(of: "-scrollTo"), args.count > i + 1, let y = Double(args[i + 1]) { return UnitPoint(x: 0, y: y) }
@@ -26,27 +28,30 @@ struct StationDetailView: View {
         return nil
     }
 
-    /// Read aloud's scrolling: the page's height, and how far through the current part it has scrolled.
-    @State private var viewport: CGFloat = 0
-    @State private var readAnchor: CGFloat = 0
+    @ViewBuilder private var refreshButton: some View {
+        if model.refreshing.contains(favorite.id) {
+            ProgressView().accessibilityLabel("Refreshing")
+        } else {
+            Button { Task { await model.refresh(favorite, force: true) } } label: {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+            .accessibilityInputLabels(["Refresh", "Reload", "Update"])
+        }
+    }
 
     var body: some View {
         let snap = model.snapshots[favorite.id]
-        ScrollViewReader { proxy in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+        let script = snap.map { s in { ReadAloudScript.make(s, boat: model.boat) } }
+        ReadAloudPage(reader: reader, anchor: Self.testScrollAnchor, script: script, trailing: AnyView(refreshButton)) {
                 if let snap { VStack(alignment: .leading, spacing: 20) { AlertTitles(snap: snap) }.readAloudTarget(.rightNow, reader) }
                 if let snap {
                     // The user's order (session 7): the everyday parts first, the technical ones later, so
                     // read aloud (top to bottom) can be stopped once enough has been heard.
-                    AlertsSection(snap: snap, reader: reader).readAloudTarget(.alerts, reader)
-                    MinusTideList(snap: snap).readAloudTarget(.minusTides, reader)
+                    // Alerts, tide pools, the run-up index and the ratio are on the screens "Right now" opens (1.1).
                     // The widgets (not read aloud: they repeat "Right now"); Top Shelf cards on Apple TV.
                     WidgetPreviews(snap: snap)
                     BeachForecastSection(snap: snap).readAloudTarget(.beachForecast, reader)
                     ForecastSection(snap: snap).readAloudTarget(.forecast, reader)
-                    RunUpSection(snap: snap).readAloudTarget(.runUp, reader)
-                    RatioSection(snap: snap).readAloudTarget(.ratio, reader)
                     BoatGuideSection(snap: snap).readAloudTarget(.boat, reader)
                     BuoyReadingsSection(snap: snap).readAloudTarget(.buoys, reader)
                     SourcesView(snap: snap).readAloudTarget(.sources, reader)
@@ -67,35 +72,15 @@ struct StationDetailView: View {
                         }
                     }
                 }
-            }
-            .padding()
         }
-        .defaultScrollAnchor(Self.testScrollAnchor)
-        // Follow the reading down the page.
-        // Follow the reading down the page: each part's top comes into view as it starts, then the page
-        // moves on through long parts (a full alert) sentence by sentence.
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
-        .onChange(of: reader.current) { _, part in
-            guard let part else { return }
-            readAnchor = 0
-            withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(part, anchor: UnitPoint(x: 0.5, y: 0.02)) }
-        }
-        .onChange(of: reader.progress) { _, p in
-            // Only parts taller than the screen move along, and only forward (session 13: a short part, the
-            // bar report, crept backward). The words being read stay a quarter of the way down: scrollTo puts
-            // the part's point a·h at a·viewport, so a = (p·h − viewport/4) / (h − viewport).
-            guard let part = reader.current, p > 0, let h = reader.heights[part], h > viewport, viewport > 0 else { return }
-            let a = min(1, max(0, (p * h - 0.25 * viewport) / (h - viewport)))
-            guard a > readAnchor else { return }
-            readAnchor = a
-            withAnimation(.easeInOut(duration: 0.6)) { proxy.scrollTo(part, anchor: UnitPoint(x: 0.5, y: a)) }
-        }
-        }
-        .overlay(alignment: .bottom) {
-            if reader.isActive && !voiceOver { ReadAloudControls(reader: reader) }
-        }
-        .onDisappear { reader.stop() }
+        .navigationDestination(for: DetailScreen.self) { DetailScreenView(favorite: favorite, screen: $0) }
         #if DEBUG
+        .navigationDestination(item: $testScreen) { DetailScreenView(favorite: favorite, screen: $0) }
+        .task(id: snap?.buoy == nil) {
+            guard let snap, snap.buoy != nil, testScreen == nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            testScreen = DetailScreen.fromArguments(snap)
+        }
         // Simulator testing only: `-readAloud` starts reading once the data is in.
         .task(id: snap == nil) {
             if let snap, ProcessInfo.processInfo.arguments.contains("-readAloud"), !reader.isActive {
@@ -109,10 +94,6 @@ struct StationDetailView: View {
             }
         }
         #endif
-        .onChange(of: voiceOver) { _, on in if on { reader.stop() } }
-        #if os(tvOS)
-        .onPlayPauseCommand { if reader.isActive { reader.togglePause() } else if let snap { reader.start(ReadAloudScript.make(snap, boat: model.boat)) } }
-        #endif
         #if !os(tvOS)
         // New alerts for the location on screen: vibration, sound and a VoiceOver announcement.
         .task(id: alertKey(snap)) {
@@ -122,28 +103,6 @@ struct StationDetailView: View {
         }
         #endif
         .navigationTitle(favorite.displayName)
-        .toolbar {
-            if !voiceOver, let snap {
-                ToolbarItem {
-                    Button {
-                        if reader.isActive { reader.stop() } else { reader.start(ReadAloudScript.make(snap, boat: model.boat)) }
-                    } label: {
-                        Label(reader.isActive ? "Stop reading" : "Read aloud", systemImage: reader.isActive ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    }
-                    .accessibilityInputLabels(["Read aloud", "Read", "Speak"])
-                }
-            }
-            ToolbarItem {
-                if model.refreshing.contains(favorite.id) {
-                    ProgressView().accessibilityLabel("Refreshing")
-                } else {
-                    Button { Task { await model.refresh(favorite, force: true) } } label: {
-                        Label("Refresh", systemImage: "arrow.clockwise")
-                    }
-                    .accessibilityInputLabels(["Refresh", "Reload", "Update"])
-                }
-            }
-        }
         .task(id: favorite.id) {
             // VoiceOver says once if this location's readings are old (3 hours or more).
             if let note = model.snapshots[favorite.id].flatMap({ Speech().staleNote($0.display(at: .now)) }) {

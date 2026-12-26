@@ -51,7 +51,7 @@ struct ContentView: View {
                       model.favorites.contains(where: { $0.id == id }) else { return }
                 selection = id
                 #if os(tvOS)
-                path = [id]
+                path = NavigationPath([id])
                 #endif
             }
     }
@@ -71,13 +71,13 @@ struct ContentView: View {
         }
         selection = model.favorites.first?.id
         #if os(tvOS)
-        if let id = selection { path = [id] }
+        if let id = selection { path = NavigationPath([id]) }
         #endif
     }
     #endif
 
     #if os(tvOS)
-    @State private var path: [String] = []
+    @State private var path = NavigationPath()
     @State private var topShelf: TopShelfStatus?
 
     /// What the Top Shelf extension did last time, to tell why the Top Shelf might be empty.
@@ -169,7 +169,8 @@ struct ContentView: View {
             #endif
         } detail: {
             if let id = selection, let fav = model.favorites.first(where: { $0.id == id }) {
-                StationDetailView(favorite: fav)
+                // A stack of its own for the "Right now" screens; a new location starts at its page.
+                NavigationStack { StationDetailView(favorite: fav) }.id(fav.id)
             } else {
                 ContentUnavailableView("Select a Location", systemImage: "water.waves")
             }

@@ -219,19 +219,27 @@ Each location's page reads top to bottom, everyday information first and technic
 
 | # | Section | What it shows | Read aloud |
 |---|---|---|---|
-| 1 | Right now | Alert names, then one line each for seas, sea temperature, tide and wind | Yes |
-| 2 | Active alerts | The full NWS text of every alert, verbatim, and the bar report | Yes |
-| 3 | Tide Pool Planning | Each daylight minus tide in the next 3 months: "Ideal tides will be −2.2 ft during daylight hours on May 27, 2026 at 10:27", with the window it stays at −2 ft or lower with the sun up; or "No tides ≤ −2.0 ft during daylight within the next 3 months. Maybe consider dock fouling instead." | Yes |
-| 4 | Beach Widgets, Sea Widgets | Every widget, as it looks on this device (Top Shelf cards on Apple TV) | No (repeats Right now) |
-| 5 | Detailed Beach Forecast | NWS's 7-day forecast for the location, verbatim (mph and °F), linked to its [forecast.weather.gov](https://forecast.weather.gov) page | Yes |
-| 6 | Detailed Marine Forecast | The marine zone's NWS forecast, verbatim | Yes |
-| 7 | Sneaker-wave run-up index | Experimental, with its log | Yes |
-| 8 | DPD÷WVHT ratio | Experimental, with an explanation | Yes |
-| 9 | Boat guide (sailing yachts) | Your boat's status and the research behind it (experimental) | Yes |
-| 10 | Buoy readings | Every reading from the wave buoy, wind station and swell buoy | Yes |
-| 11 | Data sources | The stations, zones and bar used, with links | Yes |
-| 12 | Override sources | Choose a different tide station, buoy or zone | No |
-| 13 | Problems | Only when a data source failed | No |
+| 1 | Right now | Alert names, then one line each for seas, sea temperature, tide and wind. Every row opens a screen with the details | Yes |
+| 2 | Beach Widgets, Sea Widgets | Every widget, as it looks on this device (Top Shelf cards on Apple TV) | No (repeats Right now) |
+| 3 | Detailed Beach Forecast | NWS's 7-day forecast for the location, verbatim (mph and °F), linked to its [forecast.weather.gov](https://forecast.weather.gov) page | Yes |
+| 4 | Detailed Marine Forecast | The marine zone's NWS forecast, verbatim | Yes |
+| 5 | Boat guide (sailing yachts) | Your boat's status and the research behind it (experimental) | Yes |
+| 6 | Buoy readings | Every reading from the wave buoy, wind station and swell buoy | Yes |
+| 7 | Data sources | The stations, zones and bar used, with links | Yes |
+| 8 | Override sources | Choose a different tide station, buoy or zone | No |
+| 9 | Problems | Only when a data source failed | No |
+
+**The screens behind "Right now".** Each has its own speaker button and ends with an explanation:
+
+| Row | What its screen shows |
+|---|---|
+| An alert | The full NWS text, verbatim; this location's notifications; what the alert means (for some alert types) and where it ranks in the widgets' order |
+| No active alerts | This location's notifications (not on Apple TV) |
+| A restricted or closed bar | The Coast Guard's bar report, notifications, and what restricted and closed mean |
+| Seas | The wave graph, every wave reading, what ROUGH means, the DPD÷WVHT ratio and the sneaker-wave run-up index with its log (both experimental) |
+| Sea | Sea temperature over the last 24 hours and what each note means |
+| Tide | The tide graph, the next four tides, and **Tide Pool Planning**: each daylight minus tide in the next 3 months ("Ideal tides will be −2.2 ft during daylight hours on May 27, 2026 at 10:27", with the window it stays at −2 ft or lower with the sun up), or "No tides ≤ −2.0 ft during daylight within the next 3 months. Maybe consider dock fouling instead." |
+| Wind | The wind graph, the strongest gust forecast, and when to reef, lower sails or stay in port for your boat |
 
 **Right now** example:
 
@@ -244,7 +252,7 @@ Each location's page reads top to bottom, everyday information first and technic
 
 **NOAA's text is shown verbatim.** Alert, statement and forecast text and NDBC's field names are exactly as published; only formatting and color are changed.
 
-**Read aloud.** The speaker button beside Refresh reads the page in the order above, using the voice and speed from Settings › Accessibility › Spoken Content. The part being read is outlined and the page scrolls with the words, through long alerts too. Floating buttons appear: **⏮** back, **Pause** (it becomes **Resume**), **■** to stop and **⏭** forward. Forward skips to the next section (each active alert is a section of its own); back returns to the start of the section, or to the one before when pressed in its first 3 seconds. On Apple TV, the remote's Play/Pause button starts, pauses and resumes it, and the screensaver stays off while reading or paused (a switch in About turns this off); headphone buttons, CarPlay, Control Center and the Lock Screen can pause, resume and skip too. The buttons are hidden while VoiceOver is on.
+**Read aloud.** The speaker button beside Refresh reads the page in the order above, using the voice and speed from Settings › Accessibility › Spoken Content. The part being read is outlined and the page scrolls with the words, through long sections too. An alert's full text is read from its own screen. Floating buttons appear: **⏮** back, **Pause** (it becomes **Resume**), **■** to stop and **⏭** forward. Forward skips to the next section (on a details screen, each box is a section); back returns to the start of the section, or to the one before when pressed in its first 3 seconds. On Apple TV, the remote's Play/Pause button starts, pauses and resumes it, and the screensaver stays off while reading or paused (a switch in About turns this off); headphone buttons, CarPlay, Control Center and the Lock Screen can pause, resume and skip too. The buttons are hidden while VoiceOver is on.
 
 **Place names.** Read aloud and VoiceOver say Oregon place names the local way: Depoe Bay "DEE-poh", Yaquina "ya-KWINN-ah", Yachats "YAH-hots", Siletz "suh-LETS", Coquille "co-KEEL", Siuslaw "sigh-YEW-slaw" and others. Siri and notifications use the voice's own pronunciation.
 
@@ -288,7 +296,7 @@ Choose which alerts notify in **Settings › Apps › Beach and Sea** on iPhone 
 
 Time Sensitive notifications get through Focus modes, and Siri can announce them on AirPods and in CarPlay. Notifications come from your device; there's no server. They're checked when the widgets refresh (about every 30 minutes) and when iOS gives the app background time, so they can arrive some minutes after NWS posts an alert.
 
-**One location at a time.** Press and hold an alert notification for **Pause Southbeach for 24 hours** or **Turn off Southbeach alerts**. A paused or turned-off location sends no notifications at all; the app and widgets still show its alerts, and alerts that began meanwhile don't notify when it resumes. The bottom of each location's Active alerts box shows its state with a button: "Notifications on for this location" (Turn off), "Notifications paused until Tue 6:40 PM" (Resume) or "Notifications off for this location" (Turn on). iOS's own "Mute" options in the same menu mute the whole app.
+**One location at a time.** Press and hold an alert notification for **Pause Southbeach for 24 hours** or **Turn off Southbeach alerts**. A paused or turned-off location sends no notifications at all; the app and widgets still show its alerts, and alerts that began meanwhile don't notify when it resumes. The screen behind each alert in "Right now" (or behind "No active alerts") shows the location's state with a button: "Notifications on for this location" (Turn off), "Notifications paused until Tue 6:40 PM" (Resume) or "Notifications off for this location" (Turn on). iOS's own "Mute" options in the same menu mute the whole app.
 
 ## Apple TV
 

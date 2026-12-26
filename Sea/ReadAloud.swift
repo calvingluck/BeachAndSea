@@ -11,7 +11,9 @@ import TideUI
 final class ReadAloud: NSObject, AVSpeechSynthesizerDelegate {
     /// The page's parts in reading order (the page shows them in this order too).
     enum Part: String, CaseIterable, Hashable {
-        case rightNow, alerts, minusTides, beachForecast, forecast, runUp, ratio, boat, buoys, sources
+        case rightNow, beachForecast, forecast, boat, buoys, sources
+        // On the detail screens (1.1): `detail` with the screen's part as its item, and three whole sections.
+        case detail, minusTides, ratio, runUp
     }
 
     /// What's outlined and scrolled to: a part, or one item in it (an alert; session 13, user's request:
@@ -275,43 +277,9 @@ enum ReadAloudScript {
         rightNow.append(Speech.ownText(SafetyNote.text))  // under the Right now box (user, session 13: it wasn't read)
         out.append((.init(part: .rightNow), rightNow))
 
-        // 2. Active alerts: NOAA's full text, then the bar report; each alert is its own section (outlined
-        // alone; Forward goes to the next alert). "Active alerts." starts the first.
-        var alerts = ["Active alerts."]
-        var sections: [(ReadAloud.Target, [String])] = []
-        let all = snap.ordered(snap.warnings?.alerts ?? [], now: now)
-        for a in all {
-            alerts.append(snap.alertTitle(a) + (snap.widgetKind(a) == nil ? ", not shown on widget." : "."))
-            alerts.append(a.headline)
-            if let h = a.nwsHeadline { alerts.append(h) }
-            alerts += paragraphs(a.description)
-            if let i = a.instruction, !i.isEmpty {
-                alerts.append("Precautionary and preparedness actions.")
-                alerts += paragraphs(i)
-            }
-            sections.append((.init(part: .alerts, item: a.id), alerts))
-            alerts = []
-        }
-        if sections.isEmpty { alerts = ["Active alerts."] }
-        if let bar = snap.warnings?.bar, bar.isRestricted(now: now) {
-            alerts.append("\(bar.name) bar: \(bar.status).")
-            if let t = bar.time { alerts.append("Reported \(t.formatted(date: .abbreviated, time: .shortened)).") }
-            if !bar.restrictions.isEmpty { alerts.append("Restrictions: \(bar.restrictions)") }
-            if !bar.conditions.isEmpty { alerts.append("Conditions: \(bar.conditions)") }
-            sections.append((.init(part: .alerts, item: "bar"), alerts))
-            alerts = []
-        }
-        if sections.isEmpty { sections.append((.init(part: .alerts), ["Active alerts.", "No active alerts."])) }
-        out += sections
+        // Each alert's full text is on its own screen (1.1; user, December 25, 2026).
 
-        // 3. Tide Pool Planning (user-approved, session 7).
-        var minus = ["Tide pool planning."]
-        let upcoming = snap.tide?.minusTides.filter { $0.daylightEnd > now } ?? []
-        if upcoming.isEmpty { minus.append(speech.tidePoolNone()) }
-        minus += upcoming.map { speech.tidePool($0) }
-        out.append((.init(part: .minusTides), minus))
-
-        // 4. Detailed beach forecast (NWS's text, mph read as "miles per hour").
+        // 2. Detailed beach forecast (NWS's text, mph read as "miles per hour").
         var beach = ["Detailed beach forecast."]
         if let f = snap.forecast?.beach {
             if let u = f.updated { beach.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
@@ -321,7 +289,7 @@ enum ReadAloudScript {
         }
         out.append((.init(part: .beachForecast), beach))
 
-        // 5. Detailed marine forecast (NOAA's text).
+        // 3. Detailed marine forecast (NOAA's text).
         var forecast = ["Detailed marine forecast."]
         if let f = snap.forecast?.marine {
             if let u = f.updated { forecast.append("Updated \(u.formatted(date: .abbreviated, time: .shortened)).") }
@@ -331,19 +299,9 @@ enum ReadAloudScript {
         }
         out.append((.init(part: .forecast), forecast))
 
-        // 6. Run-up index, then the ratio (both experimental).
         let b = snap.buoy
-        var runUp = [ExperimentalNote.text, "Sneaker-wave run-up index."]
-        if let i = b?.swell?.swellRunUpIndex { runUp.append(String(format: "Swell index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
-        if let i = b?.waves?.seaRunUpIndex { runUp.append(String(format: "Whole sea index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
-        let sneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > now }
-        runUp.append(Speech.ownText("NWS sneaker-wave alert now: \(sneaker == true ? "yes" : "none")."))
-        runUp += [PageText.runUpExplanation, PageText.runUpReference, PageText.runUpEstimateNote].map(Speech.ownText)
-        out.append((.init(part: .runUp), runUp))
-        let s = b?.seaState ?? SeaState(waveHeightFeet: nil, dominantPeriod: nil)
-        out.append((.init(part: .ratio), [ExperimentalNote.text, "Dominant wave period divided by wave height ratio.", speech.ratio(s), Speech.ownText(PageText.ratioExplanation), PageText.ratioBeachNote]))
 
-        // 7. Boat guide (experimental).
+        // 4. Boat guide (experimental).
         var boatLines = [ExperimentalNote.text, "Boat guide for sailing yachts."]
         boatLines.append(boat.map { "Your boat: \($0.title)." } ?? "No boat set.")
         if let g = BoatGuide(observations: snap.buoy?.waves) {
@@ -356,7 +314,7 @@ enum ReadAloudScript {
         boatLines.append(BoatText.caveat)
         out.append((.init(part: .boat), boatLines))
 
-        // 8. Buoy readings.
+        // 5. Buoy readings.
         var buoys = ["Buoy readings."]
         for (role, station, distance, obs) in [("Wave buoy", b?.waveStation, b?.waveDistanceNM, b?.waves),
                                                ("Wind station", b?.windStation, b?.windDistanceNM, b?.windStation?.id == b?.waveStation?.id ? nil : b?.wind),
@@ -371,9 +329,53 @@ enum ReadAloudScript {
         if buoys.count == 1 { buoys.append("No buoy data.") }
         out.append((.init(part: .buoys), buoys))
 
-        // 9. Data sources.
+        // 6. Data sources.
         out.append((.init(part: .sources), ["Data sources."] + SourcesView.rows(snap).map { "\($0.0): \(SourcesView.spoken($0.0, $0.1))." }))
         return out
+    }
+
+    // MARK: Sections on the detail screens (1.1)
+
+    /// An alert's full NWS text, word for word.
+    static func alertText(_ a: NWSAlert) -> [String] {
+        var out = [a.headline]
+        if let h = a.nwsHeadline { out.append(h) }
+        out += paragraphs(a.description)
+        if let i = a.instruction, !i.isEmpty { out += ["Precautionary and preparedness actions."] + paragraphs(i) }
+        return out
+    }
+
+    static func barText(_ bar: BarReport) -> [String] {
+        var out = ["\(bar.name) bar: \(bar.status)."]
+        if let t = bar.time { out.append("Reported \(t.formatted(date: .abbreviated, time: .shortened)).") }
+        if !bar.restrictions.isEmpty { out.append("Restrictions: \(bar.restrictions)") }
+        if !bar.conditions.isEmpty { out.append("Conditions: \(bar.conditions)") }
+        return out
+    }
+
+    /// Tide Pool Planning (user-approved, session 7).
+    static func minusTides(_ snap: StationSnapshot, now: Date) -> (ReadAloud.Target, [String]) {
+        let speech = Speech()
+        let upcoming = snap.tide?.minusTides.filter { $0.daylightEnd > now } ?? []
+        return (.init(part: .minusTides), ["Tide pool planning."] + (upcoming.isEmpty ? [speech.tidePoolNone()] : upcoming.map { speech.tidePool($0) }))
+    }
+
+    /// The run-up index (experimental).
+    static func runUp(_ snap: StationSnapshot, now: Date) -> (ReadAloud.Target, [String]) {
+        let b = snap.buoy
+        var out = [ExperimentalNote.text, "Sneaker-wave run-up index."]
+        if let i = b?.swell?.swellRunUpIndex { out.append(String(format: "Swell index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
+        if let i = b?.waves?.seaRunUpIndex { out.append(String(format: "Whole sea index %.0f, from %.0f seconds and %.1f feet.", i.value, i.period, i.heightFeet)) }
+        let sneaker = snap.warnings?.items.contains { $0.kind == .sneakerWave && ($0.end ?? .distantFuture) > now }
+        out.append(Speech.ownText("NWS sneaker-wave alert now: \(sneaker == true ? "yes" : "none")."))
+        out += [PageText.runUpExplanation, PageText.runUpReference, PageText.runUpEstimateNote].map(Speech.ownText)
+        return (.init(part: .runUp), out)
+    }
+
+    /// The ratio (experimental).
+    static func ratio(_ snap: StationSnapshot) -> (ReadAloud.Target, [String]) {
+        let s = snap.buoy?.seaState ?? SeaState(waveHeightFeet: nil, dominantPeriod: nil)
+        return (.init(part: .ratio), [ExperimentalNote.text, "Dominant wave period divided by wave height ratio.", Speech().ratio(s), Speech.ownText(PageText.ratioExplanation), PageText.ratioBeachNote])
     }
 
     private static func paragraphs(_ text: String) -> [String] {
@@ -402,11 +404,6 @@ struct ReadAloudTarget: ViewModifier {
 extension View {
     func readAloudTarget(_ part: ReadAloud.Part, item: String? = nil, _ reader: ReadAloud) -> some View {
         modifier(ReadAloudTarget(part: .init(part: part, item: item), reader: reader))
-    }
-
-    /// An item inside a part (an alert), when there's a reader.
-    @ViewBuilder func readAloudItem(_ part: ReadAloud.Part, item: String, _ reader: ReadAloud?) -> some View {
-        if let reader { readAloudTarget(part, item: item, reader) } else { self }
     }
 }
 

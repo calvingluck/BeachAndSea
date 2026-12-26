@@ -3,7 +3,7 @@ import Testing
 @testable import TideKit
 
 /// A fixed scene in Pacific time: Thursday Nov 26, 2026 at noon.
-private enum Scene {
+enum Scene {
     static let tz = TimeZone(identifier: "America/Los_Angeles")!
     static let speech = Speech(locale: Locale(identifier: "en_US"), timeZone: tz)
     static func time(_ day: Int, _ h: Int, _ m: Int) -> Date {

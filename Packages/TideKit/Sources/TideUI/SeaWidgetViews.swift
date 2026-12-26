@@ -6,7 +6,7 @@ import TideKit
 // SeaGraph (waves, wind, weather) lives in TideKit, shared with the spoken summaries.
 
 /// Line colors, shared by the graphs and the colored labels that replace a legend.
-enum SeaColor {
+public enum SeaColor {
     static let wvht = Contrast.teal, dpd = Color.indigo, apd = Color.purple.opacity(0.7)
     static let wspd = Color.cyan, gst = Color.orange, wspd10 = Color.blue.opacity(0.6), wspd20 = Color.mint.opacity(0.7)
     static let wtmp = Color.blue, atmp = Color.orange, pres = Color.gray
@@ -14,14 +14,14 @@ enum SeaColor {
 
     /// Values in the extra-large Sea panel, in their graph line's color (December 10, 2026): the same hue,
     /// darker on light backgrounds so the numbers stay readable (about 4.5:1 or more).
-    enum Value {
-        static let wvht = Contrast.teal
-        static let dpd = Contrast.adaptive(light: 0x4B48C8, dark: 0x7D7AFF)
-        static let apd = Contrast.adaptive(light: 0x8E3CC0, dark: 0xBF5AF2)
-        static let wspd = Contrast.adaptive(light: 0x00708F, dark: 0x64D2FF)
-        static let gst = Contrast.adaptive(light: 0xA85400, dark: 0xFF9F0A)
-        static let atmp = gst
-        static let wtmp = Contrast.adaptive(light: 0x0056C7, dark: 0x409CFF)
+    public enum Value {
+        public static let wvht = Contrast.teal
+        public static let dpd = Contrast.adaptive(light: 0x4B48C8, dark: 0x7D7AFF)
+        public static let apd = Contrast.adaptive(light: 0x8E3CC0, dark: 0xBF5AF2)
+        public static let wspd = Contrast.adaptive(light: 0x00708F, dark: 0x64D2FF)
+        public static let gst = Contrast.adaptive(light: 0xA85400, dark: 0xFF9F0A)
+        public static let atmp = gst
+        public static let wtmp = Contrast.adaptive(light: 0x0056C7, dark: 0x409CFF)
     }
 }
 
